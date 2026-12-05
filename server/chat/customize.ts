@@ -12,8 +12,12 @@ import { accessSummary } from "@/server/kernel/access-summary";
 import { guideAnswer } from "./customize-guide";
 import { customizeSuggestions } from "@/server/ai/prompts/customize-suggestions@2";
 import { logicWriter } from "@/server/ai/prompts/logic-writer@7";
+import { logicWriterBooks } from "@/server/ai/prompts/logic-writer@8";
+import type { DraftRule } from "@/server/kernel/plans/draft";
+import { booksForAi } from "@/server/kernel/books/drafts";
+import { currentTime } from "@/server/kernel/clock";
 import { addMessage, customizeChatFor, getPlan, markCreated, readChat, renameChat, saveDraft, startChat, touchChat, updateMessage, type Part } from "@/server/kernel/chats";
-import { KernelError, load, workspaceFormats, type KernelCtx } from "@/server/kernel/context";
+import { KernelError, load, todayIn, workspaceFormats, type KernelCtx } from "@/server/kernel/context";
 import { formatDay } from "@/lib/format";
 import { applyCustomize, customizeProblems, previewCustomize, type Edits } from "@/server/kernel/customize/apply";
 import { compileCustomize, ruleChanges, tryEdits, type Compiled, type CustomizeWorld } from "@/server/kernel/customize/compile";
@@ -275,24 +279,23 @@ export async function runCustomize(job: Job, typed: string, via: Via = "typed"):
         return void (await finish({ text: refusal(before.problems) }));
       }
       shaped.set(job.capabilityId, before.edits.get(job.capabilityId)!.after);
-      const written = await ask(
-        logicWriter,
-        {
-          company: { name: company.name, timeZone: company.timeZone },
-          capabilities: [job.capabilityId, ...connectedTo(job.capabilityId, files)].map((id) => describeCapability(id, shaped, personName)),
-          people: peopleList.map((p) => ({ name: p.name, email: p.email, title: p.title })),
-          sentences: c.rules.map((r) => r.sentence),
+      const input = {
+        company: { name: company.name, timeZone: company.timeZone },
+        capabilities: [job.capabilityId, ...connectedTo(job.capabilityId, files)].map((id) => describeCapability(id, shaped, personName)),
+        people: peopleList.map((p) => ({ name: p.name, email: p.email, title: p.title })),
+        sentences: c.rules.map((r) => r.sentence),
+      };
+      const checks = {
+        check: (o: { rules: DraftRule[] }) => {
+          const r = ruleChanges(c, o.rules, w);
+          if (r.problems.length) return r.problems;
+          const t = tryEdits(w, [...c.changes, ...r.changes], c);
+          return t.edits ? k((tx) => customizeProblems(tx, t.edits)) : t.problems;
         },
-        who,
-        {
-          check: (o) => {
-            const r = ruleChanges(c, o.rules, w);
-            if (r.problems.length) return r.problems;
-            const t = tryEdits(w, [...c.changes, ...r.changes], c);
-            return t.edits ? k((tx) => customizeProblems(tx, t.edits)) : t.problems;
-          },
-        },
-      );
+      };
+      // A6: with the books started, the logic writer can raise drafts in them (version 8); otherwise version 7.
+      const books = await k((tx) => booksForAi(tx, todayIn(company.timeZone, currentTime())));
+      const written = books ? await ask(logicWriterBooks, { ...input, books }, who, checks) : await ask(logicWriter, input, who, checks);
       rules = ruleChanges(c, written.rules, w).changes;
       if (written.could_not.length && !rules.length) return void (await finish({ text: written.could_not.map((x) => x.reason).join(" ") }));
     }

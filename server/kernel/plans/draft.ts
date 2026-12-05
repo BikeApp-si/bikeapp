@@ -102,6 +102,21 @@ export const draftAction = z.object({
   answer_column: name.nullable(), // ai_step: the column it proposes a value for
 });
 
+// 0.7, A6 (logic-writer@8 only, so the schema earlier prompts send stays as recorded): draft_in_books, a draft invoice
+// or bill in Accounts; each line's account by its code in the chart, its GST as a per cent (18).
+export const draftActionBooks = draftAction.extend({
+  kind: z.enum(["create_row_in", "update_row_in", "move_to_step", "notify", "ask_person", "ai_step", "draft_in_books"]),
+  books: z
+    .object({
+      document: z.enum(["invoice", "bill"]),
+      party: expr,
+      date: expr.nullable(),
+      reference: expr.nullable(),
+      lines: z.array(z.object({ description: expr, amount: expr, account: z.string(), hsn: z.string().nullable(), gst: z.number() })),
+    })
+    .nullable(),
+});
+
 export const draftRule = z.object({
   capability: name, // where its trigger sheet is: the new capability or one that exists
   text: z.string().min(1), // the admin's sentence
@@ -164,7 +179,11 @@ export type DraftStep = z.infer<typeof draftStep>;
 export type DraftSheet = z.infer<typeof draftSheet>;
 export type DraftRole = z.infer<typeof draftRole>;
 export type DraftCapability = z.infer<typeof draftCapability>;
-export type DraftAction = z.infer<typeof draftAction>;
-export type DraftRule = z.infer<typeof draftRule>;
+export const draftRuleBooks = draftRule.extend({ actions: z.array(draftActionBooks) });
+
+// The widest drafts, which the compiler takes: a rule from any version of the prompts.
+type Books = z.infer<typeof draftActionBooks>;
+export type DraftAction = Omit<Books, "books"> & { books?: Books["books"] };
+export type DraftRule = Omit<z.infer<typeof draftRule>, "actions"> & { actions: DraftAction[] };
 export type DraftEdit = z.infer<typeof draftEdit>;
 export type DraftAlsoChange = z.infer<typeof draftAlsoChange>;

@@ -7,8 +7,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Avatar, PersonChip } from "@/components/chips";
 import { Button } from "@/components/buttons";
 import { Picker } from "@/components/picker";
-import { changeLogo, changeSettings, makeAdmin, renameCompany, unmakeAdmin } from "@/app/ws/[ws]/(app)/settings/actions";
+import { changeLogo, changeSettings, makeAdmin, makePractice, removeThisPractice, renameCompany, unmakeAdmin } from "@/app/ws/[ws]/(app)/settings/actions";
 import type { SettingsChange } from "@/server/kernel/settings";
+import type { PracticeSettings } from "@/server/kernel/practice";
 import { COLUMN, LABEL, LAST_ROW, ROW } from "./rows";
 
 type Choice = { id: string; label: string };
@@ -31,6 +32,7 @@ type Props = {
   currencies: Choice[];
   admins: { id: string; name: string; title: string | null; owner: boolean; tint: string }[];
   people: { id: string; name: string; tint: string }[];
+  practice: PracticeSettings; // S5: bikeapp.si only
 };
 
 const row = ROW;
@@ -75,7 +77,7 @@ function PickRow({ label, value, options, onPick, last, note }: { label: string;
 }
 
 // 9b, fuller in M26: the company (logo, name, website, address), how it writes money, numbers and dates, and the admins.
-export function SettingsForm({ name, logoUploadId, details: d, countries, currencies, admins, people }: Props) {
+export function SettingsForm({ name, logoUploadId, details: d, countries, currencies, admins, people, practice }: Props) {
   const router = useRouter();
   const [value, setValue] = useState(name);
   const [problem, setProblem] = useState<string | null>(null);
@@ -165,7 +167,58 @@ export function SettingsForm({ name, logoUploadId, details: d, countries, curren
           )}
         </div>
       ))}
+      {practice ? <PracticeRows practice={practice} name={name} onProblem={setProblem} /> : null}
       {problem ? <div className="pt-2 text-[15px] text-[#DC2626]">{problem}</div> : null}
     </div>
+  );
+}
+
+// Settings › Practice (0.7, S5): in the company, its copies and Make a practice copy; in a copy, where it came from,
+// the day it goes, and Remove it now (asked twice).
+function PracticeRows({ practice, name, onProblem }: { practice: NonNullable<PracticeSettings>; name: string; onProblem: (p: string | null) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [sure, setSure] = useState(false);
+  const last = row.replace("border-b border-fill ", "");
+  async function go(act: () => Promise<{ ok: true; url: string | null } | { ok: false; error: string }>) {
+    setBusy(true);
+    const r = await act();
+    if (r.ok && r.url) return void (window.location.href = r.url);
+    setBusy(false);
+    if (!r.ok) onProblem(r.error);
+  }
+  if (practice.kind === "copy")
+    return (
+      <>
+        <div className={label}>Practice</div>
+        <div className={last}>
+          <span className="flex-1 text-base font-medium">
+            A practice copy of {practice.company}, removed on {practice.until}
+          </span>
+          {sure ? (
+            <>
+              <Button onClick={() => setSure(false)} disabled={busy}>Keep it</Button>
+              <Button kind="danger" onClick={() => void go(removeThisPractice)} disabled={busy}>{busy ? "Removing…" : "Remove"}</Button>
+            </>
+          ) : (
+            <Button onClick={() => setSure(true)}>Remove it now</Button>
+          )}
+        </div>
+      </>
+    );
+  return (
+    <>
+      <div className={label}>Practice</div>
+      {practice.copies.map((c) => (
+        <div key={c.url} className={row}>
+          <span className="flex-1 text-base font-medium">{c.name}</span>
+          <span className="text-[15px] text-muted">Until {c.until}</span>
+          <a href={c.url} className="text-[15px] font-medium text-primary-text hover:underline">Open</a>
+        </div>
+      ))}
+      <div className={last}>
+        <span className="flex-1 text-base font-medium">A copy of {name} to try changes in</span>
+        <Button onClick={() => void go(makePractice)} disabled={busy}>{busy ? "Copying…" : "Make a practice copy"}</Button>
+      </div>
+    </>
   );
 }

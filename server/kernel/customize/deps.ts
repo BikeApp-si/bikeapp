@@ -1,5 +1,5 @@
 import { isCol, isOp, isSumOf, walk, type Expr } from "../expr/ast";
-import type { CapabilityFile, Rule } from "../schema/file";
+import { booksExprs, type CapabilityFile, type Rule } from "../schema/file";
 import { stepColumn } from "../steps";
 import type { World } from "./check";
 
@@ -19,7 +19,7 @@ export type Target = { capabilityId: string; sheetId: string } & ({ step: string
 
 const exprs = (rule: Rule): Expr[] => [
   ...(rule.condition !== undefined ? [rule.condition] : []),
-  ...rule.actions.flatMap((a) => ("map" in a ? Object.values(a.map) : [])),
+  ...rule.actions.flatMap((a) => ("map" in a ? Object.values(a.map) : booksExprs(a))),
 ];
 
 // Whether a rule on `sheet` (in `capId`) reads the target.

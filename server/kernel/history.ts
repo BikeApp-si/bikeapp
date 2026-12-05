@@ -49,7 +49,7 @@ export async function rowHistory(tx: Tx, ctx: KernelCtx, rowId: string): Promise
   }
   // A row from before rows were named in the log still says when it was made, and by whom.
   const addedByRepeat = (e: (typeof entries)[number]) => e.event === "rule.ran" && !!(e.details as Record<string, unknown> | null)?.on && e.rowIds?.[0] === rowId;
-  if (!entries.some((e) => e.event === "row.created" || e.event === "import.done" || (e.event === "row.reversed" && e.rowIds?.[0] !== rowId) || addedByRepeat(e))) {
+  if (!entries.some((e) => e.event === "row.created" || e.event === "import.done" || e.event === "rows.added_for_each" || (e.event === "row.reversed" && e.rowIds?.[0] !== rowId) || addedByRepeat(e))) {
     const by = row.createdBy ? everyone.find((p) => p.id === row.createdBy) : undefined;
     items.push({ kind: "change", at: row.createdAt.toISOString(), when: when(row.createdAt), who: by?.name ?? "Bike", whoId: by?.id ?? null, text: "Created" });
   }
@@ -63,6 +63,8 @@ export function sentences(sheet: Sheet, event: string, d: Record<string, unknown
       return ["Created"];
     case "import.done":
       return [`Imported from ${String(d.file ?? "a file")}`];
+    case "rows.added_for_each": // 0.7, S2: one for every picked row of another sheet
+      return [`Created, one for every picked row of ${String(d.from ?? "a sheet")}`];
     case "row.updated":
       return [((d.changes as { column: string; name: string; from: unknown; to: unknown }[]) ?? []).map((c) => `${c.name} ${shown(sheet, c.column, c.from, o.fmt)} → ${shown(sheet, c.column, c.to, o.fmt)}`).join(" · ")].filter(Boolean);
     case "row.step":
@@ -77,6 +79,8 @@ export function sentences(sheet: Sheet, event: string, d: Record<string, unknown
       const names = (change?.columns ?? []).map((id) => sheet.columns.find((c) => c.id === id)?.name ?? id);
       return [`${names.join(", ")} changed, with others`];
     }
+    case "rows.merged": // 0.7, S4: the row kept, and the rows whose links moved to it
+      return [o.first ? `Merged with ${String(d.merged ?? "another row")}` : `Linked to ${String(d.kept ?? "another row")} after a merge`];
     case "row.reversed": // M29: the entry, and the entry that reverses it
       return [o.first ? "Reversed" : `Created, reversing ${String(d.row ?? "an entry")}`];
     case "changeset.moved": // M27: "Customer, as typed → Customer, linked to Customers"

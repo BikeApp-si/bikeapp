@@ -15,12 +15,14 @@ import { load } from "@/server/kernel/context";
 import { displayValue } from "@/lib/format";
 import { KernelError } from "@/server/kernel/context";
 import type { Filter, GroupBy, Sort } from "@/server/kernel/query";
-import { boardRows, bulkUpdate, createRow, deletePreview, deleteRows, getRow, groupTotals, listRows, moveStep, movesFor, movesForAll, previewAdd, reverseEntry, sheetTotals, updateRow } from "@/server/kernel/rows";
+import { boardRows, bulkUpdate, createRow, deletePreview, deleteRows, getRow, groupTotals, listRows, moveStep, movesFor, movesForAll, previewAdd, reverseEntry, saveDocument, sheetTotals, updateRow } from "@/server/kernel/rows";
 import { changeProposal, confirmProposal, confirmSure, waitingBelowSuggestions } from "@/server/kernel/proposals";
 import { saveUpload } from "@/server/kernel/uploads";
 import { linkOptionTitles, namesFor } from "@/server/kernel/views";
 import { decide, waitingRowIds, waitsOnRows } from "@/server/kernel/waiting";
 import { panelRow } from "./panel";
+import { addForEach, forEachTargets, previewForEach, type ForEachInput } from "@/server/kernel/for-each";
+import { mergeRows, previewMerge } from "@/server/kernel/tidy";
 import { deleteView, saveTablePrefs, saveView, tablePrefsFor, viewsFor, type TableColumns, type ViewInput } from "@/server/kernel/saved-views";
 
 // The Data tab's writes and reads. Each one is a kernel call as the signed-in person; nothing here decides
@@ -68,6 +70,24 @@ export async function saveRow(capId: string, sheetId: string, rowId: string | nu
   return asAction(async (tx, ctx) => {
     const saved = rowId ? await updateRow(tx, ctx, rowId, values) : await createRow(tx, ctx, capId, sheetId, { values });
     return { id: saved.id };
+  });
+}
+
+// A document and its lines, saved together (0.7, S1): lines left out are removed.
+export async function saveDocumentRow(capId: string, sheetId: string, rowId: string | null, values: Record<string, unknown>, lines: { id?: string; values: Record<string, unknown> }[]) {
+  return asAction(async (tx, ctx) => ({ id: (await saveDocument(tx, ctx, capId, sheetId, { id: rowId ?? undefined, values }, lines)).id }));
+}
+
+// A document's lines, in the order they were added, with the names their links, people and files read by.
+export async function documentLines(rowId: string) {
+  return asAction(async (tx, ctx) => {
+    const row = await getRow(tx, ctx, rowId);
+    const loaded = await load(tx);
+    const sheets = loaded.files.get(row.capabilityId)!.file.sheets;
+    const linesSheet = sheets.find((s) => s.kind === "lines" && s.parentSheet === row.sheetId);
+    if (!linesSheet) return { lines: [], names: { people: {}, rows: {}, files: {} } };
+    const list = await listRows(tx, ctx, row.capabilityId, linesSheet.id, { parentRowId: rowId });
+    return { lines: list.map((l) => ({ id: l.id, data: l.data })), names: await namesFor(tx, ctx, linesSheet, list) };
   });
 }
 
@@ -241,4 +261,26 @@ export async function tutorialOf(capId: string) {
 
 export async function tutorialSeen(capId: string) {
   return asAction(async (tx, ctx) => (await closeTutorial(tx, ctx, capId), {}));
+}
+
+// Add one for every picked row (0.7, S2): where to, the preview, then all of them or none.
+export async function addForEachTargets(rowIds: string[]) {
+  return asAction(async (tx, ctx) => ({ targets: await forEachTargets(tx, ctx, rowIds) }));
+}
+
+export async function addForEachPreview(input: ForEachInput) {
+  return asAction(async (tx, ctx) => ({ preview: await previewForEach(tx, ctx, input) }));
+}
+
+export async function addForEachApply(input: ForEachInput) {
+  return asAction(async (tx, ctx) => ({ ids: (await addForEach(tx, ctx, input)).ids }));
+}
+
+// S4: a merge, shown first, then done on the admin's click.
+export async function previewTheMerge(keepId: string, dropId: string) {
+  return asAction(async (tx, ctx) => ({ preview: await previewMerge(tx, ctx, keepId, dropId) }));
+}
+
+export async function mergeTheRows(keepId: string, dropId: string) {
+  return asAction(async (tx, ctx) => mergeRows(tx, ctx, keepId, dropId));
 }

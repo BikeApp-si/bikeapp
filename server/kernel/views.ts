@@ -39,7 +39,11 @@ export type SheetView = {
   // checks to show as it's filled in, or holds lines.
   quickRow: boolean;
   canShare: boolean; // may share a view with everyone who sees the sheet (0.4: an admin of the capability)
+  // A document's lines (0.7, S1): added, changed and removed in the record panel with the document, as one save.
+  lines: LinesView | null;
 };
+
+export type LinesView = { id: string; name: string; row: { one: string; many: string }; columns: Column[] };
 
 export type CapabilityView = {
   id: string;
@@ -101,6 +105,7 @@ export async function capabilityView(tx: Tx, ctx: KernelCtx, capId: string): Pro
       quick: quickOf(cap.file, capId, s, new Map([...loaded.files].map(([id, f]) => [id, f.file] as const))),
       quickRow: false,
       canShare: access.can("customize", s.id),
+      lines: linesOf(cap.file.sheets, s),
     });
     const v = sheets.at(-1)!;
     const fillable = s.columns.filter((c) => c.type !== "computed" && c.type !== "step" && !c.hintFor).length;
@@ -108,6 +113,13 @@ export async function capabilityView(tx: Tx, ctx: KernelCtx, capId: string): Pro
   }
   const [own] = await tx.select({ color: capabilities.color }).from(capabilities).where(eq(capabilities.id, capId));
   return { id: cap.id, name: cap.file.name, icon: cap.file.icon, color: own?.color ?? "violet", line: await headerLine(tx, loaded, capId, cap.file.description), version: cap.version, sheets };
+}
+
+// The lines sheet that belongs to a document sheet, as the record panel shows it.
+function linesOf(sheets: Sheet[], s: Sheet): LinesView | null {
+  if (s.kind !== "document") return null;
+  const l = sheets.find((x) => x.kind === "lines" && x.parentSheet === s.id);
+  return l ? { id: l.id, name: l.name, row: rowWords(l).row, columns: l.columns.filter((c) => !c.hintFor) } : null;
 }
 
 // Names for what rows point at: people, linked rows (only those the person can see) and files.

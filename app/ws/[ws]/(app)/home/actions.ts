@@ -2,7 +2,7 @@
 
 import { asAction } from "@/server/auth/kernel-call";
 import { answerBuild, startBuild } from "@/server/chat/build";
-import { create, importNow, runAgain, send } from "@/server/chat/send";
+import { addChoicesNow, create, importNow, runAgain, send } from "@/server/chat/send";
 import { chatView } from "@/server/chat/view";
 import { saveUpload } from "@/server/kernel/uploads";
 
@@ -44,4 +44,9 @@ export async function loadChat(chatId: string) {
 
 export async function importFromChat(chatId: string, messageId: string, label: string) {
   return asAction(async (tx, ctx) => (await importNow(tx, ctx, chatId, messageId, label), {}));
+}
+
+// S3: an admin adds the choices a file uses to its column; the file is checked again.
+export async function addChoicesFromChat(chatId: string, messageId: string, column: string, label: string) {
+  return asAction(async (tx, ctx) => (await addChoicesNow(tx, ctx, chatId, messageId, column, label), {}));
 }

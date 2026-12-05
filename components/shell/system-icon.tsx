@@ -1,4 +1,4 @@
-import { BarChart3, House, Inbox, LayoutGrid, MessageCircle, Network, ScrollText, Search, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, House, Inbox, Landmark, LayoutGrid, MessageCircle, Network, ScrollText, Search, Users, type LucideIcon } from "lucide-react";
 import { SYSTEM_COLORS, type SystemPage } from "@/lib/system-colors";
 
 const ICONS: Record<SystemPage, LucideIcon> = {
@@ -7,6 +7,7 @@ const ICONS: Record<SystemPage, LucideIcon> = {
   inbox: Inbox,
   chats: MessageCircle,
   reports: BarChart3,
+  accounts: Landmark,
   people: Users,
   audit: ScrollText,
   ontology: Network,

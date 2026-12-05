@@ -536,6 +536,16 @@ export function validateFile(raw: unknown, ctx: FileCtx = {}): FileCheck {
           }
           break;
         }
+        case "draft_in_books":
+          // The chart of accounts is checked by the kernel against the books (books/drafts.ts); here, what it reads.
+          checkOn(sheet, where, a.party);
+          if (a.date !== undefined) checkOn(sheet, where, a.date);
+          if (a.reference !== undefined) checkOn(sheet, where, a.reference);
+          for (const l of a.lines) {
+            checkOn(sheet, where, l.description);
+            checkOn(sheet, where, l.amount, "num");
+          }
+          break;
         case "ai_step":
           if (a.column && !colIn(sheet, a.column)) err(where, "proposes a value for a column that doesn't exist.");
           if (a.person && ctx.people && !ctx.people.has(a.person)) err(where, "has someone confirm who isn't in People.");

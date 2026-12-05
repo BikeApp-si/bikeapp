@@ -34,6 +34,7 @@ import { FilterButton, FilterChip, SortButton, filterText } from "./filter-sort"
 import { OptionsMenu } from "./options-menu";
 import { RecordPanel, type PanelState, type PanelWait } from "./record-panel";
 import { DeleteRowsDialog, SelectionBar } from "./selection";
+import { ForEachDialog } from "./for-each-dialog";
 import type { Column, Names, Person, Row, SheetView, Totals } from "./types";
 import type { ProposalView } from "@/server/kernel/proposals";
 import { Suggestions } from "./suggestions";
@@ -123,6 +124,9 @@ export function DataTab(p: DataTabProps) {
     return () => window.removeEventListener(NEW_ROW, open);
   }, [sheet.canAdd]);
   const [problem, setProblem] = useState<string | null>(null);
+  // Add one for each (0.7, S2): the rows it is for while its dialog is open, then what it added.
+  const [forEach, setForEach] = useState<string[] | null>(null);
+  const [added, setAdded] = useState<string | null>(null);
   const loading = useRef(false);
   const router = useRouter();
   const people = useMemo(() => new Map(p.people.map((x) => [x.id, x])), [p.people]);
@@ -503,6 +507,7 @@ export function DataTab(p: DataTabProps) {
         </div>
       ) : null}
       {problem ? <div className="sticky left-0 px-10 pt-3 text-[13.5px] text-[#DC2626]">{problem}</div> : null}
+      {added ? <div role="status" className="sticky left-0 px-10 pt-3 text-[13.5px] text-[#18794E]">{added}</div> : null}
       {p.suggestions?.length ? (
         <div className="sticky left-0 pt-3 pb-4">
           <Suggestions capId={p.capId} rows={sheet.row} list={p.suggestions} people={p.people} />
@@ -530,7 +535,7 @@ export function DataTab(p: DataTabProps) {
       ) : null}
       {/* With every waiting row still in 8h's table above, there is no table below. */}
       <div
-        className={cn((filters.length || p.waiting.count > 0 || p.waiting.on || problem || p.suggestions?.length) && "mt-3", ((p.suggestions?.length && !rows.length) || layout === "board") && "hidden")}
+        className={cn((filters.length || p.waiting.count > 0 || p.waiting.on || problem || added || p.suggestions?.length) && "mt-3", ((p.suggestions?.length && !rows.length) || layout === "board") && "hidden")}
         style={UNDER_TOOLBAR}
       >
         <Grid label={sheet.name}>
@@ -636,7 +641,17 @@ export function DataTab(p: DataTabProps) {
           people={p.people}
           onClear={() => setSelected([])}
           onDelete={() => setDeleting(selected)}
+          onAddForEach={p.isAdmin ? () => setForEach(selected) : undefined}
           onDone={(error) => (error ? setProblem(error) : (setSelected([]), void reload(filters, sort)))}
+        />
+      ) : null}
+      {forEach ? (
+        <ForEachDialog
+          sheet={sheet}
+          ids={forEach}
+          people={p.people}
+          onClose={() => setForEach(null)}
+          onAdded={(n, what) => (setForEach(null), setSelected([]), setAdded(`${n} ${what} added.`))}
         />
       ) : null}
       {deleting ? (

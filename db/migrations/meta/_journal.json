@@ -351,6 +351,48 @@
       "when": 1793766400000,
       "tag": "0049_release_check",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1793852800000,
+      "tag": "0050_books",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1793856400000,
+      "tag": "0051_book_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1793860000000,
+      "tag": "0052_book_sales",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1793870000000,
+      "tag": "0053_book_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1793880000000,
+      "tag": "0054_practice",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1793890000000,
+      "tag": "0055_practice_removed",
+      "breakpoints": true
     }
   ]
 }

@@ -113,7 +113,7 @@ test("no website, sign-up, trial or other address is reachable", async ({ page }
     const res = await page.goto(url);
     expect(res?.status(), url).toBe(404);
   };
-  for (const path of ["/signup", "/signup?invite=e2e-k7p2qx9m", "/apply", "/pricing", "/docs", "/site", "/site/signup", "/ws/fernwood/home", "/credits"]) await x4(at(path));
+  for (const path of ["/signup", "/signup?invite=e2e-k7p2qx9m", "/apply", "/contact", "/pricing", "/docs", "/site", "/site/signup", "/ws/fernwood/home", "/credits"]) await x4(at(path));
   for (const host of [`fernwood.localhost:${SINGLE_PORT}`, `www.localhost:${SINGLE_PORT}`, `127.0.0.1:${SINGLE_PORT}`]) {
     await x4(`http://${host}/`);
     await x4(`http://${host}/login`);

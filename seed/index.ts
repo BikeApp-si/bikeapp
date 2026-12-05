@@ -5,9 +5,10 @@ import { createWorkspace, workspaceBySubdomain, type NewWorkspace } from "@/serv
 import { importPeople, type PersonInput } from "@/server/kernel/people";
 import { addAdmin } from "@/server/kernel/settings";
 import { withWorkspace } from "@/server/kernel/tx";
-import { eq, inArray } from "drizzle-orm";
-import { capabilities, people, workspaces } from "@/db/schema";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { capabilities, people, rows, workspaces } from "@/db/schema";
 import { getFile, saveVersion } from "@/server/kernel/capabilities";
+import { createRow } from "@/server/kernel/rows";
 import { ACME, ACME_ADMIN, ACME_PEOPLE } from "./acme";
 import { FERNWOOD, FERNWOOD_ADMIN, FERNWOOD_NEW, FERNWOOD_PACK, FERNWOOD_PEOPLE, FERNWOOD_TIMES } from "./fernwood";
 import { seedCapabilities } from "./capabilities";
@@ -379,4 +380,20 @@ export async function seedStock(subdomain: string) {
     await move("Given to new starters", laptops, -3, "2026-10-14");
     await move("Given to new starters", monitors, -2, "2026-10-14");
   });
+}
+
+// 0.7 (S4) on a copy: Northwind's contract entered twice, the second time as "northwind", for Duplicates and gaps.
+export async function seedDuplicateContract(subdomain: string) {
+  const copy = await seedFernwoodCopy(subdomain);
+  if (!copy.created) return copy;
+  await withWorkspace({ workspaceId: copy.workspaceId }, async (tx) => {
+    const [cap] = await tx.select({ id: capabilities.id }).from(capabilities).where(eq(capabilities.name, "Customer contracts"));
+    const [wade] = await tx.select({ id: people.id }).from(people).where(eq(people.email, "wade@fernwood.dev"));
+    const [northwind] = await tx.select({ data: rows.data }).from(rows).where(and(eq(rows.capabilityId, cap!.id), eq(rows.sheetId, "contracts"), sql`${rows.data}->>'customer' = 'Northwind'`));
+    const sheet = (await getFile(tx, cap!.id))!.file.sheets.find((x) => x.id === "contracts")!;
+    const typed = sheet.columns.filter((c) => !["computed", "step", "file"].includes(c.type)).map((c) => c.id);
+    const values = Object.fromEntries(Object.entries(northwind!.data as Record<string, unknown>).filter(([k]) => typed.includes(k)));
+    await createRow(tx, { workspaceId: copy.workspaceId, actor: { id: wade!.id, email: "wade@fernwood.dev" } }, cap!.id, "contracts", { values: { ...values, customer: "northwind" } });
+  });
+  return copy;
 }

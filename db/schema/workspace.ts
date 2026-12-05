@@ -37,6 +37,10 @@ export const workspaces = pgTable("workspaces", {
   // The setup conversation while it runs (2b–2e); cleared when setup is done. Not a chat.
   setup: jsonb("setup"),
   setupDoneAt: timestamp("setup_done_at", { withTimezone: true }),
+  // S5: a practice copy names the company it was copied from, and when; nothing is sent from it.
+  practiceOf: uuid("practice_of").references((): AnyPgColumn => workspaces.id),
+  practiceAt: timestamp("practice_at", { withTimezone: true }),
+  removedAt: timestamp("removed_at", { withTimezone: true }), // S5b: a practice copy, removed; nothing reaches it
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -61,6 +65,8 @@ export const people = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     // M31: when they last opened the Inbox's Updates; later entries read as new. Null until the first time.
     inboxSeenAt: timestamp("inbox_seen_at", { withTimezone: true }),
+    // 0.7 (A1): who may use the books besides admins: "accountant" (posts, closes a month) or "viewer" (reads).
+    booksRole: text("books_role"),
   },
   (t) => [uniqueIndex("people_workspace_email").on(t.workspaceId, sql`lower(${t.email})`)],
 );

@@ -2,10 +2,13 @@ import { and, eq, isNull } from "drizzle-orm";
 import { aiSteps, jobs, outbox, rows, waits } from "@/db/schema";
 import type { AuditInput } from "./audit";
 import type { CurrentFile, Work } from "./context";
+import { draftFromRule } from "./books/drafts";
+import { isCol, type Expr } from "./expr/ast";
 import { evaluate } from "./expr/evaluate";
 import { envFor, withOtherRows } from "./env";
 import { rulesOn, sourceKey, type RuleEntry } from "./rule-set";
-import type { Action, Rule, Sheet } from "./schema/file";
+import { booksExprs, type Action, type Rule, type Sheet } from "./schema/file";
+import { displayValue } from "@/lib/format";
 import { stepColumn } from "./steps";
 
 // Rules run in the kernel, in the transaction of the write that triggered them (or in the daily job for date
@@ -250,6 +253,29 @@ async function act(w: Work, cap: CurrentFile, sheet: Sheet, e: RuleEntry, a: Act
       return { did: `${moved}asked ${name(asked.id)}` };
     }
 
+    case "draft_in_books": {
+      const env = await envFor(w, cap, sheet, row.id, row.data, booksExprs(a));
+      const text = (e: Expr | undefined) => (e === undefined ? Promise.resolve("") : textOf(w, sheet, e, evaluate(e, env)));
+      const date = a.date === undefined ? w.today : String(evaluate(a.date, env) ?? "").slice(0, 10) || w.today;
+      const lines = [];
+      for (const l of a.lines) lines.push({ description: await text(l.description), amount: evaluate(l.amount, env), account: l.account, hsn: l.hsn, gstRate: l.gstRate });
+      const r = await draftFromRule(w, {
+        capabilityId: cap.id,
+        capability: cap.file.name,
+        rowId: row.id,
+        row: await titleOf(w, sheet, row.data),
+        rule: `${sourceKey(e.source)}:${rule.id}`,
+        ruleId: rule.id,
+        document: a.document,
+        party: await text(a.party),
+        date,
+        reference: await text(a.reference),
+        lines,
+      });
+      if (r.entry) w.after.push(r.entry);
+      return { did: r.did };
+    }
+
     case "ai_step": {
       const [step] = await w.tx
         .insert(aiSteps)
@@ -260,6 +286,21 @@ async function act(w: Work, cap: CurrentFile, sheet: Sheet, e: RuleEntry, a: Act
       return { did: "queued an AI step" };
     }
   }
+}
+
+// A value as words for a draft in the books: a person by name, a linked row by its title, a choice by its option,
+// money and dates as the company writes them.
+async function textOf(w: Work, sheet: Sheet, e: Expr, v: unknown): Promise<string> {
+  if (v === null || v === undefined) return "";
+  const col = isCol(e) && !e.via ? sheet.columns.find((c) => c.id === e.col) : undefined;
+  if (col?.type === "link" && typeof v === "string") {
+    const target = await liveRow(w, v);
+    const other = target && w.loaded.files.get(target.capabilityId)?.file.sheets.find((s) => s.id === target.sheetId);
+    return target && other ? titleOf(w, other, target.data) : "";
+  }
+  if (col) return displayValue(col, v, {}, w.loaded.formats);
+  if (typeof v === "string" && w.loaded.people.has(v)) return w.loaded.people.get(v)!.name;
+  return String(v);
 }
 
 // The one person an ask_person names, and why it is them, in words the panel shows (X1).

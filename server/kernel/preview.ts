@@ -92,6 +92,8 @@ function describe(w: Work, cap: CurrentFile, sheet: Sheet, a: Action, data: Data
       return `tell ${[...(a.people ?? []).map(name), ...(a.columns ?? []).map((c) => name(data[c]))].filter(Boolean).join(", ") || "nobody"}`;
     case "ai_step":
       return "queue an AI step";
+    case "draft_in_books":
+      return `draft ${a.document === "invoice" ? "an invoice" : "a bill"} in Accounts`;
   }
 }
 
@@ -117,6 +119,8 @@ function summarise(cap: CurrentFile, sheet: Sheet, rule: Rule, n: number): strin
       return `${lead} sent a reminder about ${rowsWord}.`;
     case "ai_step":
       return `${lead} queued an AI step for ${rowsWord}.`;
+    case "draft_in_books":
+      return `${lead} drafted ${n === 1 ? (a.document === "invoice" ? "an invoice" : "a bill") : `${n} ${a.document}s`} in Accounts from ${rowsWord}.`;
   }
 }
 

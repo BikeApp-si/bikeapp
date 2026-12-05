@@ -238,6 +238,28 @@ function action(world: World, capId: string, sheet: Sheet, a: DraftAction, p: Pr
         ...(decision ? { decision } : {}),
       };
     }
+    case "draft_in_books": {
+      const b = a.books;
+      if (!b || !b.lines.length) {
+        p.push(`${where}: says what goes on the draft: the customer or supplier and at least one line.`);
+        return null;
+      }
+      const money = { col: { id: "amount", name: "Amount", type: "money" } as Column };
+      return {
+        kind: "draft_in_books",
+        document: b.document,
+        party: resolveExpr(b.party, scope),
+        ...(b.date ? { date: resolveExpr(b.date, scope) } : {}),
+        ...(b.reference ? { reference: resolveExpr(b.reference, scope) } : {}),
+        lines: b.lines.map((l) => ({
+          description: resolveExpr(l.description, scope),
+          amount: resolveExpr(l.amount, scope, money),
+          account: l.account.trim(),
+          ...(l.hsn?.trim() ? { hsn: l.hsn.trim() } : {}),
+          gstRate: Math.round(l.gst * 100),
+        })),
+      };
+    }
     case "ai_step":
       return {
         kind: "ai_step",

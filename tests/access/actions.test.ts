@@ -45,11 +45,12 @@ const inbox = await import("@/app/ws/[ws]/(app)/inbox/actions");
 const reportActions = await import("@/app/ws/[ws]/(app)/reports/actions");
 process.env.GALLERY_DIR = "tests/gallery"; // G2: the sample set, listed
 const gallery = await import("@/app/ws/[ws]/(app)/gallery/actions");
+const books = await import("@/app/ws/[ws]/(app)/accounts/actions");
 // The hosted service's sign-up and pilot form (app/site), when this tree has them; the open Bike has neither.
 type Hosted = { actions: Record<string, Record<string, unknown>>; cases: (h: { form: (o: Record<string, string | Blob>) => FormData; stamp: string }) => Record<string, Case[]> };
 const HOSTED_FILE = path.join(process.cwd(), "hosted/tests/site-access.ts");
 const HOSTED: Hosted | null = existsSync(HOSTED_FILE) ? ((await import(/* @vite-ignore */ HOSTED_FILE)) as Hosted) : null;
-const ACTIONS: Record<string, Record<string, unknown>> = { ...HOSTED?.actions, signin, firstRun, setup, audit, data, customize, home, ontology, people: peopleActions, settings, commands, inbox, reports: reportActions, gallery };
+const ACTIONS: Record<string, Record<string, unknown>> = { ...HOSTED?.actions, signin, firstRun, setup, audit, data, customize, home, ontology, people: peopleActions, settings, commands, inbox, reports: reportActions, gallery, books };
 
 const { seedFernwoodCopy } = await import("@/seed");
 const { seedHistory } = await import("@/seed/history");
@@ -58,6 +59,12 @@ const { ACME, ACME_ADMIN, ACME_PEOPLE } = await import("@/seed/acme");
 const { createSession } = await import("@/server/auth/session");
 const { saveUpload } = await import("@/server/kernel/uploads");
 const { withWorkspace } = await import("@/server/kernel/tx");
+const { listAccounts, startBooks } = await import("@/server/kernel/books/accounts");
+const { postNew, saveDraft } = await import("@/server/kernel/books/journals");
+const { changeBookSettings } = await import("@/server/kernel/books/setup");
+const { saveParty } = await import("@/server/kernel/books/parties");
+const { postNewDocument, saveDocument } = await import("@/server/kernel/books/documents");
+const { recordPayment } = await import("@/server/kernel/books/payments");
 
 const stamp = Date.now().toString(36);
 const FW = `acc${stamp}`;
@@ -204,6 +211,35 @@ const CASES: Record<string, Case[]> = {
     { who: "maya", does: "deletes a contract", run: () => data.removeRows([id.contractRow!]) },
     { who: "acme", does: "deletes a Fernwood contract", run: () => data.removeRows([id.contractRow!]) },
   ],
+  // Lines in a record (0.7, S1): a purchase someone else requested, and its lines.
+  "data.saveDocumentRow": [
+    { who: "maya", does: "adds lines to Lena's purchase", run: () => data.saveDocumentRow(id.spend!, "purchases", id.purchase!, {}, [{ values: { item: "Mallory", quantity: 1, unit_price: 100 } }]) },
+    { who: "acme", does: "adds lines to a Fernwood purchase", run: () => data.saveDocumentRow(id.spend!, "purchases", id.purchase!, {}, [{ values: { item: "Mallory", quantity: 1, unit_price: 100 } }]) },
+  ],
+  "data.documentLines": [
+    { who: "maya", does: "reads the lines of Lena's purchase", run: () => data.documentLines(id.purchase!) },
+    { who: "acme", does: "reads the lines of a Fernwood purchase", run: () => data.documentLines(id.purchase!) },
+  ],
+  // Add one for every picked row (0.7, S2): admins only, in their own workspace.
+  ...Object.fromEntries(
+    (["addForEachTargets", "addForEachPreview", "addForEachApply"] as const).map((name) => [
+      `data.${name}`,
+      (["maya", "acme"] as const).map((who) => ({
+        who,
+        does: `asks for a renewal for each contract (${name})`,
+        run: () => (name === "addForEachTargets" ? data.addForEachTargets([id.contractRow!]) : data[name]({ rowIds: [id.contractRow!], capId: id.contracts!, sheetId: "renewals", values: {} })),
+      })),
+    ]),
+  ),
+  // Duplicates and gaps (0.7, S4): a merge is admins' work, in their own workspace.
+  "data.previewTheMerge": [
+    { who: "maya", does: "previews merging two contracts", run: () => data.previewTheMerge(id.contractRow!, id.contractRow!) },
+    { who: "acme", does: "previews merging two Fernwood contracts", run: () => data.previewTheMerge(id.contractRow!, id.contractRow!) },
+  ],
+  "data.mergeTheRows": [
+    { who: "maya", does: "merges two contracts", run: () => data.mergeTheRows(id.contractRow!, id.contractRow!) },
+    { who: "acme", does: "merges two Fernwood contracts", run: () => data.mergeTheRows(id.contractRow!, id.contractRow!) },
+  ],
   "data.reverseRow": [
     { who: "maya", does: "reverses a contract", run: () => data.reverseRow(id.contractRow!) },
     { who: "acme", does: "reverses a Fernwood contract", run: () => data.reverseRow(id.contractRow!) },
@@ -324,6 +360,11 @@ const CASES: Record<string, Case[]> = {
     { who: "acme", does: "opens a Fernwood chat", run: () => home.loadChat(id.wadeChat!) },
   ],
   "home.importFromChat": [{ who: "lena", does: "imports from Wade's chat", run: () => home.importFromChat(id.wadeChat!, id.wadeMessage!, "Import") }],
+  // S3: adding a file's choices is a Customize change, admins only, from their own chat.
+  "home.addChoicesFromChat": [
+    { who: "lena", does: "adds a choice from Wade's chat", run: () => home.addChoicesFromChat(id.wadeChat!, id.wadeMessage!, "Type", "Add") },
+    { who: "maya", does: "adds a choice from Wade's chat", run: () => home.addChoicesFromChat(id.wadeChat!, id.wadeMessage!, "Type", "Add") },
+  ],
 
   // G2: adding an app set is admins' work, and only with this company's own people.
   ...Object.fromEntries(
@@ -385,6 +426,8 @@ const CASES: Record<string, Case[]> = {
     { who: "acme", does: "makes a Fernwood person an admin", run: () => settings.makeAdmin(id.maya!) },
   ],
   "settings.unmakeAdmin": [{ who: "maya", does: "takes Lena's admin away", run: () => settings.unmakeAdmin(id.lena!) }],
+  "settings.makePractice": [{ who: "maya", does: "copies Fernwood to a practice address", run: () => settings.makePractice() }],
+  "settings.removeThisPractice": [{ who: "maya", does: "removes a practice copy", run: () => settings.removeThisPractice() }],
   // Settings › AI (O3): admins only, and only on a company's own Bike.
   "settings.saveAiKey": [
     { who: "maya", does: "sets the company's Anthropic key", run: () => settings.saveAiKey("sk-ant-api03-mallory-0000000000000000") },
@@ -392,6 +435,63 @@ const CASES: Record<string, Case[]> = {
   ],
   "settings.deleteAiKey": [{ who: "maya", does: "removes the company's Anthropic key", run: () => settings.deleteAiKey() }],
   "settings.saveAiCap": [{ who: "maya", does: "sets the monthly AI cap", run: () => settings.saveAiCap(100_000) }],
+  // Accounts (0.7, A2): admins and the books' people only, in their own company. Maya has no part in the books.
+  "books.startTheBooks": [{ who: "maya", does: "starts the books", run: () => books.startTheBooks() }],
+  "books.newAccount": [{ who: "maya", does: "adds an account", run: () => books.newAccount({ code: "9999", name: "Mallory", kind: "expense", grp: "Expenses" }) }],
+  "books.editAccount": [
+    { who: "maya", does: "renames an account", run: () => books.editAccount(id.account!, { name: "Mallory" }) },
+    { who: "acme", does: "renames a Fernwood account", run: () => books.editAccount(id.account!, { name: "Mallory" }) },
+  ],
+  "books.openLedger": [
+    { who: "maya", does: "reads an account's ledger", run: () => books.openLedger(id.account!, { from: "2026-01-01", to: "2026-12-31" }) },
+    { who: "acme", does: "reads a Fernwood ledger", run: () => books.openLedger(id.account!, { from: "2026-01-01", to: "2026-12-31" }) },
+  ],
+  "books.openJournal": [
+    { who: "maya", does: "reads a journal", run: () => books.openJournal(id.journal!) },
+    { who: "acme", does: "reads a Fernwood journal", run: () => books.openJournal(id.journal!) },
+  ],
+  "books.saveJournal": [
+    { who: "maya", does: "posts a journal", run: () => books.saveJournal({ date: "2026-11-02", lines: [{ accountId: id.account!, debit: 100 }, { accountId: id.account2!, credit: 100 }] }, true) },
+    { who: "acme", does: "posts Fernwood's draft", run: () => books.saveJournal({ id: id.draft!, date: "2026-11-02", lines: [{ accountId: id.account!, debit: 100 }, { accountId: id.account2!, credit: 100 }] }, true) },
+  ],
+  "books.removeDraft": [
+    { who: "maya", does: "removes a draft", run: () => books.removeDraft(id.draft!) },
+    { who: "acme", does: "removes a Fernwood draft", run: () => books.removeDraft(id.draft!) },
+  ],
+  "books.reverse": [
+    { who: "maya", does: "reverses a journal", run: () => books.reverse(id.journal!) },
+    { who: "acme", does: "reverses a Fernwood journal", run: () => books.reverse(id.journal!) },
+  ],
+  "books.closeMonth": [{ who: "maya", does: "closes a month", run: () => books.closeMonth("2026-10") }],
+  "books.reopenMonth": [{ who: "maya", does: "reopens a month", run: () => books.reopenMonth("2026-10", "Mallory") }],
+  "books.changeBooksSetup": [{ who: "maya", does: "changes the TAN", run: () => books.changeBooksSetup({ tan: "MUMU12345A" }) }],
+  "books.giveBooks": [
+    { who: "maya", does: "makes herself an accountant", run: () => books.giveBooks(id.maya!, "accountant") },
+    { who: "acme", does: "makes a Fernwood person an accountant", run: () => books.giveBooks(id.maya!, "accountant") },
+  ],
+  "books.keepParty": [
+    { who: "maya", does: "adds a customer", run: () => books.keepParty("customer", { name: "Mallory" }) },
+    { who: "acme", does: "renames a Fernwood customer", run: () => books.keepParty("customer", { id: id.customer!, name: "Mallory" }) },
+  ],
+  "books.saveDoc": [
+    { who: "maya", does: "posts an invoice", run: () => books.saveDoc({ kind: "invoice", partyId: id.customer!, date: "2026-11-02", lines: [{ description: "Mallory", hsn: "998311", quantity: 1, rate: 100, gstRate: 1800 }] }, true) },
+    { who: "acme", does: "posts Fernwood's draft invoice", run: () => books.saveDoc({ id: id.draftInvoice!, kind: "invoice", partyId: id.customer!, date: "2026-11-02", lines: [{ description: "Mallory", hsn: "998311", quantity: 1, rate: 100, gstRate: 1800 }] }, true) },
+  ],
+  "books.removeDoc": [
+    { who: "maya", does: "removes a draft invoice", run: () => books.removeDoc(id.draftInvoice!) },
+    { who: "acme", does: "removes a Fernwood draft invoice", run: () => books.removeDoc(id.draftInvoice!) },
+  ],
+  "books.recordPay": [
+    { who: "maya", does: "records a receipt", run: () => books.recordPay({ kind: "receipt", partyId: id.customer!, date: "2026-11-02", accountId: id.account2!, amount: 100, allocations: [{ documentId: id.invoice!, amount: 100 }] }) },
+    { who: "acme", does: "records a receipt against a Fernwood invoice", run: () => books.recordPay({ kind: "receipt", partyId: id.customer!, date: "2026-11-02", accountId: id.account2!, amount: 100, allocations: [{ documentId: id.invoice!, amount: 100 }] }) },
+  ],
+  "books.closeTheYear": [
+    { who: "maya", does: "closes the year", run: () => books.closeTheYear(2025) },
+  ],
+  "books.reversePay": [
+    { who: "maya", does: "reverses a receipt", run: () => books.reversePay(id.receipt!) },
+    { who: "acme", does: "reverses a Fernwood receipt", run: () => books.reversePay(id.receipt!) },
+  ],
 };
 
 beforeAll(async () => {
@@ -410,6 +510,7 @@ beforeAll(async () => {
   id.contractRow = contract.id;
   id.contractsSheet = contract.sheet_id;
   id.contractTitle = (await one<{ k: string }>(`select jsonb_object_keys(data) as k from rows where id = $1 limit 1`, contract.id)).k;
+  id.purchase = (await one<{ id: string }>(`select id from rows where capability_id = $1 and sheet_id = 'purchases' and created_by <> $2 order by created_at limit 1`, id.spend, id.maya)).id;
   id.timeOffSheet = (await one<{ sheet_id: string }>(`select sheet_id from rows where capability_id = $1 and parent_row_id is null limit 1`, id.timeOff)).sheet_id;
   id.priyaWait = (await one<{ id: string }>(`select id from waits where person_id = $1 limit 1`, id.priya)).id;
   id.lenaProposal = (await one<{ id: string }>(`select id from proposals where workspace_id = $1 and status = 'waiting' limit 1`, fw.workspaceId)).id;
@@ -419,6 +520,22 @@ beforeAll(async () => {
   id.wadeMessage = (await one<{ id: string }>(`select id from messages where chat_id = $1 and "from" = 'bike' limit 1`, chat.id)).id;
   const wade = { workspaceId: fw.workspaceId, actor: { id: id.wade!, email: "wade@fernwood.dev" } };
   id.wadeUpload = (await withWorkspace({ workspaceId: fw.workspaceId, personId: id.wade }, (tx) => saveUpload(tx, wade, { name: "salaries.csv", body: new TextEncoder().encode("Name,Salary\nPriya Nair,180000\n") }))).id;
+  // The books (A2): started by Wade, with one posted journal and one draft.
+  await withWorkspace({ workspaceId: fw.workspaceId, personId: id.wade }, async (tx) => {
+    await startBooks(tx, wade);
+    const accounts = await listAccounts(tx, wade);
+    id.account = accounts.find((a) => a.taxRole === "cash")!.id;
+    id.account2 = accounts.find((a) => a.taxRole === "bank")!.id;
+    const lines = [{ accountId: id.account, debit: 500_00 }, { accountId: id.account2, credit: 500_00 }];
+    id.journal = (await postNew(tx, wade, { date: "2026-10-05", lines })).id;
+    id.draft = (await saveDraft(tx, wade, { date: "2026-10-06", lines })).id;
+    await changeBookSettings(tx, wade, { state: "29" });
+    id.customer = (await saveParty(tx, wade, "customer", { name: "Asha Traders", state: "29" })).id;
+    const doc = { kind: "invoice" as const, partyId: id.customer, date: "2026-10-07", lines: [{ description: "Consulting", hsn: "998311", quantity: 1, rate: 1000_00, gstRate: 1800 }] };
+    id.invoice = (await postNewDocument(tx, wade, doc)).id;
+    id.draftInvoice = (await saveDocument(tx, wade, doc)).id;
+    id.receipt = (await recordPayment(tx, wade, { kind: "receipt", partyId: id.customer, date: "2026-10-08", accountId: id.account2, amount: 500_00, allocations: [{ documentId: id.invoice, amount: 500_00 }] })).id;
+  });
   for (const [n, ws, pid] of [["wade", fw.workspaceId, id.wade], ["lena", fw.workspaceId, id.lena], ["maya", fw.workspaceId, id.maya], ["acme", ac.workspaceId, id.sam]] as const)
     session[n] = await withWorkspace({ workspaceId: ws }, (tx) => createSession(tx, { workspaceId: ws, personId: pid! }));
 }, 180_000);

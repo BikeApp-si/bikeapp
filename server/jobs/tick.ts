@@ -3,6 +3,7 @@ import { db } from "@/db/client";
 import { outbox, people, workspaces } from "@/db/schema";
 import { runDateRules, systemCtx } from "@/server/kernel/date-rules";
 import { runRepeats } from "@/server/kernel/repeats";
+import { removeExpiredPractice } from "@/server/kernel/practice";
 import { queueMorningEmails, type MorningItem } from "@/server/kernel/morning";
 import { withWorkspace } from "@/server/kernel/tx";
 import { send } from "@/server/email/send";
@@ -54,6 +55,8 @@ export async function tick(now = currentTime(), only: Only = {}) {
   await eachWorkspace(only, async (ws) => {
     const hour = hourIn(ws.timeZone, now);
     const as = { workspaceId: ws.id, personId: null };
+    // A practice copy 30 days old goes (S5b), and nothing more runs in it.
+    if (await withWorkspace(as, (tx) => removeExpiredPractice(tx, ws.id, now))) return;
     if (hour >= 6) await withWorkspace(as, (tx) => runRepeats(tx, systemCtx(ws.id, now)));
     if (hour >= 6) await withWorkspace(as, (tx) => runDateRules(tx, systemCtx(ws.id, now)));
     if (hour >= 7) await withWorkspace(as, (tx) => queueMorningEmails(tx, systemCtx(ws.id, now)));
@@ -67,7 +70,12 @@ export async function sendOutbox(only: Only = {}) {
   await eachWorkspace(only, async (ws) => {
     const as = { workspaceId: ws.id, personId: null };
     const waiting = await withWorkspace(as, async (tx) => {
-      const [w] = await tx.select({ name: workspaces.name, subdomain: workspaces.subdomain }).from(workspaces);
+      const [w] = await tx.select({ name: workspaces.name, subdomain: workspaces.subdomain, practiceOf: workspaces.practiceOf }).from(workspaces);
+      // A practice copy (S5) never emails anyone: what it would send is marked as sent, unsent.
+      if (w!.practiceOf) {
+        await tx.update(outbox).set({ sentAt: currentTime() }).where(isNull(outbox.sentAt));
+        return null;
+      }
       const items = await tx
         .select({ id: outbox.id, kind: outbox.kind, payload: outbox.payload, personId: outbox.personId, email: people.email, name: people.name })
         .from(outbox)
@@ -76,6 +84,7 @@ export async function sendOutbox(only: Only = {}) {
         .orderBy(asc(outbox.createdAt));
       return { w: w!, mark: markUrl({ subdomain: w!.subdomain, logoId: await workspaceLogo(tx) }), items };
     });
+    if (!waiting) return;
     for (const item of waiting.items) {
       const firstName = item.name.split(" ")[0]!;
       const email =

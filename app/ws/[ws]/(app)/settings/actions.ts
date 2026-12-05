@@ -3,6 +3,7 @@
 import { asAction } from "@/server/auth/kernel-call";
 import { addAdmin, removeAdmin, updateSettings, type SettingsChange } from "@/server/kernel/settings";
 import { saveUpload } from "@/server/kernel/uploads";
+import { makePracticeCopy, removePractice } from "@/server/kernel/practice";
 import { removeAiKey, setAiCap, setAiKey } from "@/server/kernel/instance-settings";
 
 // Settings (9b): every change is a kernel call, which checks the person is an admin.
@@ -45,4 +46,21 @@ export async function deleteAiKey() {
 
 export async function saveAiCap(usd: number | null) {
   return asAction(async (tx, ctx) => (await setAiCap(tx, ctx, usd), {}));
+}
+
+// A practice copy (0.7, S5), hosted only: the kernel checks the person is an admin, copies the company, and returns
+// the link that signs them in there.
+export async function makePractice() {
+  return asAction(async (tx, ctx) => {
+    const made = await makePracticeCopy(tx, ctx);
+    return { url: made.url };
+  });
+}
+
+// S5b: a practice copy's admin removes it; they're taken back to the company.
+export async function removeThisPractice() {
+  return asAction(async (tx, ctx) => {
+    const out = await removePractice(tx, ctx);
+    return { url: out.companyUrl };
+  });
 }

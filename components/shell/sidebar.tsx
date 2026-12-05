@@ -15,6 +15,9 @@ export type SidebarProps = {
   logoUploadId: string | null;
   peopleCount: number;
   person: { name: string; email: string; title: string | null; isAdmin: boolean };
+  // 0.7 (A2): admins, accountants and viewers see Accounts.
+  books?: boolean;
+  drafts?: number; // drafts rules raised that wait on this person to post (A6)
   // The capabilities this person can see, in sidebar order, with their icons drawn on the server and how many
   // rows wait on them (the bubble).
   capabilities: { id: string; name: string; icon: React.ReactNode; waiting: number }[];
@@ -60,8 +63,8 @@ const Section = ({ children }: { children: React.ReactNode }) => (
   <div className="flex h-9 items-end px-2 pb-2 text-[12.5px] font-medium text-muted">{children}</div>
 );
 
-// Home; Inbox (M31); Chats (admins); Capabilities (+ Add capability for admins); Workspace: People, and for admins Audit log, Ontology, Settings.
-export function Sidebar({ workspaceName, logoUploadId, peopleCount, person, capabilities, toDo, credits, logOut, docsUrl }: SidebarProps) {
+// Home; Inbox (M31); Chats and Reports (admins); Accounts (admins and the books' people, 0.7); Capabilities (+ Add capability for admins); Workspace: People, and for admins Audit log, Ontology, Settings.
+export function Sidebar({ workspaceName, logoUploadId, peopleCount, person, books, drafts, capabilities, toDo, credits, logOut, docsUrl }: SidebarProps) {
   const admin = person.isAdmin;
   return (
     // As tall as the window: the list scrolls on its own, the name and Log out stay at the bottom.
@@ -99,6 +102,7 @@ export function Sidebar({ workspaceName, logoUploadId, peopleCount, person, capa
         <NavItem href="/inbox" icon={<SystemIcon page="inbox" />} label="Inbox" bubble={toDo} />
         {admin ? <NavItem href="/chats" icon={<SystemIcon page="chats" />} label="Chats" /> : null}
         {admin ? <NavItem href="/reports" icon={<SystemIcon page="reports" />} label="Reports" /> : null}
+        {books ? <NavItem href="/accounts" icon={<SystemIcon page="accounts" />} label="Accounts" bubble={drafts ?? 0} /> : null}
 
         <Section>Apps</Section>
         {capabilities.map((c) => (

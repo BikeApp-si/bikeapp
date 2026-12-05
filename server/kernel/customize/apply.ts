@@ -1,3 +1,4 @@
+import { booksProblems } from "../books/drafts";
 import { companyEntries } from "../rule-set";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { sameJson } from "@/lib/same-json";
@@ -6,7 +7,7 @@ import { mustBeAdmin } from "../admin";
 import { record } from "../audit";
 import { getFile, newChangeSet, saveVersion } from "../capabilities";
 import { fillNewComputed } from "../changesets";
-import { KernelError, load, startWork, type KernelCtx } from "../context";
+import { KernelError, load, startWork, todayIn, type KernelCtx } from "../context";
 import { renderCapabilityText, type TextSection } from "../render-text";
 import type { CapabilityFile } from "../schema/file";
 import { stepColumn } from "../steps";
@@ -47,7 +48,10 @@ export async function customizeProblems(tx: Tx, edits: Edits): Promise<string[]>
   const loaded = await load(tx);
   const before = new Map([...loaded.files].map(([id, f]) => [id, f.file] as const));
   const after = new Map([...edits].map(([id, e]) => [id, e.after] as const));
-  return checkCustomize(before, after, new Set(loaded.people.keys()), await stepCounts(tx, [...edits].map(([id, e]) => [id, e.before] as [string, CapabilityFile])), companyEntries(loaded.rules));
+  const problems = checkCustomize(before, after, new Set(loaded.people.keys()), await stepCounts(tx, [...edits].map(([id, e]) => [id, e.before] as [string, CapabilityFile])), companyEntries(loaded.rules));
+  // A6: a rule new or changed here that drafts in the books, checked against the chart of accounts as it is now.
+  const changed = [...edits].map(([, e]) => ({ ...e.after, rules: e.after.rules.filter((r) => JSON.stringify(r) !== JSON.stringify(e.before.rules.find((b) => b.id === r.id))) }));
+  return [...problems, ...(await booksProblems(tx, changed, todayIn(loaded.timeZone, currentTime())))];
 }
 
 // The capabilities before the change set and as it leaves them, for a move (move.ts).

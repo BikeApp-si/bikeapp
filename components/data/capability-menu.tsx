@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Dialog } from "radix-ui";
-import { Download, Ellipsis, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { CopyCheck, Download, Ellipsis, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/buttons";
 import { firstName } from "@/lib/greeting";
@@ -20,7 +21,7 @@ type Impact = {
 
 const list = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 
-// The ⋯ menu (9c), admins only: Export data as CSV, and Delete with its typed-name check (9d, X7).
+// The ⋯ menu (9c), admins only: Export data as CSV, Duplicates and gaps (S4), and Delete with its typed-name check (9d, X7).
 export function CapabilityMenu({ capId, name, sheetCount }: { capId: string; name: string; sheetCount: number }) {
   const [impact, setImpact] = useState<Impact | null>(null);
   const [typed, setTyped] = useState("");
@@ -73,6 +74,15 @@ export function CapabilityMenu({ capId, name, sheetCount }: { capId: string; nam
                 </span>
               </span>
             </a>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild className="items-start gap-2.5 rounded-[6px] px-2.5 py-2 focus:bg-fill">
+            <Link href={`/c/${capId}/tidy`}>
+              <CopyCheck size={16} strokeWidth={1.8} className="mt-0.5 text-ink" />
+              <span className="flex flex-col leading-[1.4]">
+                <span className="text-[15.5px] font-medium text-ink">Duplicates and gaps</span>
+                <span className="text-sm text-muted">Rows that look the same, to merge, and required questions left empty</span>
+              </span>
+            </Link>
           </DropdownMenuItem>
           <DropdownMenuSeparator className="mx-1 my-1.5" />
           <DropdownMenuItem onSelect={() => void askDelete()} className="items-start gap-2.5 rounded-[6px] px-2.5 py-2 focus:bg-fill">

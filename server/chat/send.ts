@@ -11,7 +11,7 @@ import type { CreateJob } from "./create";
 import type { ReportJob } from "./report";
 import type { DesignJob } from "./design";
 import type { ImportJob } from "./import";
-import { importChecked, type ImportIntoJob } from "./import-into";
+import { addFoundChoices, importChecked, type ImportIntoJob } from "./import-into";
 
 // An admin's message on Home, and what Bike does with it. The messages are written now, in the caller's
 // transaction, with a job for the worker (the AI calls, Create), so the page can show it moving as it polls.
@@ -93,6 +93,13 @@ export async function create(
 export async function importNow(tx: Tx, ctx: KernelCtx, chatId: string, messageId: string, label: string) {
   await addMessage(tx, ctx, chatId, { from: "person", text: label });
   const done = await importChecked(tx, ctx, chatId, messageId);
+  await addMessage(tx, ctx, chatId, { from: "bike", text: done.text, parts: done.parts });
+}
+
+// S3's "Add “Personal” to Leave type": done now, in this transaction, with the click as the admin's message.
+export async function addChoicesNow(tx: Tx, ctx: KernelCtx, chatId: string, messageId: string, column: string, label: string) {
+  await addMessage(tx, ctx, chatId, { from: "person", text: label });
+  const done = await addFoundChoices(tx, ctx, chatId, messageId, column);
   await addMessage(tx, ctx, chatId, { from: "bike", text: done.text, parts: done.parts });
 }
 

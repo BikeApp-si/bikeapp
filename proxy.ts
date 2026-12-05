@@ -10,12 +10,19 @@ const INTERNAL = /^\/(site|ws|no-workspace|first-run)(\/|$)/;
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  // Fly's health check, on any host (it calls the machine's own address).
+  // The container's health check, on any host (deploy/aws/compose.yaml).
   if (pathname === "/healthz") return new NextResponse("ok", { status: 200 });
   // The uptime monitor's deeper check: the database and the virus scanner (DEPLOY.md).
   if (pathname === "/healthz/full") {
     const health = await fullHealth();
     return new NextResponse(health.body, { status: health.status, headers: { "cache-control": "no-store" } });
+  }
+  // Caddy on the AWS server (deploy/aws/Caddyfile) asks before it gets an address its HTTPS certificate: only the
+  // website and companies that exist get one.
+  if (pathname === "/healthz/tls") {
+    const route = await edition.route(request.nextUrl.searchParams.get("domain"));
+    const known = route.kind === "site" || route.kind === "workspace";
+    return new NextResponse(null, { status: known ? 200 : 404, headers: { "cache-control": "no-store" } });
   }
   // The internal folders are never reachable by their own path, on any host.
   if (INTERNAL.test(pathname)) return new NextResponse(null, { status: 404 });

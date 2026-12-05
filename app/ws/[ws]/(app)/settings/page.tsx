@@ -1,5 +1,6 @@
 import { SystemIcon } from "@/components/shell/system-icon";
 import { connection } from "next/server";
+import { practiceSettings } from "@/server/kernel/practice";
 import { TopBar } from "@/components/shell/top-bar";
 import { SettingsTabs } from "@/components/settings/settings-tabs";
 import { edition } from "@/edition";
@@ -15,7 +16,11 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
   await connection();
   const wsParam = (await params).ws;
   await requireAdmin(await currentWorkspace(wsParam));
-  const { settings, people } = await asPage(wsParam, async (tx, ctx) => ({ settings: await getSettings(tx, ctx), people: await peoplePicker(tx) }));
+  const { settings, people, practice } = await asPage(wsParam, async (tx, ctx) => ({
+    settings: await getSettings(tx, ctx),
+    people: await peoplePicker(tx),
+    practice: await practiceSettings(tx, ctx),
+  }));
   const tint = new Map(people.map((p) => [p.id, p.tint]));
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -29,7 +34,8 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
           details={settings}
           countries={countryChoices()}
           currencies={currencyChoices()}
-          admins={settings.admins.map((a) => ({ ...a, tint: tint.get(a.id)! }))} people={people} />
+          admins={settings.admins.map((a) => ({ ...a, tint: tint.get(a.id)! }))} people={people}
+          practice={practice} />
       </div>
     </div>
   );

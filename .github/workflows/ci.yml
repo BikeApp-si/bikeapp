@@ -4,8 +4,10 @@
 # stand-in scanner here. Last, the install's compose file reads and Bike's image builds.
 name: Checks
 
+# Branches and pull requests only: a release tag is the commit main already checked (its own workflow builds it).
 on:
   push:
+    branches: ["**"]
   pull_request:
 
 permissions:

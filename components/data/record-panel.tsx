@@ -8,7 +8,8 @@ import { PersonChip, Pill, stepTone } from "@/components/chips";
 import { displayValue, type Formats } from "@/lib/format";
 import { useFormats } from "@/components/formats";
 import { cn } from "@/lib/utils";
-import { decideRow, moveRow, previewNew, reverseRow, rowRelated, saveRow } from "@/app/ws/[ws]/(app)/c/[cap]/actions";
+import { decideRow, documentLines, moveRow, previewNew, reverseRow, rowRelated, saveDocumentRow, saveRow } from "@/app/ws/[ws]/(app)/c/[cap]/actions";
+import { LinesGrid, missingAnswers, newLine, typedColumns, type LineItem } from "./lines-grid";
 import { DropDocument } from "./drop-document";
 import { COLUMN_ICONS, columnIcon, FormSection, QuestionRow } from "./question-row";
 import { PanelValue } from "./cell";
@@ -17,6 +18,7 @@ import { RecordTabs } from "./record-tabs";
 import { RelatedTab } from "./related-tab";
 import { HistoryTab } from "./history-tab";
 import type { RelatedSheet } from "@/server/kernel/related";
+import type { LinesView } from "@/server/kernel/views";
 import { shown } from "@/server/kernel/values";
 import { keptByKernel } from "@/server/kernel/schema/file";
 import { keptInForce } from "@/server/kernel/dated-words";
@@ -57,6 +59,9 @@ type Props = {
 
 // What a question's first focus goes to: its input, or its picked (or first) choice pill.
 const FOCUSABLE = "input:not([type=file]), textarea, button:not([tabindex='-1'])";
+
+// What a document's lines hold, to tell whether the form changed them.
+const linesKey = (lines: LinesView, list: LineItem[]) => JSON.stringify(list.map((l) => [l.id ?? null, ...typedColumns(lines).map((c) => l.data[c.id] ?? null)]));
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
@@ -99,6 +104,25 @@ export function RecordPanel(p: Props) {
   useEffect(() => {
     if (viewing) void rowRelated(viewing).then((r) => r.ok && setRelated(r.sheets));
   }, [viewing]);
+
+  // A document's lines (0.7, S1): read with the record, changed with the form, saved with the document as one.
+  const lines = sheet.lines;
+  const [items, setItems] = useState<LineItem[] | null>(lines && state.mode === "new" ? [newLine()] : null);
+  const [lineNames, setLineNames] = useState<Names>({ people: {}, rows: {}, files: {} });
+  const [linesAtStart, setLinesAtStart] = useState("[]");
+  const docId = state.mode === "new" ? null : state.row.id;
+  const stamp = state.mode === "new" ? "" : JSON.stringify(state.row.data);
+  useEffect(() => {
+    if (!lines || !docId) return;
+    void documentLines(docId).then((r) => {
+      if (!r.ok) return;
+      const loaded = r.lines.map((l) => ({ key: l.id, id: l.id, data: l.data }));
+      setItems(loaded);
+      setLineNames(r.names);
+      setLinesAtStart(linesKey(lines, loaded));
+    });
+  }, [lines, docId, stamp]);
+  const linesChanged = !!lines && !!items && state.mode === "edit" && linesKey(lines, items) !== linesAtStart;
 
   // A form is filled from the keyboard: the first question is focused, Enter goes to the next one (in long text
   // it's a new line), ⌘/Ctrl+Enter saves.
@@ -160,17 +184,28 @@ export function RecordPanel(p: Props) {
   }
 
   async function save() {
+    if (lines && items) {
+      const gaps = missingAnswers(lines, items);
+      if (gaps.length) return setProblem(gaps[0]!);
+    }
     const missing = formColumns(sheet).filter((c) => c.required && (values[c.id] === null || values[c.id] === undefined || values[c.id] === "") && shown(c, values, p.today));
     const next = { ...errors, ...Object.fromEntries(missing.map((c) => [c.id, `${c.name} is needed.`])) };
     setErrors(next);
     if (Object.values(next).some(Boolean)) return;
     setBusy(true);
     const send = state.mode === "edit" ? Object.fromEntries(changed.map((c) => [c.id, values[c.id] ?? null])) : Object.fromEntries(Object.entries(values).filter(([id]) => id !== stepCol?.id));
-    const r = await saveRow(p.capId, sheet.id, state.mode === "edit" ? state.row.id : null, send);
+    const rowId = state.mode === "edit" ? state.row.id : null;
+    const r =
+      lines && items
+        ? await saveDocumentRow(p.capId, sheet.id, rowId, send, items.map((l) => ({ id: l.id, values: Object.fromEntries(typedColumns(lines).map((c) => [c.id, l.data[c.id] ?? null])) })))
+        : await saveRow(p.capId, sheet.id, rowId, send);
     setBusy(false);
     if (!r.ok) return setProblem(r.error);
     p.onSaved(r.id, state.mode === "new" && again, state.mode === "new" ? createdNotice() : undefined);
-    if (state.mode === "new" && again) setValues({ ...defaultsFor(sheet, p.me, p.today), ...p.prefill });
+    if (state.mode === "new" && again) {
+      setValues({ ...defaultsFor(sheet, p.me, p.today), ...p.prefill });
+      if (lines) setItems([newLine()]);
+    }
   }
 
   // After Create: who it went to, from the same preview "It goes to …" uses, else that it was created.
@@ -327,6 +362,25 @@ export function RecordPanel(p: Props) {
                   today={p.today}
                   onSave={saveOne}
                   extra={[
+                    ...(lines && items
+                      ? [
+                          {
+                            key: "lines",
+                            name: lines.name,
+                            label: (
+                              <>
+                                {lines.name}
+                                <span className="text-[13.5px] font-normal text-muted">{items.length}</span>
+                              </>
+                            ),
+                            content: (
+                              <div className="py-2">
+                                <LinesGrid lines={lines} items={items} editing={false} today={p.today} names={lineNames} people={p.people} fieldCtx={fieldCtx} />
+                              </div>
+                            ),
+                          },
+                        ]
+                      : []),
                     ...(related ?? []).map((g) => ({
                       key: `related:${g.sheetId}:${g.column.id}`,
                       name: g.sheet,
@@ -389,6 +443,11 @@ export function RecordPanel(p: Props) {
                     ))}
                   </FormSection>
                 ))}
+          {lines && items && editing && !viewForm ? (
+            <FormSection name={lines.name}>
+              <LinesGrid lines={lines} items={items} editing today={p.today} names={lineNames} people={p.people} fieldCtx={fieldCtx} onChange={(next) => (setItems(next), setProblem(null))} />
+            </FormSection>
+          ) : null}
           {more ? (
             <button type="button" onClick={() => setAll(true)} className="mb-3 self-start cursor-pointer text-[14.5px] text-primary-text hover:text-primary-hover">
               Show all questions
@@ -433,7 +492,7 @@ export function RecordPanel(p: Props) {
         ) : editing ? (
           <div className="flex h-12 shrink-0 items-center gap-2 border-t border-line bg-white pr-3 pl-6">
             {state.mode === "edit" ? (
-              <span className="text-[13.5px] text-muted">{changed.length === 1 ? "1 change" : `${changed.length} changes`}</span>
+              <span className="text-[13.5px] text-muted">{changed.length + (linesChanged ? 1 : 0) === 1 ? "1 change" : `${changed.length + (linesChanged ? 1 : 0)} changes`}</span>
             ) : viewForm ? null : (
               <label className="flex shrink-0 items-center gap-2 text-[15px] whitespace-nowrap text-ink">
                 <input type="checkbox" checked={again} onChange={(e) => setAgain(e.target.checked)} className="size-4 rounded-[4px] accent-primary" />
@@ -443,7 +502,7 @@ export function RecordPanel(p: Props) {
             {/* The reason in full, on up to two lines ("Laptops has 2, so 3 can't be taken."), M29. */}
             {problem ? <span className="ml-2 line-clamp-2 min-w-0 flex-1 text-[13.5px] leading-[1.3] text-[#DC2626]">{problem}</span> : <span className="flex-1" />}
             <Button small className="h-8" onClick={p.onCancel}>Cancel</Button>
-            <Button small className="h-8" kind="primary" disabled={busy || (state.mode === "edit" && !changed.length)} onClick={() => void save()}>
+            <Button small className="h-8" kind="primary" disabled={busy || (state.mode === "edit" && !changed.length && !linesChanged)} onClick={() => void save()}>
               {state.mode === "edit" ? "Save changes" : `Create ${sheet.row.one}`}
             </Button>
           </div>

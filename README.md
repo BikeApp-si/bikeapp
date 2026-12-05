@@ -22,6 +22,9 @@ deterministic kernel decides, applies and records every change, so the AI never 
   be checked.
 - **AI for building, not for every click.** Everyday work is plain forms, tables and approvals with almost no AI
   calls, so it stays fast, cheap and predictable.
+- **Books whose rules never bend (India, beta).** GST invoices and bills, TDS, payments, the trial balance, P&L,
+  balance sheet and GSTR-1 and GSTR-3B figures. Debits equal credits, a posted entry is reversed and never edited, a
+  closed month stays closed, numbers have no gaps. Your apps raise draft invoices and bills; a person posts them.
 
 This repository is the Bike a company runs on its own server, for one company at one address. BikeApp also runs it as a hosted service at [bikeapp.si](https://bikeapp.si).
 
@@ -40,6 +43,9 @@ This repository is the Bike a company runs on its own server, for one company at
 - **Access lives in the kernel and the database.** Every row carries its company's id under Postgres row-level
   security, and what the AI is given, and what a report can show, is limited to what the asking person may see.
 - **The Audit log is append-only**, and admins see it exactly as recorded.
+- **The books are a fixed core.** Accounts isn't built from words: the AI sets it up (the chart of accounts, which app
+  rows raise which drafts) but never changes its rules, and never posts. The database itself refuses to change a
+  posted journal or its lines, and numbers are taken in the same transaction, so there are never gaps.
 
 ## The mission
 
@@ -64,7 +70,7 @@ computed by the kernel. Everyone works in forms, tables, boards, an Inbox and Wa
 Bike is open source. One `docker compose up` on your own server, x86-64 or ARM; your own AI key or none at all;
 nightly backups; signed updates you can roll back. Or use the hosted service at [bikeapp.si](https://bikeapp.si).
 
-**Stage 3 · Open it to everyone the company works with.** 🚀 *Next (0.7).*
+**Stage 3 · Open it to everyone the company works with.** *After that (0.8).*
 
 - **Forms for people outside the company,** on your website: an application, a request, an order, landing in the
   app it belongs to.
@@ -76,14 +82,20 @@ nightly backups; signed updates you can roll back. Or use the hosted service at 
 - **Your admins' own AI reading Bike** (MCP), read-only, through the same access checks.
 - **Undo a data move,** and **save a grouped table or a board as a view.**
 
-**Stage 4 · Become the whole ERP.** *Not scheduled yet.*
+**Stage 4 · Become the whole ERP.** ✅ *First part done (0.7).*
 
-- **Accounting** (a general ledger and financial statements) and **payroll.**
-- **Connections:** email in, approve from the email, Slack, banks, QuickBooks and Xero.
-- **Dashboards.**
+- **Accounting for India (beta):** a general ledger whose rules never bend (debits equal credits, entries reversed
+  and never edited, closed months stay closed, gapless numbers), GST invoices and bills with CGST and SGST or IGST by
+  place of supply, TDS by section, receipts and payments that settle them, credit and debit notes, the trial
+  balance, P&L and balance sheet, GSTR-1 and GSTR-3B figures to file yourself or through your accountant, and the
+  year-end close. Your apps raise draft invoices and bills; a person posts them.
 - **Lines in a record,** **add one for every row** (a fee card for every student of a class), **imports that fix
-  themselves,** **duplicates and gaps found for you,** and **a practice copy** of your company.
-- **Sign-in with your own accounts** (SSO), **the Audit log kept longer and exported,** and **mobile apps.**
+  themselves,** and **duplicates and gaps found for you.** On bikeapp.si, **a practice copy** of your company too
+  (the Bike you run yourself holds one company).
+
+Not scheduled yet: **stock and its valuation,** **payroll,** **connections** (email in, approve from the email,
+Slack, banks, QuickBooks and Xero), **dashboards,** **sign-in with your own accounts** (SSO), **the Audit log kept
+longer and exported,** **tax outside India,** and **mobile apps.**
 
 **Stage 5 · Every kind of business.** *Not scheduled yet.*
 Ready-made app sets for each industry, today a professional services firm and a K-12 school, both in beta; an AI
@@ -91,7 +103,7 @@ model you host yourself, once it passes the same recorded tests Anthropic's mode
 
 ## Where we are today
 
-Stages 1 and 2 are live: Bike 0.6.2, in a pilot at bikeapp.si and on GitHub.
+Stages 1 and 2 and the first part of Stage 4 are live: Bike 0.7.0, in a pilot at bikeapp.si and on GitHub.
 
 ![Customize: an admin describes a change beside the app, shown as a picture](docs/images/customize.png)
 
@@ -102,7 +114,10 @@ Stages 1 and 2 are live: Bike 0.6.2, in a pilot at bikeapp.si and on GitHub.
 
 ![A row's record, with its details, related rows and history](docs/images/record.png)
 
-Bike is early, and it isn't the whole ERP yet: Stage 4's list is what's missing today.
+![Accounts: October's trial balance in rupees, with GST, TDS and the bank, debits equal to credits](docs/images/accounts.png)
+
+Bike is early, and it isn't the whole ERP yet: payroll, stock, connections to other software, and tax outside India
+are still missing.
 
 ## How you can help
 
@@ -121,7 +136,7 @@ checked for viruses).
 ```sh
 mkdir bike && cd bike
 for f in compose.yaml .env.example update.sh; do
-  curl -fsSLO "https://raw.githubusercontent.com/BikeApp-si/bikeapp/v0.6.2/$f"
+  curl -fsSLO "https://raw.githubusercontent.com/BikeApp-si/bikeapp/v0.7.0/$f"
 done
 cp .env.example .env   # then fill it in: each line says how
 docker compose up -d

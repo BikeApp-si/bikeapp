@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Dialog } from "radix-ui";
-import { ArrowRight, Trash2, User, X } from "lucide-react";
+import { ArrowRight, CopyPlus, Trash2, User, X } from "lucide-react";
 import { Button, IconButton } from "@/components/buttons";
 import { PersonChip } from "@/components/chips";
 import { Picker } from "@/components/picker";
@@ -15,13 +15,14 @@ import type { Person, SheetView } from "./types";
 const barButton = "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[6px] px-3.5 text-[15px] font-medium text-ink hover:bg-fill";
 
 // Select many (7d): "3 selected", a change for each person column, Move to step, Delete, ×. One change, one Audit entry.
-export function SelectionBar({ sheet, ids, people, onDone, onDelete, onClear }: {
+export function SelectionBar({ sheet, ids, people, onDone, onDelete, onClear, onAddForEach }: {
   sheet: SheetView;
   ids: string[];
   people: Person[];
   onDone: (error?: string) => void;
   onDelete: () => void;
   onClear: () => void;
+  onAddForEach?: () => void; // admins (0.7, S2): add one row somewhere for each picked row
 }) {
   const [moves, setMoves] = useState<{ id: string; name: string }[]>([]);
   const key = ids.join(",");
@@ -66,6 +67,12 @@ export function SelectionBar({ sheet, ids, people, onDone, onDelete, onClear }: 
             </button>
           }
         />
+      ) : null}
+      {onAddForEach ? (
+        <button type="button" onClick={onAddForEach} className={barButton}>
+          <CopyPlus size={16} strokeWidth={1.8} />
+          Add one for each
+        </button>
       ) : null}
       {sheet.canDelete ? (
         <button type="button" onClick={onDelete} className={cn(barButton, "text-[#DC2626]")}>

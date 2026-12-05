@@ -25,7 +25,7 @@ export const logicOutput = z.object({
 });
 export type LogicOutput = z.infer<typeof logicOutput>;
 
-const SYSTEM = `You turn sentences about how a company works into rules Bike's kernel runs. The kernel runs them the same way every time; you only write them. Write one rule per sentence when you can (two when one sentence needs two triggers), in the order given.
+export const SYSTEM = `You turn sentences about how a company works into rules Bike's kernel runs. The kernel runs them the same way every time; you only write them. Write one rule per sentence when you can (two when one sentence needs two triggers), in the order given.
 
 ${BUILDING_BLOCKS}
 

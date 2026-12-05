@@ -8,6 +8,7 @@ export const SYSTEM_COLORS = {
   inbox: "#E11D48", // M31, rose (decided Nov 7)
   chats: "#6366F1",
   reports: "#7C3AED", // M33, violet (m33-d, approved Nov 8)
+  accounts: "#15803D", // 0.7 A2, a ledger green, darker than any app's
   people: "#EA580C",
   audit: "#4D7C0F",
   ontology: "#0891B2",

@@ -3,7 +3,8 @@ import { importMapping } from "@/server/ai/prompts/import-mapping@1";
 import { recordFlags } from "@/server/kernel/flags";
 import { readChat, touchChat, updateMessage, type Part } from "@/server/kernel/chats";
 import { KernelError, load, type KernelCtx } from "@/server/kernel/context";
-import { checkImport, type Mapping } from "@/server/kernel/plans/import-check";
+import { checkImport, foundChoices, type Mapping } from "@/server/kernel/plans/import-check";
+import { addChoices } from "@/server/kernel/customize/choices";
 import { importRows } from "@/server/kernel/rows";
 import type { Sheet } from "@/server/kernel/schema/file";
 import { capabilityView } from "@/server/kernel/views";
@@ -46,19 +47,7 @@ export async function runImportInto(job: ImportIntoJob): Promise<void> {
       { workspaceId: job.workspaceId, personId: job.person.id, capabilityId: job.capabilityId, chatId: job.chatId },
       { check: (o) => checkImport(sheet, table, o.mapping, people).problems, building: false },
     );
-    const using: Mapping[] = mapped.mapping;
-    const checked = checkImport(sheet, table, using, people);
-    const draft: ImportDraft = {
-      uploadId: job.uploadId,
-      fileName,
-      sheet: sheet.name,
-      rows: checked.rows.length,
-      columns: header.length,
-      mapping: checked.mapping,
-      unmapped: checked.unmapped,
-      checks: checked.checks,
-      using,
-    };
+    const draft = checkedDraft(sheet, table, mapped.mapping, people, job.uploadId, fileName);
     const parts: Part[] = [{ kind: "import_rows", capabilityId: job.capabilityId, capability: name, rows: sheet.row ?? { one: "row", many: "rows" }, draft }];
     await k((tx, c) => updateMessage(tx, c, job.replyId, { text: "", parts, status: "done" }));
     await k((tx, c) => touchChat(tx, c, job.chatId, { title: `Import into ${name}` }));
@@ -66,6 +55,43 @@ export async function runImportInto(job: ImportIntoJob): Promise<void> {
     if (!(e instanceof AiError) && !(e instanceof KernelError)) console.error(e);
     await k((tx, c) => updateMessage(tx, c, job.replyId, { text: e instanceof AiError || e instanceof KernelError ? e.message : TRY_AGAIN, parts: [], status: "failed" }));
   }
+}
+
+// The file as the kernel checked it against the sheet, with the choice values it uses that the sheet doesn't have (S3).
+function checkedDraft(sheet: Sheet, table: string[][], using: Mapping[], people: Awaited<ReturnType<typeof peopleOf>>, uploadId: string, fileName: string): ImportDraft {
+  const checked = checkImport(sheet, table, using, people);
+  return {
+    uploadId,
+    fileName,
+    sheet: sheet.name,
+    rows: checked.rows.length,
+    columns: table[0]?.length ?? 0,
+    mapping: checked.mapping,
+    unmapped: checked.unmapped,
+    checks: checked.checks,
+    using,
+    found: foundChoices(sheet, table, using),
+  };
+}
+
+// S3: an admin adds the choices a file uses to its column, from the import's reply (a Customize change, applied by the
+// click); the file is checked again against the app as it is now, in a new reply, and its rows come in on Import.
+export async function addFoundChoices(tx: Tx, ctx: KernelCtx, chatId: string, messageId: string, column: string): Promise<{ text: string; parts: Part[] }> {
+  const { messages } = await readChat(tx, ctx, chatId);
+  const part = messages.find((m) => m.id === messageId)?.parts.find((p) => p.kind === "import_rows");
+  if (!part || part.kind !== "import_rows") throw new KernelError("That import isn't in this chat.");
+  const found = part.draft.found?.find((f) => f.column === column);
+  if (!found) throw new KernelError(`Nothing is waiting to be added to ${column}.`);
+  const { sheet } = await targetSheet(tx, ctx, part.capabilityId);
+  const done = await addChoices(tx, ctx, part.capabilityId, sheet.id, column, found.values, chatId);
+  const { sheet: now } = await targetSheet(tx, ctx, part.capabilityId);
+  const { table } = await readUpload(tx, ctx, part.draft.uploadId);
+  const draft = checkedDraft(now, table, part.draft.using, await peopleOf(tx), part.draft.uploadId, part.draft.fileName);
+  const version = done.versions.get(part.capabilityId)!;
+  return {
+    text: `${column} has ${done.added.map((v) => `“${v}”`).join(", ")} now (${part.capability} is at version ${version}).`,
+    parts: [{ ...part, draft }],
+  };
 }
 
 // "Import N rows": the file read again with the mapping that was checked, imported in one go.

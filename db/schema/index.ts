@@ -10,3 +10,4 @@ export * from "./company";
 export * from "./views";
 export * from "./notes";
 export * from "./tutorials";
+export * from "./books";

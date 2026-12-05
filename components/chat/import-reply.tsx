@@ -7,6 +7,7 @@ import type { Part } from "@/server/kernel/chats";
 import { PlanCard } from "./plan-card";
 import type { PlanActions } from "./plan-reply";
 import { ReplyTable } from "./parts";
+import { addChoicesLabel } from "@/lib/choices-label";
 
 // 5g: a file checked for import into the plan. Its rows come in on Create, with the capability.
 export function ImportReply({ plan, act, live }: { plan: PlanView; act: PlanActions; live: boolean }) {
@@ -55,7 +56,7 @@ export function ImportReply({ plan, act, live }: { plan: PlanView; act: PlanActi
 }
 
 // 5i's Import a spreadsheet: a file checked for a capability that exists. Its rows come in on "Import N rows".
-export function ImportRowsReply({ part, live, busy, onImport }: { part: Extract<Part, { kind: "import_rows" }>; live: boolean; busy: boolean; onImport: (label: string) => void }) {
+export function ImportRowsReply({ part, live, busy, admin, onImport, onAdd }: { part: Extract<Part, { kind: "import_rows" }>; live: boolean; busy: boolean; admin: boolean; onImport: (label: string) => void; onAdd: (column: string, label: string) => void }) {
   const imp = part.draft;
   const n = imp.rows;
   const rows = n === 1 ? part.rows.one : part.rows.many;
@@ -80,6 +81,16 @@ export function ImportRowsReply({ part, live, busy, onImport }: { part: Extract<
           </div>
           <ReplyTable head={["Row", "Issue", "What I’ll do"]} widths={["152px", "322px"]} rows={imp.checks.map((c) => [c.row, c.issue, c.action])} />
         </>
+      ) : null}
+      {live && admin && imp.found?.length ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {imp.found.map((f) => (
+            <Button key={f.column} disabled={busy} onClick={() => onAdd(f.column, addChoicesLabel(f.column, f.values))}>
+              <Plus size={14} strokeWidth={2} />
+              {addChoicesLabel(f.column, f.values)}
+            </Button>
+          ))}
+        </div>
       ) : null}
       {live && n ? (
         <div className="flex items-center gap-2">

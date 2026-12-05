@@ -44,6 +44,7 @@ function setsOff(files: ReadonlyMap<string, CapabilityFile>, rules: readonly Rul
       }
       case "notify":
       case "ai_step":
+      case "draft_in_books": // the books run no rules
         break;
     }
   }

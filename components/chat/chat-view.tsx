@@ -4,7 +4,7 @@ import { SystemIcon } from "@/components/shell/system-icon";
 import { TopBar } from "@/components/shell/top-bar";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { answerBuildQuestion, buildAll, createFromPlan, importFromChat, loadChat, runReportAgain, sendMessage } from "@/app/ws/[ws]/(app)/home/actions";
+import { addChoicesFromChat, answerBuildQuestion, buildAll, createFromPlan, importFromChat, loadChat, runReportAgain, sendMessage } from "@/app/ws/[ws]/(app)/home/actions";
 import { Button } from "@/components/buttons";
 import type { Message } from "@/server/kernel/chats";
 import type { ChatView as View, PlanView } from "@/server/chat/view";
@@ -64,7 +64,7 @@ function Person({ m }: { m: Message }) {
   );
 }
 
-function Bike({ m, i, view, act, reply, importRows }: { m: Shown; i: number; view: View; act: PlanActions; reply: (text: string) => void; importRows: (messageId: string, label: string) => void }) {
+function Bike({ m, i, view, act, reply, importRows, addChoices, admin }: { m: Shown; i: number; view: View; act: PlanActions; reply: (text: string) => void; importRows: (messageId: string, label: string) => void; addChoices: (messageId: string, column: string, label: string) => void; admin: boolean }) {
   const failed = m.status === "failed" || m.stale;
   const last = i === view.messages.length - 1;
   // A build chat's earlier reply, once the chat has moved on (4c, 4d).
@@ -83,7 +83,7 @@ function Bike({ m, i, view, act, reply, importRows }: { m: Shown; i: number; vie
             return plan ? <ImportReply key={j} plan={plan} act={act} live={last && plan.status === "waiting"} /> : null;
           }
           case "import_rows":
-            return <ImportRowsReply key={j} part={p} live={last} busy={act.busy} onImport={(label) => importRows(m.id, label)} />;
+            return <ImportRowsReply key={j} part={p} live={last} busy={act.busy} admin={admin} onImport={(label) => importRows(m.id, label)} onAdd={(column, label) => addChoices(m.id, column, label)} />;
           default:
             return null;
         }
@@ -241,6 +241,15 @@ export function ChatView({ initial, openReport: opening }: { initial: View; open
     router.refresh();
   };
 
+  // S3: an admin adds the choices the file uses; the file is checked again in a new reply.
+  const addChoices = async (messageId: string, column: string, label: string) => {
+    setSending(true);
+    const r = await addChoicesFromChat(view.id, messageId, column, label);
+    setSending(false);
+    if (!r.ok) setError(r.error);
+    await refresh();
+  };
+
   const creating = view.messages.some((m) => m.status === "working" && m.parts.some((p) => p.kind === "creating" || (p.kind === "status" && p.head === "Part")));
   const waiting = Object.values(view.plans).some((p) => p.status === "waiting");
   // A build chat (4a–4b) is about its plan from the first reply on.
@@ -263,7 +272,7 @@ export function ChatView({ initial, openReport: opening }: { initial: View; open
           {view.messages.map((m, i) => (
             <Fragment key={m.id}>
               {view.dates[m.id] ? <DateLine text={view.dates[m.id]!} /> : null}
-              {m.from === "person" ? <Person m={m} /> : <Bike m={m} i={i} view={view} act={act} reply={(t) => void say(t)} importRows={(id, label) => void importRows(id, label)} />}
+              {m.from === "person" ? <Person m={m} /> : <Bike m={m} i={i} view={view} act={act} reply={(t) => void say(t)} importRows={(id, label) => void importRows(id, label)} addChoices={(id, column, label) => void addChoices(id, column, label)} admin={model.admin} />}
             </Fragment>
           ))}
           {error ? <div className="text-[15px] text-danger">{error}</div> : null}

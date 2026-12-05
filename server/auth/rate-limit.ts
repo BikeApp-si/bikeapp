@@ -40,7 +40,7 @@ export async function limitCodeRequest(tx: Tx, email: string, ip: string, now: D
   return { ok: true };
 }
 
-// The pilot form (M10b): at most 5 applications an hour from one network address.
+// The contact form (the pilot form until Nov 22): at most 5 messages an hour from one network address.
 export function limitApplication(tx: Tx, ip: string, now: Date): Promise<Limited> {
   return hit(tx, `apply-ip:${ip}`, 5, now, 3600_000);
 }

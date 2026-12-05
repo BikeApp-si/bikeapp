@@ -1,5 +1,5 @@
 import { and, eq, gt, inArray, or } from "drizzle-orm";
-import { jobs, rows } from "@/db/schema";
+import { jobs, messages as messagesTable, rows } from "@/db/schema";
 import { plansIn, readChat, type Message } from "@/server/kernel/chats";
 import { load, type KernelCtx } from "@/server/kernel/context";
 import { planContext } from "@/server/kernel/plans/context";
@@ -50,6 +50,16 @@ export type PlanView = {
 export type ChatView = { id: string; kind: string; reports: Record<string, ReportView>; changed: Record<string, boolean>; messages: (Message & { stale: boolean })[]; dates: Record<string, string>; plans: Record<string, PlanView>; working: boolean };
 
 export async function chatView(tx: Tx, ctx: KernelCtx, chatId: string, now = currentTime()): Promise<ChatView> {
+  // The jobs of the chat's replies, read before the replies themselves: a job that ends while this view is drawn
+  // (a plan with a data move takes a moment) then has its reply read already finished, never still "working"
+  // beside a job that's done, which read as stopped (Nov 22: step 5's D, stopped on GitHub's slower runners).
+  const jobsOf = new Map<string, string[]>();
+  for (const j of await tx
+    .select({ messageId: jobs.messageId, status: jobs.status })
+    .from(jobs)
+    .innerJoin(messagesTable, eq(messagesTable.id, jobs.messageId))
+    .where(eq(messagesTable.chatId, chatId)))
+    jobsOf.set(j.messageId!, [...(jobsOf.get(j.messageId!) ?? []), j.status]);
   const { chat, messages } = await readChat(tx, ctx, chatId);
   // A build's plan (4b) is drawn from its reply's parts; only capability plans have a card and panel. A Customize
   // change or a company rule has neither here: those chats open in their own place (chatPlace, #12).
@@ -92,11 +102,8 @@ export async function chatView(tx: Tx, ctx: KernelCtx, chatId: string, now = cur
       sections: renderCapabilityText(checked.file, { capId: draft.newId, files, personName, viewerId: ctx.actor.id, formats: loaded!.formats }, { alsoChanges: added, suggested: d.suggested_connections }),
     };
   }
-  const working = messages.filter((m) => m.status === "working").map((m) => m.id);
   // A reply can have several jobs (Build all, then the answer to its one question, Nov 9): it has stopped only
   // when none of them is still queued or running, whatever order the rows come in.
-  const jobsOf = new Map<string, string[]>();
-  if (working.length) for (const j of await tx.select({ messageId: jobs.messageId, status: jobs.status }).from(jobs).where(inArray(jobs.messageId, working))) jobsOf.set(j.messageId!, [...(jobsOf.get(j.messageId!) ?? []), j.status]);
   const stale = (m: Message) => {
     if (m.status !== "working") return false;
     const its = jobsOf.get(m.id);

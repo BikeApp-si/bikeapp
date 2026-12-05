@@ -40,14 +40,18 @@ async function finish(workspaceId: string, id: string, error: string | null) {
 }
 
 // Runs one claimed job to the end.
+// Each ends with one line in the log (kind, job, how it ended, how long), so a reply shown as stopped can be
+// matched with its job (Nov 22: step 5's D, stopped on GitHub only).
 async function runOne(workspaceId: string, job: Claimed) {
   const run = runners.get(job.kind);
+  const started = Date.now();
   try {
     if (!run) throw new Error(`No runner for ${job.kind}`);
     await run(job.payload as never);
     await finish(workspaceId, job.id, null);
+    console.log(`Job ${job.kind} ${job.id} done in ${Date.now() - started} ms`);
   } catch (e) {
-    console.error(`Job ${job.kind} ${job.id}:`, e);
+    console.error(`Job ${job.kind} ${job.id} failed in ${Date.now() - started} ms:`, e);
     await finish(workspaceId, job.id, e instanceof Error ? e.message : String(e));
   }
 }

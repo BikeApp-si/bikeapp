@@ -24,6 +24,8 @@ export type CheckedFile = {
   unmapped: string[];
   checks: { row: string; issue: string; action: string }[];
   using: Mapping[]; // prompt 2b's mapping, read again when the rows are imported
+  // S3, into an app that exists: values the file uses that a choice column doesn't have, for an admin to add.
+  found?: { column: string; values: string[] }[];
 };
 
 export type ImportCheck = {

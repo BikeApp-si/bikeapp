@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { exprSchema } from "../expr/ast";
+import { exprSchema, type Expr } from "../expr/ast";
 
 // The capability file: one JSON document per version, validated here and cross-checked in validate.ts.
 // Rows store values by these ids, never by names, so a rename only changes the name.
@@ -187,7 +187,33 @@ export const actionSchema = z.discriminatedUnion("kind", [
   }),
   // person: who confirms its proposals (Waiting on me); none, and whoever can edit the row may (Oct 29).
   z.strictObject({ kind: z.literal("ai_step"), question: z.string().min(1), column: id.optional(), person: z.uuid().optional() }),
+  // 0.7, A6: a draft invoice (to a customer) or bill (from a supplier) in Accounts, from the row, once per row. The
+  // customer or supplier by name (added to the books when new), each line's amount before GST, posted to an account of
+  // the chart by its code, at a GST rate in hundredths of a per cent. A person in Accounts posts it; a rule never does.
+  z.strictObject({
+    kind: z.literal("draft_in_books"),
+    document: z.enum(["invoice", "bill"]),
+    party: exprSchema,
+    date: exprSchema.optional(), // today when left out
+    reference: exprSchema.optional(), // a bill: the supplier's own number
+    lines: z
+      .array(
+        z.strictObject({
+          description: exprSchema,
+          amount: exprSchema, // money, before GST
+          account: z.string().trim().min(1).max(20), // the account's code ("4000")
+          hsn: z.string().trim().max(8).optional(),
+          gstRate: z.number().int().min(0),
+        }),
+      )
+      .min(1)
+      .max(10),
+  }),
 ]);
+
+// The expressions a draft_in_books action reads, for the checks that look at what a rule reads.
+export const booksExprs = (a: Action): Expr[] =>
+  a.kind === "draft_in_books" ? [a.party, ...(a.date !== undefined ? [a.date] : []), ...(a.reference !== undefined ? [a.reference] : []), ...a.lines.flatMap((l) => [l.description, l.amount])] : [];
 
 // A repeating rule's schedule (M32): every week on a weekday (1 Monday … 7 Sunday), every month on a day (the 29th–31st
 // fall on a shorter month's last day), every year on a month and day (Feb 29 on Feb 28 in other years).
