@@ -11,6 +11,7 @@ import { personForSession, SESSION_COOKIE, type SignedIn } from "../auth/session
 import { companyAt, type Company } from "../kernel/directory.ts";
 import type { Live } from "../live.ts";
 import { parseHost } from "./host.ts";
+import { askingAs } from "../tenancy.ts";
 
 // root: a page of the root address; company: a company's address, anyone (the sign-in pages); person: signed in at
 // this company; admin: signed in, and an admin.
@@ -85,6 +86,7 @@ export function mountRoutes(app: Hono<Env>, deps: Deps, routes: RouteDef[], fall
         // Not an admin: the page isn't there for them.
         if (route.access === "admin" && !who.admin) return fallbacks.notFound(c);
         c.set("person", who);
+        askingAs(who.id);
       }
       return route.handle(c, deps);
     });

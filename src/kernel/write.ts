@@ -25,6 +25,8 @@ import { allowedMoves, stepAllows, stepColumn, submitterOf } from "./steps.ts";
 import { endWaits, runRules, type Writers } from "./rules.ts";
 import { CANT, canAtAll, load, must, notRunning, SYSTEM_ID, titleOf, tryLoad, type Call, type Change, type Ctx, type Stored } from "./call.ts";
 import { KernelError } from "./company.ts";
+import { asThePerson } from "./asking.ts";
+import { building } from "../tenancy.ts";
 import { appOf, fromColumns, loadSetup, sheetOf, tableOf, toColumns, type LoadedApp, type Setup } from "./setup.ts";
 import { checkValue, checkValues, isEmptyValue, readsOtherRowsDefault, shown } from "./values.ts";
 
@@ -51,7 +53,7 @@ export async function writeIn(tx: postgres.TransactionSql, ctx: Ctx, ops: Op[], 
     if (opts.asAdmin && !setup.people.get(ctx.person)?.admin) throw new KernelError("Only admins can do that.");
     const every: Role[] = [{ id: "_admin", name: "", members: { kind: "everyone" }, can: ["see", "add", "edit", "delete", "move_steps"], scope: "all" }];
     const roles = new Map<string, Role[]>(opts.asAdmin ? setup.apps.map((a) => [a.id, every]) : []);
-    const call: Call = { tx, setup, ctx, changes: [], roles, deleting, going: new Set(), ...notRunning() };
+    const call: Call = { tx, setup, ctx, changes: [], roles, deleting, going: new Set(), ...(opts.asAdmin ? { wide: true } : {}), ...notRunning() };
     const rows: string[] = [];
     for (const op of ops) rows.push(await run(call, op, rows));
     const changeSet = await record(call, null);
@@ -115,7 +117,7 @@ async function add(call: Call, app: LoadedApp, sheet: Sheet, values: Record<stri
     ...(call.ctx.now ? { __created_at: call.ctx.now.toISOString() } : {}),
     ...(parent ? { __parent: parent } : {}),
   };
-  await insert(call, app, sheet, cols);
+  await asThePerson(call, () => insert(call, app, sheet, cols));
   await setUntils(call, app, sheet, posted);
   const after = await recompute(call, app, sheet, id, datedOf(sheet) ? (await load(call, app, sheet, id)).data : posted);
   await checkAllocation(call, app, sheet, id, after);
@@ -153,7 +155,7 @@ async function change(call: Call, app: LoadedApp, sheet: Sheet, id: string, befo
   await checkFrom(call, app, sheet, checked.data, id);
   // The row must still be theirs after the change.
   await must(call, app, sheet, "edit", checked.data, before.parent, undefined, true);
-  await save(call, app, sheet, id, before, checked.data, "change");
+  await save(call, app, sheet, id, before, checked.data, "change", true);
 }
 
 // As Bike 1 moves a row: forward to the next step, back one, or to an exit from anywhere (allowedMoves), with the
@@ -187,12 +189,14 @@ async function move(call: Call, app: LoadedApp, sheet: Sheet, id: string, before
     const name = sheet.steps!.find((s) => s.id === stepId)?.name;
     throw new KernelError(name ? `${await title()} can't move from ${from?.name} to ${name}.` : `${sheet.name} has no such step.`);
   }
-  await save(call, app, sheet, id, before, { ...before.data, [column.id]: stepId }, "move");
+  await save(call, app, sheet, id, before, { ...before.data, [column.id]: stepId }, "move", true);
 }
 
-async function save(call: Call, app: LoadedApp, sheet: Sheet, id: string, before: Stored, data: Record<string, unknown>, op: "change" | "move") {
+// own: the person's own change of this row, which the database checks as theirs too (not a link emptied by a delete).
+async function save(call: Call, app: LoadedApp, sheet: Sheet, id: string, before: Stored, data: Record<string, unknown>, op: "change" | "move", own = false) {
   const cleared = Object.fromEntries(sheet.columns.filter((c) => c.id in before.data && !(c.id in data)).map((c) => [c.id, null]));
-  await update(call, app, sheet, id, { ...toColumns(sheet, { ...cleared, ...data }), __version: app.version, __updated_at: (call.ctx.now ?? new Date()).toISOString() });
+  const put = () => update(call, app, sheet, id, { ...toColumns(sheet, { ...cleared, ...data }), __version: app.version, __updated_at: (call.ctx.now ?? new Date()).toISOString() });
+  await (own ? asThePerson(call, put) : put());
   await setUntils(call, app, sheet, before.data, data);
   const after = await recompute(call, app, sheet, id, datedOf(sheet) ? (await load(call, app, sheet, id)).data : data);
   if (same(before.data, after)) return;
@@ -257,7 +261,7 @@ async function remove(call: Call, app: LoadedApp, sheet: Sheet, id: string, befo
       }
     }
   }
-  await call.tx.unsafe(`delete from ${tableOf(call.setup, app, sheet)} where __id = $1`, [id]);
+  await asThePerson(call, () => call.tx.unsafe(`delete from ${tableOf(call.setup, app, sheet)} where __id = $1`, [id]));
   await setUntils(call, app, sheet, before.data);
   call.changes.push({ app: app.key, sheet: sheet.id, row: id, parent: before.parent, op: "delete", before: before.data, after: null, ...(call.asRule ? { byRule: true } : {}) });
   await recountTotals(call, app, sheet, { data: before.data, parent: before.parent }, null);
@@ -266,10 +270,13 @@ async function remove(call: Call, app: LoadedApp, sheet: Sheet, id: string, befo
 // What goes with a deleted row is covered by the permission to delete that row.
 async function removeQuietly(call: Call, app: LoadedApp, sheet: Sheet, id: string, before: Stored) {
   const saved = call.roles.get(app.id);
+  const wide = call.wide;
   call.roles.set(app.id, [{ id: "_with", name: "", members: { kind: "everyone" }, can: ["delete", "edit"], scope: "all" }]);
+  call.wide = true;
   try {
     await remove(call, app, sheet, id, before);
   } finally {
+    call.wide = wide;
     if (saved) call.roles.set(app.id, saved);
     else call.roles.delete(app.id);
   }
@@ -505,7 +512,7 @@ export async function record(call: Call, undoes: string | null): Promise<string>
 // made it, or an admin; and only while every row is as that change set left it, so nothing done since is undone by
 // surprise.
 export async function undo(sql: postgres.Sql, ctx: Ctx, changeSet: string): Promise<Written> {
-  return sql.begin(async (tx) => {
+  return building(sql).begin(async (tx) => {
     const setup = await loadSetup(tx, ctx.company, ctx.today);
     const s = q(setup.schema);
     const [set] = await tx.unsafe<{ who: string | null }[]>(`select who from ${s}.change_sets where id = $1`, [changeSet]);

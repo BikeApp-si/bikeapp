@@ -1,3 +1,4 @@
+import { asApp } from "../../../test/app-role.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CapabilityFile } from "../../appfile/file.ts";
 import { contractsFile } from "../../../test/fixtures.ts";
@@ -12,7 +13,7 @@ import { Browser, hostOf, ROOT } from "../test-browser.ts";
 // A row in the side panel through the service (F10), from Bike 1's record, status and data flows.
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 afterAll(() => sql.end());
-const app = createApp({ sql, rootHost: ROOT });
+const app = createApp({ ...asApp(sql), rootHost: ROOT });
 
 let address = "";
 const RITA = "00000000-0000-4000-8000-0000000000c2";

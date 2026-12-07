@@ -1,3 +1,4 @@
+import { asApp } from "../../../test/app-role.ts";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { BY_TEAM, ID, NEXT_DAY, REPORT_ASKED, seedReportHistory, STEP11 } from "../../../test/report-history.ts";
 import { useProvider } from "../../ai/gateway.ts";
@@ -16,7 +17,7 @@ import { Browser, hostOf, ROOT } from "../test-browser.ts";
 
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 const C = "t-report-pages";
-const app = createApp({ sql, rootHost: ROOT, now: () => NEXT_DAY });
+const app = createApp({ ...asApp(sql), rootHost: ROOT, now: () => NEXT_DAY });
 const host = hostOf(C);
 let reportId = "";
 let chatId = "";

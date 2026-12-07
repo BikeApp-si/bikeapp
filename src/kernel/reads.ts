@@ -14,6 +14,7 @@ import { accessSql, filterSql, orderSql, Params, searchSql, summedColumns, type 
 import { appOf, fromColumns, sheetOf, tableOf, type LoadedApp } from "./setup.ts";
 import { allowedMoves, stepAllows, stepColumn, submitterOf } from "./steps.ts";
 import { readCall, todayOf } from "./waiting.ts";
+import { asThePerson } from "./asking.ts";
 
 // A table's read adds: a tree's level and whether rows sit under it; a dated row's state; a ledger entry reversed.
 export type Row = {
@@ -53,7 +54,7 @@ const rowOf = (sheet: Sheet, r: Record<string, unknown>): Row => ({
 // The sheet's rows the person may see, oldest first; under one document when parent is given.
 export async function rowsOf(call: Call, app: LoadedApp, sheet: Sheet, opts: { parent?: string } = {}): Promise<Row[]> {
   if (!(await canAtAll(call, app, sheet, "see"))) return [];
-  const all = await call.tx.unsafe(`select * from ${tableOf(call.setup, app, sheet)}${opts.parent ? " where __parent = $1" : ""} order by __seq`, opts.parent ? [opts.parent] : []);
+  const all = await asThePerson(call, () => call.tx.unsafe(`select * from ${tableOf(call.setup, app, sheet)}${opts.parent ? " where __parent = $1" : ""} order by __seq`, opts.parent ? [opts.parent] : []));
   const out: Row[] = [];
   for (const r of all) {
     const row = rowOf(sheet, r);
@@ -66,7 +67,7 @@ export async function rowsOf(call: Call, app: LoadedApp, sheet: Sheet, opts: { p
 export async function findRow(call: Call, id: string, apps: readonly LoadedApp[]): Promise<{ app: LoadedApp; sheet: Sheet; row: Row }> {
   for (const app of apps)
     for (const sheet of app.file.sheets) {
-      const [r] = await call.tx.unsafe(`select * from ${tableOf(call.setup, app, sheet)} where __id = $1`, [id]);
+      const [r] = await asThePerson(call, () => call.tx.unsafe(`select * from ${tableOf(call.setup, app, sheet)} where __id = $1`, [id]));
       if (!r) continue;
       const row = rowOf(sheet, r);
       if (await may(call, app, sheet, "see", row)) return { app, sheet, row };
@@ -118,7 +119,7 @@ export async function listRows(call: Call, appRef: string, sheetId: string, qy: 
   const parent = parentColumn(sheet);
   const asTree = !!parent && !qy.sort && !qy.filters?.length && !qy.search && !qy.parent;
   const page = asTree ? "" : `${qy.limit !== undefined ? ` limit ${p.add(qy.limit)}` : ""}${qy.offset ? ` offset ${p.add(qy.offset)}` : ""}`;
-  const found = await call.tx.unsafe(`select r.* from ${tableOf(call.setup, app, sheet)} r where ${where} order by ${order}${page}`, p.list as never[]);
+  const found = await asThePerson(call, () => call.tx.unsafe(`select r.* from ${tableOf(call.setup, app, sheet)} r where ${where} order by ${order}${page}`, p.list as never[]));
   let rows: Row[] = found.map((r) => rowOf(sheet, r));
   if (asTree) {
     const from = qy.offset ?? 0;
@@ -149,7 +150,7 @@ export async function sheetTotals(call: Call, appRef: string, sheetId: string, q
   const where = await whereOf(call, app, sheet, qy, p);
   const summed = summedColumns(sheet);
   const sums = summed.map((c, i) => `coalesce(sum(r.${`"${c.id.replace(/"/g, '""')}"`}), 0)::numeric as s${i}`);
-  const [r] = await call.tx.unsafe(`select count(*)::int as n${sums.map((x) => `, ${x}`).join("")} from ${tableOf(call.setup, app, sheet)} r where ${where}`, p.list as never[]);
+  const [r] = await asThePerson(call, () => call.tx.unsafe(`select count(*)::int as n${sums.map((x) => `, ${x}`).join("")} from ${tableOf(call.setup, app, sheet)} r where ${where}`, p.list as never[]));
   return { count: Number(r!.n), sums: Object.fromEntries(summed.map((c, i) => [c.id, Number(r![`s${i}`])])) };
 }
 

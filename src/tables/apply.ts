@@ -3,6 +3,8 @@
 import type postgres from "postgres";
 import { compileCompany, type App, type TableSpec } from "./compile.ts";
 import { changeSql, companySql, createSql, q } from "./ddl.ts";
+import { guardSql, lockSql, sheetPolicySql } from "./security.ts";
+import { building } from "../tenancy.ts";
 
 export const schemaFor = (company: string) => {
   if (!/^[a-z0-9-]{1,40}$/.test(company)) throw new Error("A company's address is lowercase letters, digits and -.");
@@ -10,7 +12,7 @@ export const schemaFor = (company: string) => {
 };
 
 export async function applyApps(sql: postgres.Sql, company: string, apps: App[]): Promise<{ kept: string[]; statements: number }> {
-  return sql.begin((tx) => applyAppsIn(tx, company, apps));
+  return building(sql).begin((tx) => applyAppsIn(tx, company, apps));
 }
 
 // The same, inside a transaction the caller holds (installing an app writes its version in the same one).
@@ -18,7 +20,7 @@ export async function applyAppsIn(tx: postgres.TransactionSql, company: string, 
   const schema = schemaFor(company);
   const next = compileCompany(apps);
   {
-    for (const s of companySql(schema)) await tx.unsafe(s);
+    for (const s of [...companySql(schema), ...guardSql(schema)]) await tx.unsafe(s);
     await tx.unsafe(`create table if not exists ${q(schema)}.__tables (name text primary key, spec jsonb not null)`);
     const rows = await tx.unsafe<{ spec: TableSpec }[]>(`select spec from ${q(schema)}.__tables`);
     const before = rows.map((r) => r.spec);
@@ -26,6 +28,8 @@ export async function applyAppsIn(tx: postgres.TransactionSql, company: string, 
     for (const s of change.sql) await tx.unsafe(s);
     await tx.unsafe(`delete from ${q(schema)}.__tables`);
     for (const tb of change.applied) await tx.unsafe(`insert into ${q(schema)}.__tables (name, spec) values ($1, $2)`, [tb.name, tx.json(tb as never)]);
+    // Row security on the new tables, and each sheet's policies made again from its roles as they are now.
+    await tx.unsafe([lockSql(schema), ...sheetPolicySql(schema, apps)].join(";\n")).simple();
     return { kept: change.kept, statements: change.sql.length };
   }
 }

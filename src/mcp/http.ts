@@ -5,6 +5,7 @@ import type postgres from "postgres";
 import { agentForKey, countCall } from "../kernel/agents.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { handle } from "./protocol.ts";
+import { askingAs, inCompany, SYSTEM } from "../tenancy.ts";
 
 const rpcError = (c: Context, status: 401 | 403 | 429, message: string, headers: Record<string, string> = {}) => {
   for (const [k, v] of Object.entries(headers)) c.header(k, v);
@@ -29,7 +30,14 @@ export function mcpRoute(sql: postgres.Sql, opts: { rootHost: string; read?: pos
   return async (c: Context) => {
     const host = c.req.header("host");
     const company = companyOf(host, opts.rootHost);
-    if (!company || !(await exists(sql, company))) return c.body(null, 404);
+    if (!company) return c.body(null, 404);
+    // Everything the call does is for this company, as its agent's person once the key names them (tenancy.ts).
+    return inCompany(company, SYSTEM, () => answer(c, company));
+  };
+
+  async function answer(c: Context, company: string) {
+    const host = c.req.header("host");
+    if (!(await exists(sql, company))) return c.body(null, 404);
     // A browser page on another site can't call it with someone's key (DNS rebinding): only no Origin, or this host's.
     const origin = c.req.header("origin");
     if (origin && URL.parse(origin)?.host !== host) return rpcError(c, 403, "Not from this address.");
@@ -37,6 +45,7 @@ export function mcpRoute(sql: postgres.Sql, opts: { rootHost: string; read?: pos
     const key = c.req.header("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
     const agent = await agentForKey(sql, company, key);
     if (!agent) return rpcError(c, 401, "This needs an agent's key for this company, from Bike's Settings.", { "WWW-Authenticate": 'Bearer realm="Bike"' });
+    askingAs(agent.person);
     const now = opts.now?.() ?? new Date();
     const counted = await countCall(sql, company, agent.id, now);
     if (!counted.ok) return rpcError(c, 429, `Too many calls. Try again in ${counted.retryInMinutes} minutes.`, { "Retry-After": String(counted.retryInMinutes * 60) });
@@ -49,5 +58,5 @@ export function mcpRoute(sql: postgres.Sql, opts: { rootHost: string; read?: pos
     }
     const answer = await handle(body, { sql, company, agent, ...(opts.read ? { read: opts.read } : {}), ...(opts.now ? { now: opts.now } : {}) });
     return answer ? c.json(answer) : c.body(null, 202);
-  };
+  }
 }

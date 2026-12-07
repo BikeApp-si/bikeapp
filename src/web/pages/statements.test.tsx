@@ -1,3 +1,4 @@
+import { asApp } from "../../../test/app-role.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp, openRoutes } from "../../app.tsx";
 import { freshCompany, resetAuth } from "../../auth/test-helpers.ts";
@@ -17,7 +18,7 @@ const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 afterAll(() => sql.end());
 // Until the Statements routes are among the open Bike's, they are added here.
 const wired = openRoutes.some((r) => r.path === "/accounts/statements");
-const app = createApp({ sql, rootHost: ROOT, ...(wired ? {} : { hosted: { routes: statementRoutes } }) });
+const app = createApp({ ...asApp(sql), rootHost: ROOT, ...(wired ? {} : { hosted: { routes: statementRoutes } }) });
 
 let address = "";
 const host = () => `${address}.${ROOT}`;

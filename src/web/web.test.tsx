@@ -1,3 +1,4 @@
+import { asApp } from "../../test/app-role.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Hono } from "hono";
 import { createApp, openRoutes } from "../app.tsx";
@@ -22,7 +23,7 @@ const adminOnly: RouteDef = { method: "get", path: "/e2e-admin", access: "admin"
 const adminPart: RouteDef = { method: "get", path: "/e2e-admin/part", access: "admin", partOf: "/e2e-admin", handle: (c) => c.text("part") };
 let notices: ((c: { company: string; changeSet: string; sheets: string[] }) => void)[] = [];
 const live = { on: (_company: string, fn: (typeof notices)[number]) => (notices.push(fn), () => void (notices = notices.filter((f) => f !== fn))) } as unknown as Live;
-const app = createApp({ sql, rootHost: ROOT, live, hosted: { routes: [boom, adminOnly, adminPart] } });
+const app = createApp({ ...asApp(sql), rootHost: ROOT, live, hosted: { routes: [boom, adminOnly, adminPart] } });
 
 class Browser extends TestBrowser {
   constructor(ip?: string) {
@@ -231,7 +232,7 @@ describe("the page kit", () => {
     const r = await new Browser().go(ROOT, "/kit");
     expect(r.status).toBe(200);
     for (const part of ["Buttons", "Fields", "The code", "The sign-in card", "The frame", "Log out"]) expect(r.html).toContain(part);
-    const prod = createApp({ sql, rootHost: ROOT, production: true });
+    const prod = createApp({ ...asApp(sql), rootHost: ROOT, production: true });
     expect((await prod.request("/kit", { headers: { host: ROOT } })).status).toBe(404);
   });
 

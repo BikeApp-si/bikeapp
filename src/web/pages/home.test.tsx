@@ -1,3 +1,4 @@
+import { asApp } from "../../../test/app-role.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { contractsFile } from "../../../test/fixtures.ts";
 import { createApp } from "../../app.tsx";
@@ -11,7 +12,7 @@ import { Browser, hostOf, ROOT } from "../test-browser.ts";
 // Home and Chats through the service (F9): everyone writes to Bike from Home, each chat is its author's alone.
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 afterAll(() => sql.end());
-const app = createApp({ sql, rootHost: ROOT });
+const app = createApp({ ...asApp(sql), rootHost: ROOT });
 let address = "";
 
 beforeAll(async () => {

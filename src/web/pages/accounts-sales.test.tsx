@@ -1,3 +1,4 @@
+import { asApp } from "../../../test/app-role.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app.tsx";
 import { freshCompany, resetAuth } from "../../auth/test-helpers.ts";
@@ -11,7 +12,7 @@ import { Browser, ROOT } from "../test-browser.ts";
 // people see them; a viewer reads; an accountant writes and posts; a posted document downloads as its PDF.
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 afterAll(() => sql.end());
-const app = createApp({ sql, rootHost: ROOT });
+const app = createApp({ ...asApp(sql), rootHost: ROOT });
 
 let address = "";
 const host = () => `${address}.${ROOT}`;

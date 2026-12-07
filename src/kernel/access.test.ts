@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CapabilityFile } from "../appfile/file.ts";
+import type postgres from "postgres";
 import { connect } from "../db.ts";
+import { appConnection } from "../../test/app-role.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { installApp, setupCompany } from "./company.ts";
 import { appsFor, asPerson, findRow, listRows, sheetTotals } from "./reads.ts";
@@ -103,8 +105,11 @@ function hiringFile(recruiter: string): CapabilityFile {
 }
 
 const as = (n: Name): Ctx => ({ company: C, person: ID[n], way: "screen", today: "2026-11-01", now: NOW });
-const run = (n: Name, op: Op) => write(sql, as(n), [op]);
-const read = <T>(n: Name, fn: Parameters<typeof asPerson<T>>[4]) => asPerson(sql, C, ID[n], NOW, fn);
+// The kernel's writes and reads go through the app's own role, so Postgres's row security checks them too (F19).
+let kernel: postgres.Sql;
+afterAll(() => kernel?.end());
+const run = (n: Name, op: Op) => write(kernel, as(n), [op]);
+const read = <T>(n: Name, fn: Parameters<typeof asPerson<T>>[4]) => asPerson(kernel, C, ID[n], NOW, fn);
 const getRow = (n: Name, id: string) => read(n, async (call) => findRow(call, id, await appsFor(call)));
 const add = (app: string, sheet: string, values: Record<string, unknown>): Op => ({ kind: "add", app, sheet, values });
 
@@ -113,6 +118,7 @@ const TITLE: Record<string, string> = { expenses: "what", openings: "role", cand
 const titles = (n: Name, app: string, sheet: string) => read(n, (call) => listRows(call, app, sheet)).then((rs) => rs.map((r) => String(r.data[TITLE[sheet]!])).sort());
 
 beforeAll(async () => {
+  kernel = await appConnection(sql);
   await sql.unsafe(`drop schema if exists ${S} cascade`);
   await setupCompany(sql, C, [
     { id: ID.ada, name: "Ada Admin", email: "ada@access.example", admin: true },

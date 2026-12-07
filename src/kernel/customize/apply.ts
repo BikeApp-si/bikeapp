@@ -19,6 +19,7 @@ import { stepColumn } from "../steps.ts";
 import { record, recompute } from "../write.ts";
 import { fromColumns } from "../setup.ts";
 import { isStored } from "../../tables/compile.ts";
+import { building } from "../../tenancy.ts";
 import { applyChanges, ChangeError, type Change } from "./changes.ts";
 import { checkCustomize, sheetKey, stepKey } from "./check.ts";
 import { movesOf, type Move } from "./link-instead.ts";
@@ -147,7 +148,7 @@ class Rollback extends Error {}
 // The change runs for real (tables, versions, moves) and is rolled back, so what it shows is what Apply will do.
 export async function previewCustomize(sql: postgres.Sql, ctx: Ctx, appRef: string, changes: readonly Change[], words: string[] = []): Promise<Preview> {
   let out: Preview | null = null;
-  await sql
+  await building(sql)
     .begin(async (tx) => {
       await mustBeAdmin(tx, ctx);
       const { app, edits } = await editsFor(tx, ctx.company, appRef, changes, words);
@@ -251,7 +252,7 @@ export async function fillNewComputed(call: Call, edits: ReadonlyMap<string, { b
 
 // Apply: each app as the preview saw it, checked again, then one change set with a new version of each.
 export async function applyCustomize(sql: postgres.Sql, ctx: Ctx, appRef: string, changes: readonly Change[], opts: { basedOn: number; words?: string[]; chat?: string | null }): Promise<{ changeSet: string; version: number }> {
-  return sql.begin(async (tx) => {
+  return building(sql).begin(async (tx) => {
     await mustBeAdmin(tx, ctx);
     const { app, edits } = await editsFor(tx, ctx.company, appRef, changes, opts.words ?? []);
     if (app.version !== opts.basedOn) throw new KernelError(`${app.file.name} has changed since this preview. Send your message again to see it as it is now.`);

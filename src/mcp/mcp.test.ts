@@ -1,3 +1,4 @@
+import { asApp } from "../../test/app-role.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CapabilityFile } from "../appfile/file.ts";
 import { contractsFile } from "../../test/fixtures.ts";
@@ -20,7 +21,7 @@ const OTHER = "t-mcp-other";
 const S = schemaFor(C);
 const ID = { wade: "00000000-0000-4000-8000-0000000002a1", priya: "00000000-0000-4000-8000-0000000002a2", krishna: "00000000-0000-4000-8000-0000000002a3" };
 const NOW = new Date("2026-12-07T09:00:00Z");
-const app = createApp({ sql, rootHost: "localhost", now: () => NOW });
+const app = createApp({ ...asApp(sql), rootHost: "localhost", now: () => NOW });
 
 // Deals linked to companies, matched on a CRM id kept unique, for import_rows.
 const sales: CapabilityFile = {

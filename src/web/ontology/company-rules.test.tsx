@@ -1,3 +1,4 @@
+import { asApp } from "../../../test/app-role.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { contractsFile } from "../../../test/fixtures.ts";
 import { createApp } from "../../app.tsx";
@@ -13,7 +14,7 @@ import { Browser, ROOT } from "../test-browser.ts";
 // src/chat/company-rules.test.ts and src/filters/words.replay.test.ts.
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 afterAll(() => sql.end());
-const app = createApp({ sql, rootHost: ROOT });
+const app = createApp({ ...asApp(sql), rootHost: ROOT });
 const KRISHNA = "00000000-0000-4000-8000-0000000000e3";
 let address = "";
 const host = () => `${address}.${ROOT}`;

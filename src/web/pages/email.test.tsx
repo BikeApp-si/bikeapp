@@ -1,3 +1,4 @@
+import { asApp } from "../../../test/app-role.ts";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { contractsFile } from "../../../test/fixtures.ts";
 import { createApp } from "../../app.tsx";
@@ -20,7 +21,7 @@ let row = "";
 const KRISHNA = "00000000-0000-4000-8000-0000000000f2";
 const host = () => `${address}.${ROOT}`;
 const reader: Reader = async () => ({ changes: [{ kind: "change", app: "contracts", sheet: "contracts", row, values: { customer: "Northwind Ltd" } }], skipped: [] });
-const app = createApp({ sql, rootHost: ROOT, reader });
+const app = createApp({ ...asApp(sql), rootHost: ROOT, reader });
 let b: Browser;
 let k: Browser;
 

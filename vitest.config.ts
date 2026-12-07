@@ -10,5 +10,6 @@ export default defineConfig({
       SESSION_SECRET: "test-only-session-secret",
     },
     fileParallelism: false,
+    globalSetup: ["test/global-setup.ts"],
   },
 });

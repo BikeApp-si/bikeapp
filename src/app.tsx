@@ -25,6 +25,7 @@ import { signInRoutes } from "./web/pages/signin.tsx";
 import { emailRoutes, mountInbound } from "./web/pages/email.tsx";
 import type { Reader } from "./kernel/replies.ts";
 import { mountRoutes, placeOf, type Ctx, type Env, type RouteDef } from "./web/routes.ts";
+import { guard, inCompany, SYSTEM, withOwner } from "./tenancy.ts";
 
 export function Page({ title, children }: { title: string; children?: Child }) {
   return (
@@ -43,8 +44,11 @@ export function Page({ title, children }: { title: string; children?: Child }) {
 // or localhost:3200 in development); now: the clock, for tests; readSql: the read-only copy (F7); live: the change
 // notices for open pages (F7); hosted: the hosted service's own pages on the root address (sign-up, the website),
 // kept out of the open Bike; production: hides the component gallery.
+// owner: the database's owner, which alone builds and changes tables (installing an app); sql builds them itself
+// without it.
 export type AppOptions = {
   sql?: postgres.Sql;
+  owner?: postgres.Sql;
   readSql?: postgres.Sql;
   rootHost?: string;
   now?: () => Date;
@@ -76,7 +80,8 @@ export function createApp(opts: AppOptions = {}) {
   app.get("/healthz", (c) => c.text("ok"));
   app.get("/assets/:file", serveAsset);
   if (!opts.sql) return app;
-  const sql = opts.sql;
+  const sql = guard(opts.sql);
+  if (opts.owner) withOwner(sql, guard(opts.owner));
   const deps = { sql, rootHost, now: opts.now ?? (() => new Date()), production: opts.production ?? false, ...(opts.live ? { live: opts.live } : {}) };
 
   app.post("/mcp", mcpRoute(sql, { rootHost, ...(opts.readSql ? { read: opts.readSql } : {}), ...(opts.now ? { now: opts.now } : {}) }));
@@ -89,9 +94,12 @@ export function createApp(opts: AppOptions = {}) {
       const origin = c.req.header("origin");
       if (origin && URL.parse(origin)?.host !== c.req.header("host")) return c.body("Not from this address.", 403);
     }
-    c.set("place", await placeOf(sql, c.req.header("host"), rootHost));
+    const place = await placeOf(sql, c.req.header("host"), rootHost);
+    c.set("place", place);
     c.set("person", null);
-    await next();
+    // Everything the request does is for the company its address names (none on the root address), as the system
+    // until it knows who is signed in (routes.ts).
+    await inCompany(place.kind === "company" ? place.co.address : null, SYSTEM, next);
   });
 
   const notFound = (c: Ctx) => {

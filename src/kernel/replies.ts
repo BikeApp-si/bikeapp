@@ -21,6 +21,7 @@ import { asPerson } from "./reads.ts";
 import { appOf, fromColumns, sheetOf, tableOf } from "./setup.ts";
 import { todayOf } from "./waiting.ts";
 import { write, type Op } from "./write.ts";
+import { current, inCompany, SYSTEM } from "../tenancy.ts";
 
 export const MAX_CHANGES = 20;
 export const MAX_REPLIES = 30;
@@ -160,6 +161,9 @@ async function check(sql: postgres.Sql, m: Inbound, env: Record<string, string |
 }
 
 export async function takeReply(sql: postgres.Sql, m: Inbound, read: Reader, now = new Date(), env: Record<string, string | undefined> = process.env): Promise<Taken> {
+  // The signed address names the company: everything the reply does is for it (tenancy.ts).
+  const to = m.to.map((a) => readReplyAddress(a, env)).find((x) => x);
+  if (to && current()?.company !== to.company) return inCompany(to.company, SYSTEM, () => takeReply(sql, m, read, now, env));
   const c = await check(sql, m, env);
   if ("why" in c) {
     console.error(`Email reply left unread: ${c.why}`);

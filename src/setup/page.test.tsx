@@ -1,3 +1,4 @@
+import { asApp } from "../../test/app-role.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.tsx";
 import { freshCompany, resetAuth } from "../auth/test-helpers.ts";
@@ -9,7 +10,7 @@ import { Browser, hostOf, ROOT } from "../web/test-browser.ts";
 // The setup page through the service: admins only; the start boxes, a skip, a team file alone, Finish, then 2f once.
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 afterAll(() => sql.end());
-const app = createApp({ sql, rootHost: ROOT });
+const app = createApp({ ...asApp(sql), rootHost: ROOT });
 let address = "";
 
 beforeAll(async () => {

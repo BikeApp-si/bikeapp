@@ -5,6 +5,7 @@ import { isSumOf, usesToday, walk } from "../appfile/expr.ts";
 import { datedOf, ledgerOf, type Column, type Permission, type Sheet } from "../appfile/file.ts";
 import { workedOut } from "../expr/worked-out.ts";
 import { q } from "../tables/ddl.ts";
+import { tableName } from "../tables/compile.ts";
 import { rolesOf } from "./access.ts";
 import { linkTarget, type Call } from "./call.ts";
 import { KernelError } from "./company.ts";
@@ -78,7 +79,8 @@ export async function accessSql(call: Call, app: LoadedApp, sheet: Sheet, p: Par
     }
     const via = decider.columns.find((c) => c.id === sc.via);
     const t = via && linkTarget(call, app, via);
-    if (t) parts.push(`(select x.${q(sc.column)} from ${tableOf(call.setup, t.app, t.sheet)} x where x.__id = ${d}.${q(sc.via)}) = any(${who}::uuid[])`);
+    // Read past the person's own row security, as access.ts reads it (tables/security.ts).
+    if (t) parts.push(`${q(call.setup.schema)}.fw_hop(${p.add(tableName(t.app.key, t.sheet.id))}::text, ${p.add(sc.column)}::text,${d}.${q(sc.via)}) = any(${who}::uuid[])`);
   }
   const pred = parts.length ? parts.join(" or ") : "false";
   if (!lines || pred === "false") return `(${pred})`;

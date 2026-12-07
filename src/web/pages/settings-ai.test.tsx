@@ -1,3 +1,4 @@
+import { asApp } from "../../../test/app-role.ts";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { contractsFile } from "../../../test/fixtures.ts";
 import { logCall } from "../../ai/log.ts";
@@ -12,7 +13,7 @@ import { Browser, hostOf, ROOT } from "../test-browser.ts";
 // checked (recorded answers take any key) and never shown back, only its last four; the monthly cap; this month's use.
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 afterAll(() => (vi.unstubAllEnvs(), sql.end()));
-const app = createApp({ sql, rootHost: ROOT });
+const app = createApp({ ...asApp(sql), rootHost: ROOT });
 
 const KEY = `sk-ant-api03-${"Q".repeat(40)}9z7k`;
 const MAYA = "00000000-0000-4000-8000-0000000000e9";

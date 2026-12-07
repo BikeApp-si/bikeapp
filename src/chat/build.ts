@@ -167,7 +167,7 @@ export async function runBuild(sql: postgres.Sql, job: BuildJob): Promise<void> 
         ],
       }));
       const ctx = { company: job.company, person: job.person, way: "screen" as const, today: await k.call(async (call) => call.ctx.today), now: k.now() };
-      const built = await k.tx(async (tx) => {
+      const built = await k.build(async (tx) => {
         const res = await applyPlan(tx, ctx, { plan: checked, newId: ready.newId, chatId: job.chatId, changes: changesOf(ready, pc), imports, source: "build", email: false });
         if (answered?.gaps && gapsFile) {
           const sheetId = out.files.find((f) => f.file === gapsFile)!.sheetId;

@@ -6,6 +6,7 @@
 import type postgres from "postgres";
 import { schemaFor } from "../tables/apply.ts";
 import { q } from "../tables/ddl.ts";
+import { current, inCompany, SYSTEM } from "../tenancy.ts";
 
 // What a runner is told besides its payload: the company, the job, the person it is for and the reply it answers.
 export type Job = { id: string; company: string; kind: string; person: string | null; message: string | null };
@@ -52,6 +53,8 @@ async function runOne(sql: postgres.Sql, job: Claimed) {
 
 // Every queued job in a company, oldest first, until none is left. Tests call this directly.
 export async function runQueued(sql: postgres.Sql, company: string): Promise<number> {
+  // A job is the system's work for its company (tenancy.ts).
+  if (current()?.company !== company) return inCompany(company, SYSTEM, () => runQueued(sql, company));
   let n = 0;
   for (let job = await claim(sql, company); job; job = await claim(sql, company)) {
     await runOne(sql, job);
@@ -63,5 +66,6 @@ export async function runQueued(sql: postgres.Sql, company: string): Promise<num
 // Jobs a stopped worker left running can't be picked up halfway: they are marked failed (the worker does this when it
 // starts), and their replies read as stopped, with Try again.
 export async function failInterrupted(sql: postgres.Sql, company: string): Promise<void> {
+  if (current()?.company !== company) return inCompany(company, SYSTEM, () => failInterrupted(sql, company));
   await sql.unsafe(`update ${q(schemaFor(company))}.jobs set status = 'failed', error = 'The worker stopped while this ran.', finished_at = now() where status = 'running'`);
 }

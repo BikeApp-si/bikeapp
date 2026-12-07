@@ -21,6 +21,7 @@ import { cn, Shell, TopBar, type ShellApp } from "../kit.tsx";
 import { company, person, type Ctx, type Deps, type RouteDef } from "../routes.ts";
 import { Grid, ROW, TOOLBAR } from "../table/grid.tsx";
 import { shellFor } from "./frame.tsx";
+import { building } from "../../tenancy.ts";
 
 export type Action = { label: string; app: string; icon: string; color: string; href: string };
 
@@ -304,7 +305,7 @@ export const homeRoutes: RouteDef[] = [
     handle: async (c, d) => {
       const form = await c.req.parseBody();
       const chat = String(form.chat ?? "");
-      await d.sql.begin((tx) => importNow(tx, who(c, d), chat, String(form.message ?? ""), String(form.label ?? "Import"))).catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
+      await building(d.sql).begin((tx) => importNow(tx, who(c, d), chat, String(form.message ?? ""), String(form.label ?? "Import"))).catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
       return c.redirect(`/home?chat=${encodeURIComponent(chat)}`, 303);
     },
   },
@@ -317,7 +318,7 @@ export const homeRoutes: RouteDef[] = [
       const form = await c.req.parseBody();
       const chat = String(form.chat ?? "");
       const column = String(form.column ?? "");
-      await d.sql.begin((tx) => addChoicesNow(tx, who(c, d), chat, String(form.message ?? ""), column, `Add the missing choices to ${column}`)).catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
+      await building(d.sql).begin((tx) => addChoicesNow(tx, who(c, d), chat, String(form.message ?? ""), column, `Add the missing choices to ${column}`)).catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
       return c.redirect(`/home?chat=${encodeURIComponent(chat)}`, 303);
     },
   },

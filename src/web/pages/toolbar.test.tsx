@@ -1,3 +1,4 @@
+import { asApp } from "../../../test/app-role.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { contractsFile } from "../../../test/fixtures.ts";
 import { createApp } from "../../app.tsx";
@@ -12,7 +13,7 @@ import { Browser, ROOT } from "../test-browser.ts";
 // saved views, and changes to picked rows. Each request is the one the page sends.
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 afterAll(() => sql.end());
-const app = createApp({ sql, rootHost: ROOT });
+const app = createApp({ ...asApp(sql), rootHost: ROOT });
 
 let address = "";
 let wade = "";

@@ -8,6 +8,7 @@ import { queueWeeklyEmails } from "../kernel/weekly.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { q } from "../tables/ddl.ts";
 import { failInterrupted, runQueued } from "./run.ts";
+import { building, inCompany, SYSTEM } from "../tenancy.ts";
 
 // The morning jobs and the outbox, from Bike 1's server/jobs/tick.ts. Every hour each company is checked in its own
 // time zone: from 06:00 its repeating rules add their rows, then its date rules run (both catching up on anything
@@ -21,7 +22,9 @@ const hourIn = (timeZone: string, at: Date) => Number(new Intl.DateTimeFormat("e
 type Only = { company?: string };
 
 // Every company: each schema that keeps a company row, with its address and time zone.
-async function companies(sql: postgres.Sql, only: Only): Promise<{ address: string; timeZone: string }[]> {
+// Read across companies, so by the owner (tenancy.ts).
+async function companies(app: postgres.Sql, only: Only): Promise<{ address: string; timeZone: string }[]> {
+  const sql = building(app);
   if (only.company) {
     const [c] = await sql.unsafe<{ time_zone: string }[]>(`select time_zone from ${q(schemaFor(only.company))}.company`);
     return c ? [{ address: only.company, timeZone: c.time_zone }] : [];
@@ -44,7 +47,8 @@ async function eachCompany(sql: postgres.Sql, only: Only, fn: (c: { address: str
   for (const c of await companies(sql, only)) {
     try {
       await ensureKernel(sql, c.address);
-      await fn(c);
+      // Each company's work is the system's, for that company alone.
+      await inCompany(c.address, SYSTEM, () => fn(c));
     } catch (e) {
       console.error(`Company ${c.address}:`, e);
       failed.push(e);

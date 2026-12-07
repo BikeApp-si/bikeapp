@@ -2,8 +2,9 @@
 // zone could move by a day; big numbers (money in cents) as numbers.
 import postgres from "postgres";
 
-export function connect(url: string) {
+export function connect(url: string, extra: { idle_timeout?: number } = {}) {
   return postgres(url, {
+    ...extra,
     onnotice: () => {},
     types: {
       date: { to: 1082, from: [1082], serialize: (x: string) => x, parse: (x: string) => x },

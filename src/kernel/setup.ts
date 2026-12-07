@@ -8,6 +8,7 @@ import { q } from "../tables/ddl.ts";
 import type { CompanyRule } from "../appfile/company.ts";
 import { KernelError } from "./company.ts";
 import { companyRuleSet, ruleSet, type RuleEntry } from "./rule-set.ts";
+import { asking } from "./asking.ts";
 
 export type LoadedApp = { id: string; key: string; version: number; file: CapabilityFile };
 export type Setup = {
@@ -23,6 +24,7 @@ export type Setup = {
 
 export async function loadSetup(tx: postgres.TransactionSql, company: string, today: string): Promise<Setup> {
   const schema = schemaFor(company);
+  await asking(tx, company);
   const apps = await tx.unsafe<LoadedApp[]>(
     `select a.id, a.key, a.version, v.file from ${q(schema)}.apps a join ${q(schema)}.app_versions v on v.app = a.id and v.version = a.version order by a.position`,
   );

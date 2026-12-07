@@ -13,6 +13,8 @@ import { applyAppsIn, schemaFor } from "../tables/apply.ts";
 import type { App } from "../tables/compile.ts";
 import { companySql, q } from "../tables/ddl.ts";
 import { booksSql } from "../books/schema.ts";
+import { chatPolicySql, guardSql, lockSql } from "../tables/security.ts";
+import { building } from "../tenancy.ts";
 
 export type Person = { id: string; name: string; email: string; manager?: string | null; admin?: boolean };
 
@@ -138,6 +140,10 @@ export function kernelSql(schema: string): string[] {
     `create or replace trigger messages_kept before delete on ${s}.messages for each row execute function ${s}.kept()`,
     `create or replace trigger plans_kept before delete on ${s}.plans for each row execute function ${s}.kept()`,
     `create or replace trigger jobs_kept before delete or update of kind, payload on ${s}.jobs for each row execute function ${s}.kept()`,
+    // F19 · row security: every table locked to its company, chats to their author, the record kept as written.
+    ...guardSql(schema),
+    ...chatPolicySql(schema),
+    lockSql(schema),
   ];
 }
 
@@ -148,9 +154,9 @@ export const KERNEL = createHash("sha256").update(kernelSql("x").join("\n")).dig
 // safe to run again; it runs only when the kernel has changed since. The hourly job calls it before each company.
 export async function ensureKernel(sql: postgres.Sql, company: string): Promise<void> {
   const schema = schemaFor(company);
-  const [c] = await sql.unsafe<{ kernel: string | null }[]>(`select to_jsonb(c) ->> 'kernel' as kernel from ${q(schema)}.company c`);
+  const [c] = await building(sql).unsafe<{ kernel: string | null }[]>(`select to_jsonb(c) ->> 'kernel' as kernel from ${q(schema)}.company c`);
   if (c?.kernel === KERNEL) return;
-  await sql.begin(async (tx) => {
+  await building(sql).begin(async (tx) => {
     await tx.unsafe(`select pg_advisory_xact_lock(hashtext($1))`, [schema]);
     for (const st of kernelSql(schema)) await tx.unsafe(st);
     await tx.unsafe(`alter table ${q(schema)}.company add column if not exists kernel text`);
@@ -160,7 +166,7 @@ export async function ensureKernel(sql: postgres.Sql, company: string): Promise<
 
 export async function setupCompany(sql: postgres.Sql, company: string, people: Person[], opts: { timeZone?: string } = {}): Promise<void> {
   const schema = schemaFor(company);
-  await sql.begin(async (tx) => {
+  await building(sql).begin(async (tx) => {
     for (const s of kernelSql(schema)) await tx.unsafe(s);
     await tx.unsafe(`insert into ${q(schema)}.company (time_zone, address) values ($1, $2) on conflict (one) do ${opts.timeZone ? "update set time_zone = excluded.time_zone, address = excluded.address" : "update set address = excluded.address"}`, [opts.timeZone ?? "UTC", company]);
     for (const p of people)
@@ -181,7 +187,7 @@ export async function installApp(sql: postgres.Sql, company: string, app: { key:
 // will be, so two apps that read each other go in together.
 // at: when it was saved (a test or a replay sets it; a date rule counts from the day the version that added it was saved).
 export async function installApps(sql: postgres.Sql, company: string, given: { key: string; id: string; file: CapabilityFile; at?: Date }[], by: string | null = null, at?: Date): Promise<number[]> {
-  return sql.begin((tx) => installAppsIn(tx, company, given, by, at));
+  return building(sql).begin((tx) => installAppsIn(tx, company, given, by, at));
 }
 
 // The same, inside a transaction the caller holds (Customize's Apply moves rows in the same one).

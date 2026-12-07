@@ -8,6 +8,8 @@ import { schemaFor } from "../tables/apply.ts";
 import { q } from "../tables/ddl.ts";
 import { setupCompany } from "./company.ts";
 import { logEvent } from "./events.ts";
+import { building } from "../tenancy.ts";
+import { directorySecuritySql } from "../tables/security.ts";
 
 type Db = postgres.Sql | postgres.TransactionSql;
 
@@ -22,12 +24,12 @@ export const directorySql = [
 
 const ready = new WeakSet<object>();
 
-// Made once per connection, safely again (every statement only adds).
+// Made once per connection, by the owner, safely again (every statement only adds).
 export async function ensureDirectory(sql: postgres.Sql): Promise<void> {
   if (ready.has(sql)) return;
-  await sql.begin(async (tx) => {
+  await building(sql).begin(async (tx) => {
     await tx.unsafe(`select pg_advisory_xact_lock(hashtext('bike.directory'))`);
-    for (const s of directorySql) await tx.unsafe(s);
+    for (const s of [...directorySql, ...directorySecuritySql()]) await tx.unsafe(s);
   });
   ready.add(sql);
 }
@@ -37,15 +39,14 @@ export class AddressError extends Error {}
 export type Company = { address: string; name: string; shortName: string; timeZone: string; trial: string | null };
 
 // The company an address names, or null: its own schema must exist. The only read across companies.
+// Through bike.company_at, which reads past the company's row security and gives only the lookup fields.
 export async function companyAt(sql: Db, address: string): Promise<Company | null> {
-  if (!/^[a-z0-9-]{1,63}$/.test(address)) return null;
-  const schema = schemaFor(address);
-  const [t] = await sql.unsafe<{ t: string | null }[]>(`select to_regclass($1) as t`, [`${schema}.company`]);
-  if (!t?.t) return null;
-  const [c] = await sql.unsafe<{ c: Record<string, string | null> }[]>(`select to_jsonb(c) as c from ${q(schema)}.company c`);
+  if (!/^[a-z0-9-]{1,40}$/.test(address)) return null;
+  if ("begin" in sql) await ensureDirectory(sql as postgres.Sql);
+  const [c] = await sql.unsafe<{ name: string | null; short_name: string | null; time_zone: string | null; trial: string | null }[]>(`select * from bike.company_at($1)`, [address]);
   if (!c) return null;
-  const name = c.c.name ?? address;
-  return { address, name, shortName: c.c.short_name ?? shortName(name), timeZone: c.c.time_zone ?? "UTC", trial: c.c.trial ?? null };
+  const name = c.name ?? address;
+  return { address, name, shortName: c.short_name ?? shortName(name), timeZone: c.time_zone ?? "UTC", trial: c.trial ?? null };
 }
 
 export async function addressAvailable(sql: postgres.Sql, address: string): Promise<{ ok: true } | { ok: false; reason: string }> {
@@ -61,7 +62,9 @@ export type NewCompany = { address: string; name: string; timeZone: string; admi
 
 // 2a Continue: the address checked again, then the company with its first admin; the address is claimed first, so
 // two people picking it at once can't both have it.
-export async function createCompany(sql: postgres.Sql, input: NewCompany): Promise<{ address: string; personId: string }> {
+export async function createCompany(app: postgres.Sql, input: NewCompany): Promise<{ address: string; personId: string }> {
+  // Making a company builds its schema: the owner does it all.
+  const sql = building(app);
   const available = await addressAvailable(sql, input.address);
   if (!available.ok) throw new AddressError(available.reason);
   const at = input.at ?? new Date();

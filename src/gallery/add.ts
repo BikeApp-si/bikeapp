@@ -18,6 +18,7 @@ import { loadSetup, type Setup } from "../kernel/setup.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { q } from "../tables/ddl.ts";
 import { checkFilled } from "./check.ts";
+import { building } from "../tenancy.ts";
 import { referencesIn, type AppSet, type Filled } from "./format.ts";
 
 export type SetChoice = {
@@ -136,7 +137,7 @@ function freeIds(have: CompanyRule[], adding: CompanyRule[]): CompanyRule[] {
 export type Added = { changeSet: string; apps: { key: string; id: string; name: string }[] };
 
 export async function addSet(sql: postgres.Sql, w: Who, set: AppSet, choice: SetChoice): Promise<Added> {
-  const added = await sql.begin((tx) => adding(tx, w, set, choice));
+  const added = await building(sql).begin((tx) => adding(tx, w, set, choice));
   await queueOntology(sql, w);
   return added;
 }

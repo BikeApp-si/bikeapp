@@ -86,7 +86,7 @@ export async function runCreate(sql: postgres.Sql, job: CreateJob): Promise<void
       if (id) changes.set(id, [...(changes.get(id) ?? []), a.change]);
     }
     const ctx = { company: job.company, person: job.person, way: "screen" as const, today: await k.call(async (call) => call.ctx.today), now: k.now() };
-    const out = await k.tx(async (tx) => {
+    const out = await k.build(async (tx) => {
       const out = await applyPlan(tx, ctx, { plan: checked, newId: draft.newId, chatId: job.chatId, changes, imports: imported ? [imported] : [] });
       await markCreated(tx, k.w, plan.id, out.app, out.changeSet);
       // A chat names the apps it touched by their keys (chat-list.ts).

@@ -15,7 +15,9 @@ export const SYSTEM_ID = "00000000-0000-0000-0000-000000000000";
 export type Change = { app: string; sheet: string; row: string; parent?: string | null; op: "add" | "change" | "move" | "delete"; before: Data | null; after: Data | null; byRule?: boolean };
 // deleting: the rows this call was asked to delete, so a row isn't refused for rows under it that go in the same call.
 // going: the rows on their way out so far, those that go with them included.
-export type Call = { tx: postgres.TransactionSql; setup: Setup; ctx: Ctx; changes: Change[]; roles: Map<string, Role[]>; deleting: Set<string>; going: Set<string>; restoring?: boolean } & Running;
+// wide: roles widened past the person's own (a tidy as admin, what goes with a deleted row), so the database checks it
+// as the system's work, not the person's (asking.ts).
+export type Call = { tx: postgres.TransactionSql; setup: Setup; ctx: Ctx; changes: Change[]; roles: Map<string, Role[]>; deleting: Set<string>; going: Set<string>; restoring?: boolean; wide?: boolean } & Running;
 // level: the level of the rules a write here would set off (1 for a person's own); asRule: a rule is acting, with the
 // authority its admin gave it; runs: the rules run so far, kept with the change set.
 export type RuleRun = { app: string; rule: string; row: string | null; on?: string; did: string[]; stopped: string | null };
