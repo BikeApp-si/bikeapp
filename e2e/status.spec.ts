@@ -15,14 +15,13 @@ async function openContracts(page: Page) {
   await expect(page.getByRole("button", { name: "New contract" }).first()).toBeVisible();
 }
 
-// Not built in Freewheel: the status as a dropdown in the record panel (its menu with "Ends it" on an end step) and the
-// end step's "Move … to Ended?" confirm; the panel shows a button per move instead (plan §9j F10: "moves by its
-// steps"). No §9j line found for the dropdown or the confirm.
-test.skip("Wade moves a contract on from the panel's status, and an end step asks first", async ({ page }) => {
+test("Wade moves a contract on from the panel's status, and an end step asks first", async ({ page }) => {
   await signIn(page, SUB, "wade@fernwood.dev");
   await openContracts(page);
-  await page.getByRole("cell", { name: "Sable Analytics" }).click();
-  const panel = page.getByRole("dialog", { name: "Sable Analytics" });
+  // Freewheel: the contract is opened from its name (other sheets' cells name it too); the record is a side panel
+  // named by the row, not a dialog.
+  await page.getByRole("link", { name: "Sable Analytics", exact: true }).first().click();
+  const panel = page.getByRole("complementary", { name: "Sable Analytics" });
   await panel.getByRole("button", { name: "Signed", exact: true }).click();
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem")).toHaveText(["Active", "EndedEnds it", "Back to Draft"]);
@@ -38,8 +37,9 @@ test.skip("Wade moves a contract on from the panel's status, and an end step ask
 
   await panel.getByRole("button", { name: "Signed", exact: true }).click();
   await page.getByRole("menuitem", { name: "Active" }).click();
-  await expect(panel.getByRole("button", { name: "Active" })).toBeVisible();
-  await expect(page.getByRole("row", { name: /Sable Analytics.*Active/ })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Sable Analytics" }).getByRole("button", { name: "Active", exact: true })).toBeVisible();
+  // Freewheel: the status cell's button is named for what it does ("Move Sable Analytics on") and shows the step.
+  await expect(page.getByRole("button", { name: "Move Sable Analytics on" })).toHaveText("Active");
 });
 
 test("Wade moves a contract from its status in the table, without opening it", async ({ page }) => {

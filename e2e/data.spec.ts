@@ -104,8 +104,7 @@ test("filter, select three and delete them as one change", async ({ page }) => {
   await filter.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByText("Count 12 · showing 3").or(page.getByText(/Count \d+ · showing 3/))).toBeVisible();
 
-  // Freewheel: no Select all yet (no §9j line found); the three are picked one by one.
-  for (const n of [2, 3, 4]) await page.getByLabel(`Pick ${name(n)}`).check();
+  await page.getByLabel("Select all").check();
   await expect(page.getByText("3 selected")).toBeVisible();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Delete 3 contracts?" });
@@ -127,8 +126,7 @@ test("export the sheets as a zip, from the ⋯ menu", async ({ page }) => {
 });
 
 // N2: a spreadsheet into the sheet shown, though the app has rows; Home then asks for the file.
-// Skipped: Freewheel has no ⋯ menu, and no import into the sheet shown from Home (no §9j line found).
-test.skip("import a spreadsheet into the sheet shown, from the ⋯ menu", async ({ page }) => {
+test("import a spreadsheet into the sheet shown, from the ⋯ menu", async ({ page }) => {
   await openContracts(page);
   await page.getByRole("button", { name: "More" }).click();
   await expect(page.getByText("Rows from a CSV into Contracts, checked before they come in")).toBeVisible();

@@ -2,7 +2,9 @@
 // can open as tabs with their counts, the columns, each row's values as words, what they may change in it, the
 // steps they may move it to, and the totals over every row they can see.
 import type { Column, Sheet, Step } from "../../appfile/file.ts";
-import { keptByKernel } from "../../appfile/file.ts";
+import { datedOf, keptByKernel, ledgerOf } from "../../appfile/file.ts";
+import { datedState, type DatedState } from "../../kernel/dated.ts";
+import { reversedAmong } from "../../kernel/ledger.ts";
 import { canAtAll, linkTarget, may, titleOf, tryLoad, type Call } from "../../kernel/call.ts";
 import { KernelError } from "../../kernel/company.ts";
 import { quickOf } from "../../kernel/form.ts";
@@ -16,7 +18,8 @@ import { displayValue, formatMonth, US, type Formats } from "../../lib/format.ts
 export const NO_APP = "That app doesn't exist, or you can't see it.";
 
 export type Cell = { column: Column; value: unknown; text: string; editable: boolean };
-export type ViewRow = { id: string; title: string; cells: Cell[]; step: Step | null; moves: Step[] };
+// dated: a dated sheet's row in force, still to come or over (M30); reversed: a ledger's entry another reverses (M29).
+export type ViewRow = { id: string; title: string; cells: Cell[]; step: Step | null; moves: Step[]; dated?: DatedState; reversed?: boolean };
 export type SheetTab = { id: string; name: string; count: number };
 // A group of the table's rows (Options › Group), with its own count and money sums.
 export type RowGroup = { key: string; label: string; rows: ViewRow[]; count: number; sums: Record<string, number> };
@@ -30,6 +33,7 @@ export type SheetView = {
   sums: Record<string, number>;
   canAdd: boolean;
   canDelete: boolean;
+  canPick: boolean; // rows can be picked (the role may delete in this sheet)
   quick: Column[];
   rowOne: string;
   sort: Sort | null;
@@ -70,7 +74,10 @@ export function quickColumns(sheet: Sheet, app?: { id: string; file: LoadedApp["
 
 // A cell changed in place: not the name (that opens the row), nor what is worked out, moved by steps, kept from before
 // or filled by the kernel, nor a question the row doesn't ask.
+// A ledger's entries are only added (M29), and a dated row in force is kept as it is (M30).
 const inPlace = (sheet: Sheet, c: Column, data: Record<string, unknown>, today: string) =>
+  !ledgerOf(sheet) &&
+  !(datedOf(sheet) && datedState(sheet, data, today) !== "later") &&
   c.id !== sheet.titleColumn && c.type !== "computed" && c.type !== "step" && c.type !== "file" && c.type !== "money_range" && !c.replacedBy && !keptByKernel(sheet, c.id) && shown(c, data, today);
 
 // The names a row's values read as (the kernel's, shared with the export).
@@ -87,6 +94,7 @@ export async function viewRow(call: Call, app: LoadedApp, sheet: Sheet, row: Row
     cells: tableColumns(sheet).map((c) => ({ column: c, value: row.data[c.id] ?? null, text: displayValue(c, row.data[c.id], names, f), editable: canEdit && inPlace(sheet, c, row.data, call.ctx.today) })),
     step,
     moves: stepCol ? await movesFor(call, app, sheet, row) : [],
+    ...(datedOf(sheet) ? { dated: datedState(sheet, row.data, call.ctx.today)! } : {}),
   };
 }
 
@@ -121,6 +129,8 @@ export async function sheetView(call: Call, appKey: string, qy: SheetQuery = {},
   await load(found);
   const rows: ViewRow[] = [];
   for (const r of found) rows.push(await viewRow(call, app, sheet, r, names, f));
+  const reversed = await reversedAmong(call, app, sheet, rows.map((r) => r.id));
+  for (const r of rows) if (reversed.has(r.id)) r.reversed = true;
   const totals = await sheetTotals(call, app.key, sheet.id, where);
   const hidden = (qy.hidden ?? []).filter((id) => id !== sheet.titleColumn);
   const group = qy.group && sheet.columns.some((c) => c.id === qy.group!.column && !c.hintFor) ? qy.group : null;
@@ -135,7 +145,9 @@ export async function sheetView(call: Call, appKey: string, qy: SheetQuery = {},
     count: totals.count,
     sums: totals.sums,
     canAdd: await canAtAll(call, app, sheet, "add"),
-    canDelete: await canAtAll(call, app, sheet, "delete"),
+    canDelete: !ledgerOf(sheet) && (await canAtAll(call, app, sheet, "delete")),
+    // Picking stays with those whose role may delete here, also on a ledger where nothing is deleted (M29).
+    canPick: await canAtAll(call, app, sheet, "delete"),
     quick: quickColumns(sheet, { id: app.id, file: app.file, others: call.setup.apps }),
     rowOne: sheet.row?.one ?? "row",
     sort,

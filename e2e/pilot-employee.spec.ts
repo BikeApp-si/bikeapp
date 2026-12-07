@@ -50,8 +50,7 @@ test("Maya asks for time off, Priya approves it, Maya sees it approved", async (
   }).toPass({ timeout: 15_000 });
   await panel.getByRole("button", { name: "Approve" }).click();
   await expect(panel.getByText("Approved", { exact: true })).toBeVisible();
-  // Freewheel's sidebar isn't redrawn by live updates, so its bubble counts again on the next page (Bike 1: at once).
-  await priya.reload();
+  // The sidebar draws itself again after the change, so its bubble counts at once.
   await expect(bubble(priya, "Time off")).toHaveText("1");
   await priya.close();
 

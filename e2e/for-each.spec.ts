@@ -8,8 +8,6 @@ import { host, signIn } from "./helpers.ts";
 
 // Its own copy here (fernwood-s2): the record flows use fernwood-s1.
 const SUB = "fernwood-s2";
-// Skipped: Freewheel's kernel adds one row for each picked row (src/kernel/for-each.ts), but the table has no Add one
-// for each button or its dialog yet (no §9j line found). fernwood-s2 is seeded once it does.
 const shot = (page: Page, name: string) => page.screenshot({ path: `tmp/screens/s2-${name}.png` });
 
 test.describe.configure({ mode: "serial" });
@@ -27,7 +25,7 @@ async function pickContracts(page: Page, n: number) {
   return titles;
 }
 
-test.skip("Wade adds a renewal for each of three contracts, after seeing why Contacts can't take them", async ({ page }) => {
+test("Wade adds a renewal for each of three contracts, after seeing why Contacts can't take them", async ({ page }) => {
   await signIn(page, SUB, "wade@fernwood.dev");
   const titles = await pickContracts(page, 3);
   await page.getByRole("button", { name: "Add one for each" }).click();

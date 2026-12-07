@@ -101,20 +101,20 @@ test.describe("from Customize, on fernwood-29", () => {
     await wade.close();
   });
 
-  // Skipped: an entry's panel has no Reverse yet, and still offers Edit and Delete (the kernel refuses both), and the
-  // table doesn't mark an entry Reversed (no §9j line found).
-  test.skip("the entry can't be changed or deleted; Reverse gives the days back, once", async ({ page }) => {
+  test("the entry can't be changed or deleted; Reverse gives the days back, once", async ({ page }) => {
     await signIn(page, SUB, "wade@fernwood.dev");
     await openTimeOff(page, SUB, new RegExp(`^${ledger}`));
     const entries = page.getByRole("table", { name: ledger });
     const first = entries.locator("tbody tr[data-row]").first();
-    // Selected, it offers no Delete and no change.
-    await first.getByRole("checkbox", { name: "Select" }).check();
+    // Selected, it offers no Delete and no change. Freewheel: a row's box is named "Pick" and its name.
+    await first.getByRole("checkbox", { name: /^Pick / }).check();
     await expect(page.getByRole("button", { name: /^Delete/ })).toHaveCount(0);
-    await first.getByRole("checkbox", { name: "Select" }).uncheck();
+    await first.getByRole("checkbox", { name: /^Pick / }).uncheck();
 
-    await first.click();
-    const panel = page.getByRole("dialog").last();
+    // Freewheel: the record is a side panel (aside#panel), opened from the row's name, not a dialog.
+    await first.getByRole("link").first().click();
+    const panel = page.locator("aside#panel");
+    await expect(panel).toBeVisible();
     await expect(panel.getByRole("button", { name: "Edit" })).toHaveCount(0);
     await expect(panel.getByRole("button", { name: "Delete" })).toHaveCount(0);
     await panel.getByRole("button", { name: "Reverse" }).click();
@@ -123,16 +123,15 @@ test.describe("from Customize, on fernwood-29", () => {
     await expect(panel.getByRole("button", { name: "Reverse" })).toHaveCount(0);
     await expect(entries.locator("tbody tr[data-row]").nth(1)).toContainText("+3 days");
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.locator("aside#panel")).toHaveCount(0);
 
-    // The reversal itself can't be reversed. Its days are clicked, not the row's middle, which may be its Reverses link.
-    await entries.locator("tbody tr[data-row]").nth(1).getByText("+3 days").first().click();
-    // Wait for its panel first: Escape pressed before it opens leaves it open (Deploy, Nov 7).
-    const reversal = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "Copy Reverses" }) });
+    // The reversal itself can't be reversed. Freewheel: it is opened from its name ("Reverses …"), with no copy button.
+    await entries.locator("tbody tr[data-row]").nth(1).getByRole("link", { name: /^Reverses / }).click();
+    const reversal = page.locator("aside#panel").filter({ has: page.getByRole("heading", { name: /^Reverses / }) });
     await expect(reversal).toBeVisible();
     await expect(reversal.getByRole("button", { name: "Reverse", exact: true })).toHaveCount(0);
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.locator("aside#panel")).toHaveCount(0);
 
     await openTimeOff(page, SUB, LEFT);
     await expect(await cell(page, "Balances", "Maya Chen", "Left")).toHaveText("12 days");
@@ -142,9 +141,7 @@ test.describe("from Customize, on fernwood-29", () => {
 test.describe("on fernwood-29s", () => {
   const SUB = "fernwood-29s";
 
-  // Skipped: an entry's panel has no Reverse yet and still offers Edit, and the foot has no Sum of days (no §9j line
-  // found).
-  test.skip("the leave ledger reads with its entries, and an entry's panel has Reverse (m29-a, m29-b)", async ({ page }) => {
+  test("the leave ledger reads with its entries, and an entry's panel has Reverse (m29-a, m29-b)", async ({ page }) => {
     await signIn(page, SUB, "wade@fernwood.dev");
     await openTimeOff(page, SUB, /^Leave entries/);
     const entries = page.getByRole("table", { name: "Leave entries" });
@@ -152,8 +149,9 @@ test.describe("on fernwood-29s", () => {
     await expect(await cell(page, "Leave entries", "Personal, Oct 9–10", "Balance after")).toHaveText("-2 days");
     await expect(entries.getByText("Sum -3 days")).toBeVisible();
     await shot(page, "built-a-table");
-    await rowIn(page, "Leave entries", "Sick, Oct 20").click();
-    const panel = page.getByRole("dialog", { name: "Sick, Oct 20" });
+    // Freewheel: the record is a side panel named by the row, opened from its name.
+    await rowIn(page, "Leave entries", "Sick, Oct 20").getByRole("link").first().click();
+    const panel = page.locator("aside#panel").and(page.getByRole("complementary", { name: "Sick, Oct 20" }));
     await expect(panel.getByRole("button", { name: "Reverse" })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Edit" })).toHaveCount(0);
     await shot(page, "built-b-entry");

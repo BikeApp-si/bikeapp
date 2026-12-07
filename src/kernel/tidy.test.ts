@@ -141,6 +141,9 @@ describe("a merge", () => {
     expect(changes.filter((c) => c.sheet !== "clients").length).toBe(3);
     expect(changes.find((c) => c.op === "delete")).toMatchObject({ row_id: id.kaveri2, before: { name: "kaveri foods.", phone: "+91 98450 12345", city: "Mysore" } });
     expect((await findDuplicates(sql, as(ADA), "clients")).map((g) => g.why)).toEqual(["the same Email", "the same Phone"]);
+    // The Audit log names it a merge.
+    const [ev] = await sql.unsafe(`select details from ${S}.events where event = 'rows.merged'`);
+    expect(ev!.details).toMatchObject({ kept: "Kaveri Foods", merged: "kaveri foods." });
   });
 
   it("is refused across sheets and for the same row", async () => {

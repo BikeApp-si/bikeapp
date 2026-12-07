@@ -51,8 +51,8 @@ test("Wade goes anywhere with ⌘K", async ({ page }) => {
   // Freewheel: a new row opens as a row of the table to fill in (F9), not a form in a dialog.
   await expect(page.getByRole("row", { name: "New contract" })).toBeVisible();
 
-  // Not built in Freewheel (no §9j line found): the sidebar's Search button. ⌘K opens it again; Esc closes it.
-  await page.keyboard.press("ControlOrMeta+k");
+  // The sidebar's Search opens it too; Esc closes it.
+  await page.getByRole("button", { name: /Search/ }).click();
   await expect(bar(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(bar(page)).toBeHidden();

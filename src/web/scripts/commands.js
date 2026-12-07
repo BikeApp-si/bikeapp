@@ -37,6 +37,8 @@
     if (o && o.getAttribute("aria-selected") !== "true") pick(o);
   });
   document.addEventListener("click", (e) => {
+    // The sidebar's Search.
+    if (e.target instanceof Element && e.target.closest("[data-open-commands]")) return show(true);
     if (e.target === box()) show(false);
   });
 })();

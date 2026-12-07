@@ -118,16 +118,17 @@ test.describe("from Customize, on fernwood-30", () => {
 test.describe("on fernwood-30s", () => {
   const SUB = "fernwood-30s";
 
-  // Skipped: the table doesn't read a dated row as in force or still to come yet (no §9j line found).
-  test.skip("the limits read by category, newest first, in force or still to come (m30-a)", async ({ page }) => {
+  // Freewheel runs on the real today, not Oct 27 (catalogue [~], the clock): Meals' $90 from Nov 1 is in force, the
+  // $75 one is over, and a limit still to come is added in the next flow.
+  test("the limits read by category, newest first, in force or still to come (m30-a)", async ({ page }) => {
     await signIn(page, SUB, "wade@fernwood.dev");
     await openLimits(page, SUB);
     const limits = page.getByRole("table", { name: "Spending limits" });
     await expect(limits.locator("tbody tr[data-row]")).toHaveCount(8);
     const meals = rowIn(page, "Spending limits", "Meals");
-    await expect(meals.nth(0)).toContainText("From Nov 1");
+    await expect(meals.nth(0)).toContainText("In force");
     await expect(meals.nth(0)).toContainText("Nov 1, 2026");
-    await expect(meals.nth(1)).toContainText("In force");
+    await expect(meals.nth(1)).not.toContainText("In force");
     await expect(meals.nth(1)).toContainText("Oct 31, 2026");
     await expect(meals.nth(2)).not.toContainText("In force");
     await expect(meals.nth(2)).toContainText("Dec 31, 2025");
@@ -137,24 +138,31 @@ test.describe("on fernwood-30s", () => {
     await shot(page, "built-a-table");
   });
 
-  // Skipped: a limit in force still offers Edit and Delete in its panel (the kernel refuses both) and the panel doesn't
-  // say why (no §9j line found); nor does the seed have a limit still to come, as the clock runs on the real today.
-  test.skip("a limit in force has no Edit or Delete, and says why; one still to come can be changed (m30-c)", async ({ page }) => {
+  test("a limit in force has no Edit or Delete, and says why; one still to come can be changed (m30-c)", async ({ page }) => {
     await signIn(page, SUB, "wade@fernwood.dev");
     await openLimits(page, SUB);
-    await rowIn(page, "Spending limits", "In force").filter({ hasText: "Meals" }).click();
-    const panel = page.getByRole("dialog").last();
+    // Freewheel: the record is a side panel (aside#panel), opened from the row's name, not a dialog.
+    await rowIn(page, "Spending limits", "In force").filter({ hasText: "Meals" }).getByRole("link").first().click();
+    const panel = page.locator("aside#panel");
     await expect(panel.getByText("In force", { exact: true })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Edit" })).toHaveCount(0);
     await expect(panel.getByRole("button", { name: "Delete" })).toHaveCount(0);
     await expect(panel.getByText("Limits already in force can't be changed. Add a new one from the date it changes.")).toBeVisible();
     await shot(page, "built-c-locked");
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.locator("aside#panel")).toHaveCount(0);
 
-    await rowIn(page, "Spending limits", "From Nov 1").click();
-    await expect(page.getByRole("dialog").last().getByRole("button", { name: "Edit" })).toBeVisible();
-    await expect(page.getByRole("dialog").last().getByRole("button", { name: "Delete" })).toBeVisible();
+    // A limit still to come (Freewheel: added here, as the seed's are all in force on the real today).
+    await page.getByRole("button", { name: /^(Add|New)/ }).first().click();
+    const form = page.locator("tr#new-row");
+    await settled(form);
+    await form.getByRole("combobox", { name: "Category" }).selectOption({ label: "Travel" });
+    await form.getByRole("textbox", { name: "From" }).fill("Jan 1, 2099");
+    await form.getByRole("textbox", { name: "Limit" }).fill("600");
+    await form.getByRole("textbox", { name: "Limit" }).press("Enter");
+    await rowIn(page, "Spending limits", "From Jan 1").getByRole("link").first().click();
+    await expect(page.locator("aside#panel").getByRole("button", { name: "Edit" })).toBeVisible();
+    await expect(page.locator("aside#panel").getByRole("button", { name: "Delete" })).toBeVisible();
   });
 
   test("Maya's $85 meal on Oct 20 is over the limit then; on Nov 3 it's within it (m30-b)", async ({ page }) => {

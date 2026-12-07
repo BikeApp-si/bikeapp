@@ -10,6 +10,7 @@ import { serveAsset } from "./web/assets.ts";
 import { galleryRoutes } from "./web/pages/gallery.tsx";
 import { KernelError } from "./kernel/company.ts";
 import { appRoutes } from "./web/pages/app.tsx";
+import { tidyRoutes } from "./web/pages/tidy.tsx";
 import { fileRoutes } from "./web/pages/files.tsx";
 import { customizeRoutes } from "./web/pages/customize.tsx";
 import { commandRoutes } from "./web/pages/commands.tsx";
@@ -62,7 +63,7 @@ export type AppOptions = {
 };
 
 // The pages of the open Bike; the hosted service adds its own.
-export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...inboxRoutes, ...auditRoutes, ...ontologyRoutes, ...peopleRoutes, ...accountsRoutes, ...statementRoutes, ...settingsRoutes, ...commandRoutes, ...frameRoutes, ...customizeRoutes, ...appRoutes, ...fileRoutes, ...galleryRoutes, ...emailRoutes];
+export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...inboxRoutes, ...auditRoutes, ...ontologyRoutes, ...peopleRoutes, ...accountsRoutes, ...statementRoutes, ...settingsRoutes, ...commandRoutes, ...frameRoutes, ...customizeRoutes, ...appRoutes, ...tidyRoutes, ...fileRoutes, ...galleryRoutes, ...emailRoutes];
 
 // F16 · reports asked in plain words: the Reports page, and a report's panel, Save and schedule, Run again, CSV and PDF.
 import { reportsRoutes } from "./web/pages/reports.tsx";

@@ -13,6 +13,7 @@ import { q } from "../tables/ddl.ts";
 import { fromColumns, tableOf, type LoadedApp } from "./setup.ts";
 import { isEmptyValue } from "./values.ts";
 import { readCall } from "./waiting.ts";
+import { logEvent } from "./events.ts";
 import { writeIn, type Op } from "./write.ts";
 
 type Row = { id: string; data: Data; parent: string | null };
@@ -180,6 +181,9 @@ export async function mergeRows(sql: postgres.Sql, ctx: Ctx, keepId: string, dro
     ops.push({ kind: "delete", app: s.app.key, sheet: s.sheet.id, row: s.drop.id });
     if (s.fills.length) ops.push({ kind: "change", app: s.app.key, sheet: s.sheet.id, row: s.keep.id, values: Object.fromEntries(s.fills.map((c) => [c.id, s.drop.data[c.id]])) });
     const w = await writeIn(call.tx, ctx, ops, { asAdmin: true });
+    // Named in the Audit log as a merge (Bike 1's rows.merged), beside its change set.
+    const [kept, merged] = [await titleOf(call, s.app, s.sheet, s.keep.data), await titleOf(call, s.app, s.sheet, s.drop.data)];
+    await logEvent(call.tx, ctx.company, { at: ctx.now ?? new Date(), who: ctx.person, app: s.app.id, event: "rows.merged", details: { sheet: s.sheet.name, kept, merged, moved: s.pointers.reduce((n, p) => n + p.ids.length, 0) + s.lines.length, filled: s.fills.map((c) => c.name) } });
     return { kept: s.keep.id, changeSet: w.changeSet };
   });
 }

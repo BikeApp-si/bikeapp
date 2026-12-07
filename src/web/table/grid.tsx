@@ -74,6 +74,19 @@ export function RowCheck({ id, label }: { id: string; label: string }) {
   );
 }
 
+// The header's box: picks every row shown (or none), and is ticked while they all are.
+export function AllCheck() {
+  const all = "[...$root.querySelectorAll('tbody [name=row]')].map((e) => e.value)";
+  return (
+    <input
+      type="checkbox"
+      aria-label="Select all"
+      class="mx-auto block size-[15px] cursor-pointer rounded-[4px] border-[#CAD5E2] accent-primary opacity-0 group-hover/head:opacity-100 focus-visible:opacity-100"
+      {...{ "@change": `picked = $event.target.checked ? ${all} : []`, ":checked": `picked.length > 0 && picked.length === ${all}.length`, ":class": "picked.length ? '!opacity-100' : ''" }}
+    />
+  );
+}
+
 // A row's name with its initials tile, in a soft colour that stays with the row. The initials are drawn, not
 // written, so they are never part of the row's text.
 export function TitleTile({ id, name, children }: { id: string; name: string; children?: Child }) {

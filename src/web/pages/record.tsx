@@ -2,9 +2,11 @@
 // Its header names the app and sheet with Edit, Delete and Close; its title block has the step and the moves the person
 // may make; then Details (the questions as 36 px rows, in sections that fold, each changed in place), History, and
 // the rows of other sheets that point at it. Everything is read and written through the kernel as this person.
-import { keptByKernel, type Column, type Sheet, type Step } from "../../appfile/file.ts";
+import { datedOf, keptByKernel, ledgerOf, type Column, type Sheet, type Step } from "../../appfile/file.ts";
 import { canAtAll, linkTarget, may, type Call } from "../../kernel/call.ts";
 import { withOtherRows } from "../../kernel/env.ts";
+import { keptInForce } from "../../kernel/dated.ts";
+import { reversedAmong } from "../../kernel/ledger.ts";
 import { rowHistory } from "../../kernel/history.ts";
 import { appsFor, findRow, listRows, type Row } from "../../kernel/reads.ts";
 import { shown } from "../../kernel/values.ts";
@@ -19,6 +21,8 @@ import { FileActions, FileField, FileLink } from "../record/file-question.tsx";
 import { Grid, PersonChip, Pill, ROW, stepTone } from "../table/grid.tsx";
 import { COLUMN_ICONS, numeric } from "../table/look.ts";
 import { TOP_BAR_BG } from "../../lib/chrome.ts";
+import { RowTag } from "../table/row-tag.tsx";
+import { StepMenu } from "../table/step-menu.tsx";
 import { choicesFor, namesFor, tableColumns, viewRow, type ViewRow } from "./sheet.ts";
 
 export type Related = { app: LoadedApp; sheet: Sheet; column: Column; rows: ViewRow[]; columns: Column[]; canAdd: boolean };
@@ -29,6 +33,8 @@ export type RowRecord = {
   data: Row["data"];
   canEdit: boolean;
   canDelete: boolean;
+  canReverse: boolean; // a ledger's entry not yet reversed, and not itself a reversal (M29)
+  kept: string | null; // why a dated row in force has no Edit or Delete (M30)
   sections: { name: string | null; cells: ViewRow["cells"] }[];
   hints: Record<string, string>;
   lines: { sheet: Sheet; columns: Column[]; rows: ViewRow[]; sums: Record<string, number> } | null;
@@ -68,7 +74,12 @@ export async function readRecord(call: Call, appKey: string, rowId: string): Pro
   const f = await companyFormats(call.tx, call.ctx.company);
   const view = await viewRow(call, app, sheet, row, names, f);
   // A file question is answered in the record (an upload), never in a table cell.
-  const canEdit = await may(call, app, sheet, "edit", row);
+  if ((await reversedAmong(call, app, sheet, [row.id])).has(row.id)) view.reversed = true;
+  const ledger = ledgerOf(sheet);
+  // A dated row that has started is kept as it is: only one still to come is changed or deleted (M30).
+  const inForce = !!datedOf(sheet) && view.dated !== "later";
+  const canEdit = !ledger && !inForce && (await may(call, app, sheet, "edit", row));
+  const canDelete = !ledger && !inForce && (await may(call, app, sheet, "delete", row));
   for (const cell of view.cells)
     if (cell.column.type === "file") cell.editable = canEdit && !cell.column.replacedBy && !keptByKernel(sheet, cell.column.id) && shown(cell.column, row.data, call.ctx.today);
   const byId = new Map(view.cells.map((c) => [c.column.id, c]));
@@ -99,7 +110,9 @@ export async function readRecord(call: Call, appKey: string, rowId: string): Pro
     row: view,
     data: row.data,
     canEdit,
-    canDelete: await may(call, app, sheet, "delete", row),
+    canDelete,
+    canReverse: !!ledger && !view.reversed && typeof row.data[ledger.reverses] !== "string" && (await canAtAll(call, app, sheet, "add")),
+    kept: inForce && ((await may(call, app, sheet, "edit", row)) || (await may(call, app, sheet, "delete", row))) ? keptInForce(sheet) : null,
     sections,
     hints,
     lines,
@@ -343,6 +356,12 @@ export function RecordPanel({ rec, base, state, edit, problem, typed }: { rec: R
             Edit
           </button>
         ) : null}
+        {rec.canReverse && !edit ? (
+          <button type="button" class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-line bg-white px-2.5 text-[14.5px] font-medium hover:bg-fill" hx-post={`${base}/reverse?${q}`} hx-target="#panel" hx-swap="outerHTML">
+            <Icon name="undo-2" size={14} />
+            Reverse
+          </button>
+        ) : null}
         {rec.canDelete ? (
           <button type="button" aria-label="Delete" class={ICON_BUTTON} hx-post={`${base}/delete/ask?${state}`} hx-vals={JSON.stringify({ row: rec.row.id })} hx-target="#dialog" hx-swap="innerHTML">
             <Icon name="trash-2" size={16} color="#DC2626" />
@@ -355,7 +374,8 @@ export function RecordPanel({ rec, base, state, edit, problem, typed }: { rec: R
       <div class="flex min-h-20 shrink-0 flex-col justify-center gap-2 border-b border-line px-5 py-3">
         <div class="flex items-center gap-3">
           <h2 class="m-0 min-w-0 flex-1 truncate text-[20px] font-semibold">{rec.row.title || "—"}</h2>
-          {rec.row.step ? <Pill tone={stepTone(rec.row.step)}>{rec.row.step.name}</Pill> : null}
+          <RowTag sheet={rec.sheet} row={rec.row} f={US} large />
+          {rec.row.step ? <StepMenu steps={rec.sheet.steps ?? []} at={rec.row.step} moves={rec.row.moves} title={rec.row.title} action={(step) => `${base}/move?${q}&step=${step}&panel=1`} target="#panel" large /> : null}
         </div>
         {!edit ? <MoveButtons steps={rec.sheet.steps ?? []} moves={rec.row.moves} at={rec.row.step} base={base} rowId={rec.row.id} state={state} /> : null}
       </div>
@@ -385,6 +405,12 @@ export function RecordPanel({ rec, base, state, edit, problem, typed }: { rec: R
             ) : null}
             <Details rec={rec} base={base} state={state} />
           </div>
+          {rec.kept ? (
+            <div class="flex min-h-12 shrink-0 items-center gap-2 border-t border-line py-2 pr-3 pl-5 text-[13.5px] text-muted">
+              <Icon name="lock" size={14} />
+              {rec.kept}
+            </div>
+          ) : null}
         </>
       )}
     </aside>

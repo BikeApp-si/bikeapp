@@ -8,7 +8,9 @@ import { Button } from "../kit.tsx";
 const ITEM = "flex w-full cursor-pointer items-start gap-2.5 rounded-[6px] px-2.5 py-2 text-left hover:bg-fill";
 const list = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 
-export function AppMenu({ base, name, sheetCount }: { base: string; name: string; sheetCount: number }) {
+// importInto: the sheet shown, when the person may add rows to it and a model reads the spreadsheet's columns (O3): a
+// spreadsheet goes into it from Home (N2).
+export function AppMenu({ base, name, sheetCount, importInto }: { base: string; name: string; sheetCount: number; importInto?: { app: string; sheet: string; name: string } | null }) {
   return (
     <span class="relative inline-flex" x-data="{ open: false }" {...{ "@keydown.escape": "open = false", "@click.outside": "open = false" }}>
       <button type="button" aria-label="More" aria-haspopup="menu" class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-icon hover:bg-active-nav" {...{ "@click": "open = !open", ":aria-expanded": "open" }}>
@@ -20,6 +22,22 @@ export function AppMenu({ base, name, sheetCount }: { base: string; name: string
           <span class="flex flex-col leading-[1.4]">
             <span class="text-[15.5px] font-medium text-ink">Export data as CSV</span>
             <span class="text-sm text-muted">{sheetCount === 1 ? "One file" : `All ${sheetCount} sheets, one file each`}, to keep or to build a new app from</span>
+          </span>
+        </a>
+        {importInto ? (
+          <a role="menuitem" href={`/home?import=${encodeURIComponent(importInto.app)}&sheet=${encodeURIComponent(importInto.sheet)}`} class={ITEM}>
+            <Icon name="upload" size={16} class="mt-0.5 shrink-0 text-ink" />
+            <span class="flex flex-col leading-[1.4]">
+              <span class="text-[15.5px] font-medium text-ink">Import a spreadsheet</span>
+              <span class="text-sm text-muted">Rows from a CSV into {importInto.name}, checked before they come in</span>
+            </span>
+          </a>
+        ) : null}
+        <a role="menuitem" href={`${base}/tidy`} class={ITEM}>
+          <Icon name="merge" size={16} class="mt-0.5 shrink-0 text-ink" />
+          <span class="flex flex-col leading-[1.4]">
+            <span class="text-[15.5px] font-medium text-ink">Duplicates and gaps</span>
+            <span class="text-sm text-muted">Rows that look the same, to merge, and required questions left empty</span>
           </span>
         </a>
         <div class="mx-1 my-1.5 border-t border-line" />

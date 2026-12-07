@@ -199,7 +199,8 @@ export function CodeBoxes({ wrong }: { wrong?: boolean }) {
 export type ShellPerson = { name: string; email: string; admin: boolean; title?: string | null };
 export type ShellApp = { id: string; name: string; icon: string; color: string; waiting: number };
 // books: the person may see Accounts (an admin, an accountant or a viewer).
-export type ShellProps = { company: string; peopleCount: number; person: ShellPerson; apps: ShellApp[]; toDo: number; path: string; books?: boolean };
+// credits: this month's AI credits, for an admin of the hosted service (the ring in the top block).
+export type ShellProps = { company: string; peopleCount: number; person: ShellPerson; apps: ShellApp[]; toDo: number; path: string; books?: boolean; credits?: { left: number; total: number } | null };
 
 function NavItem({ href, path, icon, label, count, bubble, plain }: { href: string; path: string; icon: Child; label: string; count?: number; bubble?: number; plain?: boolean }) {
   const active = !plain && (path === href || path.startsWith(`${href}/`));
@@ -219,20 +220,19 @@ function NavItem({ href, path, icon, label, count, bubble, plain }: { href: stri
 
 const Section = ({ children }: { children?: Child }) => <div class="flex h-9 items-end px-2 pb-2 text-[12.5px] font-medium text-muted">{children}</div>;
 
-export function Sidebar({ company, peopleCount, person, apps, toDo, path, books }: ShellProps) {
+// The sidebar's list: Search (opens ⌘K's box), then the pages and apps with their bubbles. It draws itself again when
+// something changes in the company (live updates), so a bubble counts at once.
+export function SidebarNav({ peopleCount, person, apps, toDo, path, books }: ShellProps) {
   const admin = person.admin;
   return (
-    <aside class={cn("flex h-full w-[236px] shrink-0 flex-col px-2.5 pb-3", SIDEBAR_BG)}>
-      <div class={cn("-mx-2.5 mb-2 flex h-14 shrink-0 items-center gap-2.5 border-b border-line px-[18px]", TOP_BAR_BG)}>
-        <span class="inline-flex size-8 items-center justify-center rounded-[8px] bg-ink text-[15px] text-white">{company.trim().charAt(0).toUpperCase()}</span>
-        <span class="flex min-w-0 flex-1 flex-col">
-          <span class="truncate text-[15px] font-semibold text-ink">{company}</span>
-          <span class="text-[12.5px] text-muted">
-            bike · {peopleCount} {peopleCount === 1 ? "person" : "people"}
-          </span>
+    <nav id="sidebar-nav" class="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 *:shrink-0" hx-get={`/sidebar?path=${encodeURIComponent(path)}`} hx-trigger="bike:changed from:body, bike:row from:body, bike:table from:body" hx-swap="outerHTML">
+      <button type="button" data-open-commands class={cn("flex h-9 w-full cursor-pointer items-center gap-2 rounded-[8px] px-2.5 text-left text-[14.5px] text-nav", SIDEBAR_HOVER)}>
+        <span class="inline-flex text-icon">
+          <SystemIcon page="search" />
         </span>
-      </div>
-      <nav class="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 *:shrink-0">
+        <span class="flex-1">Search</span>
+        <kbd class="font-sans text-[12px] text-muted">⌘K</kbd>
+      </button>
         <NavItem href="/home" path={path} icon={<SystemIcon page="home" />} label="Home" />
         <NavItem href="/inbox" path={path} icon={<SystemIcon page="inbox" />} label="Inbox" bubble={toDo} />
         <NavItem href="/chats" path={path} icon={<SystemIcon page="chats" />} label="Chats" />
@@ -262,7 +262,51 @@ export function Sidebar({ company, peopleCount, person, apps, toDo, path, books 
             <Icon name="external-link" size={13} class="text-muted" />
           </a>
         ) : null}
-      </nav>
+    </nav>
+  );
+}
+
+// The AI credits remaining this month as a 24 px ring, red under a tenth, "AI" in its middle; only its 32 px square
+// is a link, to the AI credits page.
+export function CreditsRing({ left, total, path }: { left: number; total: number; path: string }) {
+  const active = path === "/credits" || path.startsWith("/credits/");
+  const share = total ? Math.max(0, Math.min(1, left / total)) : 0;
+  const r = 10.5;
+  const around = 2 * Math.PI * r;
+  return (
+    <a
+      href="/credits"
+      aria-label={`AI credits: ${left.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} remaining this month`}
+      class={cn("inline-flex size-8 shrink-0 items-center justify-center rounded-[8px] outline-none focus-visible:ring-2 focus-visible:ring-focus", active ? SIDEBAR_ACTIVE : SIDEBAR_HOVER)}
+    >
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r={r} fill="none" stroke="#E3E6EA" stroke-width="2.5" />
+        {share > 0 ? (
+          <circle cx="12" cy="12" r={r} fill="none" stroke={share < 0.1 ? "#DC2626" : "#1E90FF"} stroke-width="2.5" stroke-linecap="round" stroke-dasharray={`${share * around} ${around}`} transform="rotate(-90 12 12)" />
+        ) : null}
+        <text x="12" y="12" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="600" fill="#0F172B">
+          AI
+        </text>
+      </svg>
+    </a>
+  );
+}
+
+export function Sidebar({ company, peopleCount, person, apps, toDo, path, books, credits }: ShellProps) {
+  const admin = person.admin;
+  return (
+    <aside class={cn("flex h-full w-[236px] shrink-0 flex-col px-2.5 pb-3", SIDEBAR_BG)}>
+      <div class={cn("-mx-2.5 mb-2 flex h-14 shrink-0 items-center gap-2.5 border-b border-line px-[18px]", TOP_BAR_BG)}>
+        <span class="inline-flex size-8 items-center justify-center rounded-[8px] bg-ink text-[15px] text-white">{company.trim().charAt(0).toUpperCase()}</span>
+        <span class="flex min-w-0 flex-1 flex-col">
+          <span class="truncate text-[15px] font-semibold text-ink">{company}</span>
+          <span class="text-[12.5px] text-muted">
+            bike · {peopleCount} {peopleCount === 1 ? "person" : "people"}
+          </span>
+        </span>
+        {credits && person.admin ? <CreditsRing left={credits.left} total={credits.total} path={path} /> : null}
+      </div>
+      <SidebarNav {...{ company, peopleCount, person, apps, toDo, path, ...(books !== undefined ? { books } : {}) }} />
       {/* The name opens a menu above it: email, then Log out (developer notes §1). */}
       <div aria-hidden="true" class="-mx-2.5 mt-2 shrink-0 border-t border-line" />
       <div class="relative mt-1.5" x-data="{ open: false }" {...{ "@keydown.escape": "open = false", "@click.outside": "open = false" }}>

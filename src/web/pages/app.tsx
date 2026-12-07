@@ -2,7 +2,10 @@
 // Cells change in place, a new row is added as a row of the table, rows move on from their status, and picked rows
 // are deleted as one change; each write goes through the kernel and leaves an Undo bar. Every part re-reads the
 // table with the person's access, also when another person's change arrives (live updates).
-import type { Column } from "../../appfile/file.ts";
+import { ledgerOf, type Column } from "../../appfile/file.ts";
+import { RowTag } from "../table/row-tag.tsx";
+import { StepMenu } from "../table/step-menu.tsx";
+import { forEachAdd, ForEachDialog, forEachState } from "./for-each.tsx";
 import { KernelError } from "../../kernel/company.ts";
 import { asPerson } from "../../kernel/reads.ts";
 import { undo, write, type Ctx as WriteCtx, type Op } from "../../kernel/write.ts";
@@ -12,7 +15,7 @@ import { Icon } from "../icons.tsx";
 import { Button, cn, Shell, TopBar } from "../kit.tsx";
 import { company, person, type Ctx, type Deps, type RouteDef } from "../routes.ts";
 import type { JSX } from "hono/jsx/jsx-runtime";
-import { CHECK, FOOT, Grid, Head, Pill, PersonChip, QUIET, ROW, RowCheck, stepTone, TitleTile, TOOLBAR, UNDER_TOOLBAR } from "../table/grid.tsx";
+import { AllCheck, CHECK, FOOT, Grid, Head, Pill, PersonChip, QUIET, ROW, RowCheck, stepTone, TitleTile, TOOLBAR, UNDER_TOOLBAR } from "../table/grid.tsx";
 import { COLUMN_ICONS, hasTile, numeric } from "../table/look.ts";
 import { shellFor } from "./frame.tsx";
 import { editChoicesFor, FieldEditor, HistoryList, readRecord, RecordPanel, RelatedTable, type RowRecord } from "./record.tsx";
@@ -58,27 +61,9 @@ const viewOf = (c: Ctx, d: Deps, qy: SheetQuery) => read<SheetView>(c, d, (call)
 
 // ---- Drawing ----
 
-function StepCell({ row, base }: { row: ViewRow; base: string }) {
+function StepCell({ v, row, base }: { v: SheetView; row: ViewRow; base: string }) {
   if (!row.step) return null;
-  const pill = <Pill tone={stepTone(row.step)}>{row.step.name}</Pill>;
-  if (!row.moves.length) return pill;
-  return (
-    <span class="relative inline-flex" x-data="{ open: false }" {...{ "@keydown.escape": "open = false", "@click.outside": "open = false" }}>
-      <button type="button" aria-haspopup="menu" aria-label={`Move ${row.title} on`} class="inline-flex cursor-pointer items-center gap-1 rounded-[4px]" {...{ "@click.stop": "open = !open" }}>
-        <Pill tone={stepTone(row.step)} class="gap-1 pr-1">
-          {row.step.name}
-          <Icon name="chevron-down" size={13} />
-        </Pill>
-      </button>
-      <div x-cloak x-show="open" role="menu" class="absolute top-full right-0 z-10 mt-1 flex min-w-40 flex-col rounded-[8px] border border-line bg-white p-1 shadow-[0_4px_16px_rgba(15,23,43,.08)]">
-        {row.moves.map((s) => (
-          <button type="button" role="menuitem" class="flex h-8 cursor-pointer items-center rounded-[6px] px-2 text-left hover:bg-fill" hx-post={`${base}/move?row=${row.id}&step=${s.id}`} hx-target="#table" hx-swap="outerHTML">
-            <Pill tone={stepTone(s)}>{s.button ?? s.name}</Pill>
-          </button>
-        ))}
-      </div>
-    </span>
-  );
+  return <StepMenu steps={v.sheet.steps ?? []} at={row.step} moves={row.moves} title={row.title} label={`Move ${row.title} on`} action={(step) => `${base}/move?row=${row.id}&step=${step}`} target="#table" />;
 }
 
 function CellText({ cell }: { cell: Cell }) {
@@ -99,7 +84,7 @@ function CellText({ cell }: { cell: Cell }) {
 function TableRow({ v, row, base, state }: { v: SheetView; row: ViewRow; base: string; state: string }) {
   return (
     <tr class={ROW} data-row={row.id}>
-      <td class={CHECK}>{v.canDelete ? <RowCheck id={row.id} label={`Pick ${row.title}`} /> : null}</td>
+      <td class={CHECK}>{v.canPick ? <RowCheck id={row.id} label={`Pick ${row.title}`} /> : null}</td>
       {row.cells.map((cell, i) => {
         const c = cell.column;
         // An editable cell opens its editor on a click or Enter, not on one inside the editor itself.
@@ -109,11 +94,17 @@ function TableRow({ v, row, base, state }: { v: SheetView; row: ViewRow; base: s
         return (
           <td id={`cell-${row.id}-${c.id}`} data-cell class={cn("focus:outline-2 focus:-outline-offset-2 focus:outline-primary",numeric(c) && "text-right tabular-nums", cell.editable && "cursor-text")} {...edit}>
             {c.type === "step" ? (
-              <StepCell row={row} base={base} />
+              <StepCell v={v} row={row} base={base} />
             ) : c.id === v.sheet.titleColumn ? (
-              <a href={`${base}?${state}&row=${row.id}`} class="block cursor-pointer" hx-get={`${base}/row?${state}&row=${row.id}`} hx-target="#panel" hx-swap="outerHTML" hx-push-url={`${base}?${state}&row=${row.id}`}>
+              <span class="flex min-w-0 items-center gap-2">
+              <a href={`${base}?${state}&row=${row.id}`} class="block min-w-0 flex-1 cursor-pointer" hx-get={`${base}/row?${state}&row=${row.id}`} hx-target="#panel" hx-swap="outerHTML" hx-push-url={`${base}?${state}&row=${row.id}`}>
                 {i === 0 && hasTile(c) ? <TitleTile id={row.id} name={row.title || cell.text} /> : <CellText cell={cell} />}
               </a>
+              <RowTag sheet={v.sheet} row={row} f={v.formats} />
+              </span>
+            ) : c.id === ledgerOf(v.sheet)?.amount && typeof cell.value === "number" && cell.value > 0 ? (
+              // A ledger's amount above zero reads "+3 days", so entries in and out read apart (M29).
+              <>+{cell.text}</>
             ) : (
               <CellText cell={cell} />
             )}
@@ -206,8 +197,8 @@ export function SheetTable({ v, base, open }: { v: SheetView; base: string; open
     <div id="table" {...refresh} style={UNDER_TOOLBAR} {...{ "x-init": "picked = []" }}>
       <Grid label={v.sheet.name}>
         <thead>
-          <tr>
-            <th class={CHECK} />
+          <tr class="group/head">
+            <th class={CHECK}>{v.canPick ? <AllCheck /> : null}</th>
             {v.columns.map((c) => (
               <Head icon={COLUMN_ICONS[c.type]} right={numeric(c)} sorted={v.sort?.column === c.id ? v.sort.dir : null} href={sortHref(c)}>
                 {c.name}
@@ -232,7 +223,7 @@ export function SheetTable({ v, base, open }: { v: SheetView; base: string; open
           <tr class={FOOT}>
             <td class={CHECK} />
             {v.columns.map((c, i) => (
-              <td class={cn(numeric(c) && "text-right")}>{i === 0 ? countText(v) : c.type === "money" && c.id in v.sums ? `Sum ${formatMoney(v.sums[c.id]!, v.formats)}` : ""}</td>
+              <td class={cn(numeric(c) && "text-right")}>{i === 0 ? countText(v) : c.id in v.sums ? `Sum ${c.type === "money" ? formatMoney(v.sums[c.id]!, v.formats) : displayValue(c, v.sums[c.id], {}, v.formats)}` : ""}</td>
             ))}
           </tr>
         </tfoot>
@@ -349,6 +340,12 @@ function SheetToolbar({ v, base, views, words }: { v: SheetView; base: string; v
       <span x-cloak x-show="picked.length" class="inline-flex items-center gap-0.5">
         <span class="mr-2 text-[14.5px] font-medium" x-text="picked.length + ' selected'" />
         <BulkActions v={v} base={base} people={v.people} />
+        {v.admin ? (
+          <button type="button" class={QUIET} hx-post={`${base}/for-each?${stateOf(v)}`} hx-include="#table [name=row]:checked" hx-target="#dialog" hx-swap="innerHTML">
+            <Icon name="copy-plus" size={15} />
+            Add one for each
+          </button>
+        ) : null}
         {v.canDelete ? (
           <button type="button" class={QUIET.replace("text-muted", "text-danger").replace("hover:text-ink", "")} hx-post={`${base}/delete/ask?${stateOf(v)}`} hx-include="#table [name=row]:checked" hx-target="#dialog" hx-swap="innerHTML">
             <Icon name="trash-2" size={15} />
@@ -374,7 +371,7 @@ function DataPage({ v, base, color, open, panel, views, words }: { v: SheetView;
             {v.sheet.addAction ?? `New ${v.rowOne}`}
           </button>
         ) : null}
-        {v.admin ? <AppMenu base={base} name={v.app.file.name} sheetCount={v.tabs.length} /> : null}
+        {v.admin ? <AppMenu base={base} name={v.app.file.name} sheetCount={v.tabs.length} importInto={v.canAdd && words?.model ? { app: v.app.key, sheet: v.sheet.id, name: v.sheet.name } : null} /> : null}
       </TopBar>
       <div class="relative min-h-0 flex-1 overflow-auto" x-data="{ picked: [] }" {...{ "@keydown.window.slash": "if (!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)) { $event.preventDefault(); document.getElementById('search').focus() }" }}>
         <SheetToolbar v={v} base={base} views={views} words={words} />
@@ -441,6 +438,50 @@ const rowOf = (v: SheetView, id: string | undefined) => {
   if (!r) throw new KernelError("That row doesn't exist, or you can't see it.");
   return r;
 };
+
+// Add one for every picked row (0.7, S2): the dialog, drawn again as a sheet is picked or an answer typed; then Add.
+const forEachRoutes: RouteDef[] = [
+  {
+    method: "post",
+    path: `${PAGE}/for-each`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const v = await viewOf(c, d, queryOf(c));
+      const s = await forEachState(c, d, writeCtx(c, d), (fn) => read(c, d, fn));
+      return c.html(<ForEachDialog v={v} base={`/a/${c.req.param("app")}`} state={stateOf(v)} s={s} />);
+    },
+  },
+  {
+    method: "post",
+    path: `${PAGE}/for-each/add`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const base = `/a/${c.req.param("app")}`;
+      const v = await viewOf(c, d, queryOf(c));
+      const s = await forEachState(c, d, writeCtx(c, d), (fn) => read(c, d, fn));
+      let out: Awaited<ReturnType<typeof forEachAdd>>;
+      try {
+        out = await forEachAdd(d, writeCtx(c, d), s);
+      } catch (e) {
+        if (!(e instanceof KernelError)) throw e;
+        c.header("HX-Retarget", "#dialog");
+        c.header("HX-Reswap", "innerHTML");
+        return c.html(<ForEachDialog v={v} base={base} state={stateOf(v)} s={{ ...s, error: e.errors.join(" ") }} />);
+      }
+      const after = await viewOf(c, d, queryOf(c));
+      c.header("HX-Trigger", "bike:row");
+      return c.html(
+        <>
+          <SheetTable v={after} base={base} />
+          <div id="dialog" hx-swap-oob="true" />
+          <UndoBar text={out.text} changeSet={out.changeSet} base={base} state={stateOf(after)} />
+        </>,
+      );
+    },
+  },
+];
 
 const dataRoutes: RouteDef[] = [
   {
@@ -989,6 +1030,20 @@ const panelRoutes: RouteDef[] = [
     },
   },
   {
+    // A ledger's entry reversed (M29): an equal and opposite entry, once; the kernel refuses anything else.
+    method: "post",
+    path: `${PAGE}/reverse`,
+    access: "person",
+    partOf: PAGE,
+    handle: (c, d) =>
+      panelWritten(
+        c,
+        d,
+        (rec) => [{ kind: "reverse", app: rec.app.key, sheet: rec.sheet.id, row: rec.row.id }],
+        (rec) => `Reversed ${rec.row.title}`,
+      ),
+  },
+  {
     // 7b's Save: every changed question, as one change.
     method: "post",
     path: `${PAGE}/save`,
@@ -1145,4 +1200,4 @@ const deleteAppRoutes: RouteDef[] = [
   },
 ];
 
-export const appRoutes: RouteDef[] = [...dataRoutes, ...panelRoutes, ...deleteAppRoutes];
+export const appRoutes: RouteDef[] = [...dataRoutes, ...forEachRoutes, ...panelRoutes, ...deleteAppRoutes];

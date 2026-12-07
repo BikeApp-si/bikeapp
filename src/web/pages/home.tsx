@@ -14,7 +14,8 @@ import { chatView, type ChatView as ChatViewData } from "../../chat/view.ts";
 import { KernelError } from "../../kernel/company.ts";
 import { doItYourself } from "../../kernel/do-it-yourself.ts";
 import { setupDone } from "../../kernel/setup/state.ts";
-import { asPerson } from "../../kernel/reads.ts";
+import { appsFor, asPerson } from "../../kernel/reads.ts";
+import { canAtAll } from "../../kernel/call.ts";
 import { dayIn } from "../../lib/format.ts";
 import { dailyHeading, firstName, partOfDay } from "../../lib/greeting.ts";
 import { Icon, SystemIcon } from "../icons.tsx";
@@ -44,7 +45,8 @@ const REMOVE_FILE = "const dt = new DataTransfer(); [...$refs.files.files].filte
 
 // The message box: Enter sends, Shift+Enter is a new line; it grows with what is typed.
 // typed: a request filled in and not sent (Customize's advice links to Home with ?ask=…, C3).
-function MessageBox({ chat, autofocus, placeholder = "Ask about your data, or describe what you need…", typed = "" }: { chat?: string; autofocus?: boolean; placeholder?: string; typed?: string }) {
+// into: a spreadsheet for this app's sheet (the app's ⋯ menu, N2), sent with the message.
+function MessageBox({ chat, autofocus, placeholder = "Ask about your data, or describe what you need…", typed = "", into }: { chat?: string; autofocus?: boolean; placeholder?: string; typed?: string; into?: { app: string; sheet: string } | null }) {
   return (
     <form method="post" action="/home/chat" enctype="multipart/form-data" class="flex w-full flex-col gap-2 rounded-[12px] border border-line bg-white p-3 shadow-[0_2px_8px_rgba(15,23,43,.06)] focus-within:border-primary-border" x-data="{ files: [] }">
       <div x-show="files.length" x-cloak class="flex flex-wrap gap-1.5">
@@ -59,6 +61,12 @@ function MessageBox({ chat, autofocus, placeholder = "Ask about your data, or de
         </template>
       </div>
       {chat ? <input type="hidden" name="chat" value={chat} /> : null}
+      {into ? (
+        <>
+          <input type="hidden" name="into" value={into.app} />
+          <input type="hidden" name="intoSheet" value={into.sheet} />
+        </>
+      ) : null}
       <textarea
         name="text"
         rows={2}
@@ -207,6 +215,20 @@ function ChatsTable({ chats }: { chats: (ChatRow | FoundChat)[] }) {
   );
 }
 
+// Home opened from an app's ⋯ menu (?import=app&sheet=…, N2): the app and sheet named, when the person may add rows
+// to that sheet; the kernel checks again when the file is imported.
+async function importInto(c: Ctx, d: Deps): Promise<{ app: string; sheet: string; name: string } | null> {
+  const key = c.req.query("import");
+  const sheetId = c.req.query("sheet");
+  if (!key || !sheetId) return null;
+  return asPerson(d.sql, company(c).address, person(c).id, d.now(), async (call) => {
+    const app = (await appsFor(call)).find((a) => a.key === key);
+    const sheet = app?.file.sheets.find((s) => s.id === sheetId && s.kind !== "lines");
+    if (!app || !sheet || !(await canAtAll(call, app, sheet, "add"))) return null;
+    return { app: app.key, sheet: sheet.id, name: `${app.file.name} › ${sheet.name}` };
+  });
+}
+
 export const homeRoutes: RouteDef[] = [
   {
     method: "get",
@@ -231,6 +253,7 @@ export const homeRoutes: RouteDef[] = [
           </Shell>,
         );
       }
+      const into = me.admin ? await importInto(c, d) : null;
       const [actions, chats] = await Promise.all([actionsFor(c, d, shell.apps), d.sql.begin((tx) => listChats(tx, who(c, d), { limit: 5, timeZone: co.timeZone }))]);
       // An admin with no apps yet is asked what to run first (developer notes §3), as in Bike 1.
       const heading = me.admin && !shell.apps.length ? `What should Bike run for you next, ${firstName(me.name)}?` : me.admin ? dailyHeading(me.id, dayIn(d.now(), co.timeZone), firstName(me.name), co.shortName) : `Good ${partOfDay(d.now(), co.timeZone)}, ${firstName(me.name)}`;
@@ -240,7 +263,7 @@ export const homeRoutes: RouteDef[] = [
           <div class="min-h-0 flex-1 overflow-y-auto">
             <section class={cn("mx-auto flex w-[720px] max-w-full flex-col items-center gap-6 px-6 pb-10", chats.length || actions.length > 4 ? "mt-[8vh]" : "mt-[18vh]")}>
               <h2 class="m-0 text-center text-[28px] font-semibold tracking-[-0.02em]">{heading}</h2>
-              <MessageBox autofocus typed={c.req.query("ask") ?? ""} />
+              <MessageBox autofocus typed={c.req.query("ask") ?? ""} into={into} placeholder={into ? `Attach the spreadsheet to import into ${into.name}…` : undefined} />
               <DoItYourself actions={actions} />
               <RecentChats chats={chats} />
             </section>
@@ -266,7 +289,9 @@ export const homeRoutes: RouteDef[] = [
         .begin(async (tx) => {
           const ids = [];
           for (const f of files.slice(0, 5)) ids.push((await saveFile(tx, who(c, d), { name: f.name, body: new Uint8Array(await f.arrayBuffer()) })).id);
-          return (await send(tx, who(c, d), chat || null, text, ids)).chatId;
+          const into = !chat && typeof form.into === "string" && form.into ? form.into : undefined;
+          const intoSheet = into && typeof form.intoSheet === "string" && form.intoSheet ? form.intoSheet : undefined;
+          return (await send(tx, who(c, d), chat || null, text, ids, into, intoSheet)).chatId;
         })
         .catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
       if (!id) return c.notFound();

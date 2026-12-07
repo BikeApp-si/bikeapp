@@ -96,3 +96,11 @@ export async function balanceReaders(call: Call, app: LoadedApp, ledger: Sheet, 
   }
   return out;
 }
+
+// Which of these entries another entry reverses: shown "Reversed", and not offered Reverse again.
+export async function reversedAmong(call: Call, app: LoadedApp, sheet: Sheet, ids: string[]): Promise<Set<string>> {
+  const l = ledgerOf(sheet);
+  if (!l || !ids.length) return new Set();
+  const found = await call.tx.unsafe<{ id: string }[]>(`select ${q(l.reverses)}::text as id from ${tableOf(call.setup, app, sheet)} where ${q(l.reverses)}::text = any($1::text[])`, [ids]);
+  return new Set(found.map((f) => f.id));
+}

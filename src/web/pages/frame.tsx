@@ -7,14 +7,15 @@ import { appsFor, asPerson } from "../../kernel/reads.ts";
 import { waitingCounts } from "../../kernel/waiting.ts";
 import { appColours } from "../../kernel/app-colours.ts";
 import { CAP_COLORS } from "../../lib/cap-colors.ts";
+import { creditsCount } from "../credits-ring.ts";
 import { schemaFor } from "../../tables/apply.ts";
 import { q } from "../../tables/ddl.ts";
-import { Button, Document, linkClass, MessageCard, type ShellProps } from "../kit.tsx";
+import { Button, Document, linkClass, MessageCard, SidebarNav, type ShellProps } from "../kit.tsx";
 import { company, person, type Ctx, type Deps, type RouteDef } from "../routes.ts";
 
 // What the sidebar shows this person: their apps in order, each in its colour (cycling in the fixed order), how many
 // rows wait on them in each, and how many people the company has.
-export async function shellFor(c: Ctx, d: Deps): Promise<ShellProps> {
+export async function shellFor(c: Ctx, d: Deps, path = new URL(c.req.url).pathname): Promise<ShellProps> {
   const co = company(c);
   const me = person(c);
   const apps = await asPerson(d.sql, co.address, me.id, d.now(), (call) => appsFor(call));
@@ -30,8 +31,9 @@ export async function shellFor(c: Ctx, d: Deps): Promise<ShellProps> {
     person: { name: me.name, email: me.email, admin: me.admin, title: books?.title ?? null },
     apps: apps.map((a) => ({ id: a.key, name: a.file.name, icon: a.file.icon, color: CAP_COLORS[colours.get(a.id) ?? "violet"], waiting: counts[a.id] ?? counts[a.key] ?? 0 })),
     toDo: Object.values(counts).reduce((s, x) => s + x, drafts),
-    path: new URL(c.req.url).pathname,
+    path,
     books: me.admin || books?.books_role === "accountant" || books?.books_role === "viewer",
+    credits: me.admin && creditsCount() ? await creditsCount()!(d.sql, co.address, d.now()) : null,
   };
 }
 
@@ -76,6 +78,17 @@ export function ErrorCard({ signIn }: { signIn: boolean }) {
 }
 
 export const frameRoutes: RouteDef[] = [
+  {
+    // The sidebar's list again, with its bubbles counted now (on a live update, or after a change on the page).
+    method: "get",
+    path: "/sidebar",
+    access: "person",
+    partOf: "/home",
+    handle: async (c, d) => {
+      const path = c.req.query("path") ?? "/home";
+      return c.html(<SidebarNav {...await shellFor(c, d, path.startsWith("/") ? path : "/home")} />);
+    },
+  },
   {
     // The page's live updates (F7's change notices): which sheets changed, never their values; the page's parts
     // then read again with this person's access.

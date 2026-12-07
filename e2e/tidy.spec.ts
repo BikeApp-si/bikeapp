@@ -6,11 +6,8 @@ import { host, signIn } from "./helpers.ts";
 // Maya can't open the page.
 
 const SUB = "fernwood-s4";
-// Skipped: Freewheel's kernel finds duplicates and merges them (src/kernel/tidy.ts), but there is no Duplicates and
-// gaps page or ⋯ menu to open it from yet (no §9j line found). The copy with Northwind twice is e2e/lib/fernwood-extras.ts's
-// duplicateContract, to seed as fernwood-s4 once the page exists.
 
-test.skip("Wade finds Northwind twice in Customer contracts and merges them", async ({ page }) => {
+test("Wade finds Northwind twice in Customer contracts and merges them", async ({ page }) => {
   await signIn(page, SUB, "wade@fernwood.dev");
   await page.goto(host(SUB, "/home"));
   await page.getByRole("link", { name: /^Customer contracts/ }).first().click();
@@ -30,8 +27,7 @@ test.skip("Wade finds Northwind twice in Customer contracts and merges them", as
   await expect(page.getByText(/merged/i).first()).toBeVisible();
 });
 
-// Skipped with it: with no page at all, the 404 here would pass without checking who may open it.
-test.skip("Maya can't open Duplicates and gaps", async ({ browser }) => {
+test("Maya can't open Duplicates and gaps", async ({ browser }) => {
   const admin = await browser.newPage();
   await signIn(admin, SUB, "wade@fernwood.dev");
   await admin.goto(host(SUB, "/home"));
