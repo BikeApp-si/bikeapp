@@ -5,7 +5,7 @@ describe("the service", () => {
   it("answers the health check", async () => {
     const res = await createApp().request("/healthz");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true });
+    expect(await res.text()).toBe("ok");
   });
 
   it("draws a page on the server, escaping what it is given", () => {

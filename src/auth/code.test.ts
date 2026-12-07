@@ -22,3 +22,15 @@ describe("codes", () => {
     expect(codeMatches(h, "maya@fernwood.dev", "K7Q4W8")).toBe(false);
   });
 });
+
+describe("the key codes are hashed with", () => {
+  it("must be set", () => {
+    const was = process.env.SESSION_SECRET;
+    delete process.env.SESSION_SECRET;
+    try {
+      expect(() => hashCode("wade@fernwood.dev", "K7Q4W8")).toThrow("Set SESSION_SECRET in .env");
+    } finally {
+      process.env.SESSION_SECRET = was;
+    }
+  });
+});

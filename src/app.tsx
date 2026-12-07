@@ -1,9 +1,16 @@
 // Freewheel's one service: every page, the kernel's ways in and the health check answer here. Pages are drawn on the
-// server with Hono's JSX as a template language; nothing renders in the browser.
+// server with Hono's JSX as a template language; nothing renders in the browser. Every page and part is declared in a
+// route list and mounted behind its access (web/routes.ts).
 import { Hono } from "hono";
 import type { Child } from "hono/jsx";
 import type postgres from "postgres";
+import type { Live } from "./live.ts";
 import { mcpRoute } from "./mcp/http.ts";
+import { serveAsset } from "./web/assets.ts";
+import { galleryRoutes } from "./web/pages/gallery.tsx";
+import { ErrorCard, frameRoutes, NoCompanyCard, NotFoundCard } from "./web/pages/frame.tsx";
+import { signInRoutes } from "./web/pages/signin.tsx";
+import { mountRoutes, placeOf, type Ctx, type Env, type RouteDef } from "./web/routes.ts";
 
 export function Page({ title, children }: { title: string; children?: Child }) {
   return (
@@ -19,16 +26,56 @@ export function Page({ title, children }: { title: string; children?: Child }) {
 }
 
 // sql: the database, for everything past the health check; rootHost: the address companies are under (bikeapp.si,
-// or localhost in development); now: the clock, for tests.
-// readSql: the database's read-only copy, for agents' and reports' reads (F7).
-export type AppOptions = { sql?: postgres.Sql; readSql?: postgres.Sql; rootHost?: string; now?: () => Date };
+// or localhost:3200 in development); now: the clock, for tests; readSql: the read-only copy (F7); live: the change
+// notices for open pages (F7); hosted: the hosted service's own pages on the root address (sign-up, the website),
+// kept out of the open Bike; production: hides the component gallery.
+export type AppOptions = {
+  sql?: postgres.Sql;
+  readSql?: postgres.Sql;
+  rootHost?: string;
+  now?: () => Date;
+  live?: Live;
+  hosted?: { routes: RouteDef[] };
+  production?: boolean;
+};
+
+// The pages of the open Bike; the hosted service adds its own.
+export const openRoutes: RouteDef[] = [...signInRoutes, ...frameRoutes, ...galleryRoutes];
 
 export function createApp(opts: AppOptions = {}) {
-  const app = new Hono();
-  app.get("/healthz", (c) => c.json({ ok: true }));
-  if (opts.sql) {
-    app.post("/mcp", mcpRoute(opts.sql, { rootHost: opts.rootHost ?? "localhost", ...(opts.readSql ? { read: opts.readSql } : {}), ...(opts.now ? { now: opts.now } : {}) }));
-    app.on(["GET", "DELETE"], "/mcp", (c) => c.body(null, 405, { Allow: "POST" }));
-  }
+  const app = new Hono<Env>();
+  const rootHost = (opts.rootHost ?? "localhost:3200").toLowerCase();
+  app.get("/healthz", (c) => c.text("ok"));
+  app.get("/assets/:file", serveAsset);
+  if (!opts.sql) return app;
+  const sql = opts.sql;
+  const deps = { sql, rootHost, now: opts.now ?? (() => new Date()), production: opts.production ?? false, ...(opts.live ? { live: opts.live } : {}) };
+
+  app.post("/mcp", mcpRoute(sql, { rootHost, ...(opts.readSql ? { read: opts.readSql } : {}), ...(opts.now ? { now: opts.now } : {}) }));
+  app.on(["GET", "DELETE"], "/mcp", (c) => c.body(null, 405, { Allow: "POST" }));
+
+  // The address picks the place; a form posted from another site is refused.
+  app.use("*", async (c, next) => {
+    if (c.req.method === "POST" && c.req.path !== "/mcp") {
+      const origin = c.req.header("origin");
+      if (origin && URL.parse(origin)?.host !== c.req.header("host")) return c.body("Not from this address.", 403);
+    }
+    c.set("place", await placeOf(sql, c.req.header("host"), rootHost));
+    c.set("person", null);
+    await next();
+  });
+
+  const notFound = (c: Ctx) => {
+    const place = c.get("place");
+    if (place?.kind === "nowhere" || place?.kind === "unknown") return c.html(<NoCompanyCard />, 404);
+    if (place?.kind === "company") return c.html(<NotFoundCard home={{ href: "/home", label: "Go to Home" }} />, 404);
+    return c.html(<NotFoundCard home={opts.hosted ? { href: "https://bikeapp.si/", label: "Go to bikeapp.si" } : { href: "/", label: "Go to Home" }} />, 404);
+  };
+  mountRoutes(app, deps, [...openRoutes, ...(opts.hosted?.routes ?? [])], { notFound });
+  app.notFound((c) => notFound(c as Ctx));
+  app.onError((e, c) => {
+    console.error(e);
+    return c.html(<ErrorCard signIn={(c as Ctx).get("place")?.kind === "company"} />, 500);
+  });
   return app;
 }

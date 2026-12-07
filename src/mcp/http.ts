@@ -14,8 +14,9 @@ const rpcError = (c: Context, status: 401 | 403 | 429, message: string, headers:
 // The company an address names: "acme.bikeapp.si" on the root host "bikeapp.si" is acme. Port aside.
 export function companyOf(host: string | null | undefined, root: string): string | null {
   const name = (host ?? "").toLowerCase().replace(/:\d+$/, "");
-  if (!name.endsWith(`.${root}`)) return null;
-  const sub = name.slice(0, -(root.length + 1));
+  const base = root.toLowerCase().replace(/:\d+$/, "");
+  if (!name.endsWith(`.${base}`)) return null;
+  const sub = name.slice(0, -(base.length + 1));
   return /^[a-z0-9-]{1,40}$/.test(sub) ? sub : null;
 }
 

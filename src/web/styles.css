@@ -1,0 +1,35 @@
+/* Freewheel's one stylesheet: Tailwind's build over the page files (pnpm css), with Bike's tokens. */
+@import "tailwindcss";
+@source "../";
+
+@theme {
+  --font-sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+
+  --color-primary: #1e90ff;
+  --color-primary-hover: #1673d1;
+  --color-primary-deep: #0f5ca8;
+  --color-primary-light: #eff7ff;
+  --color-primary-border: #bbddff;
+  --color-primary-text: #1673d1;
+  --color-focus: #dceeff;
+  --color-ink: #0f172b;
+  --color-nav: #314158;
+  --color-muted: #62748e;
+  --color-icon: #45556c;
+  --color-line: #e3e6ea;
+  --color-fill: #f1f5f9;
+  --color-page: #f8fafc;
+  --color-active-nav: #eef2f7;
+  --color-danger: #dc2626;
+  --color-success: #18794e;
+}
+
+html, body {
+  background: #ffffff;
+  color: var(--color-ink);
+  letter-spacing: -0.006em;
+  -webkit-font-smoothing: antialiased;
+}
+
+[x-cloak] { display: none !important; }

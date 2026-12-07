@@ -2,7 +2,7 @@
 export type HostKind = { kind: "root" } | { kind: "workspace"; subdomain: string } | { kind: "unknown" };
 
 export function rootHost(): string {
-  return (process.env.ROOT_HOST ?? "localhost:3000").toLowerCase();
+  return (process.env.ROOT_HOST ?? "localhost:3200").toLowerCase();
 }
 
 export function parseHost(host: string | null | undefined, root = rootHost()): HostKind {
