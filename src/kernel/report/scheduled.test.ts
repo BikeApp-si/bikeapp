@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CapabilityFile } from "../../appfile/file.ts";
 import { connect } from "../../db.ts";
-import { tick } from "../../jobs/tick.ts";
+import { sendOutbox, tick } from "../../jobs/tick.ts";
+import { renderMail } from "../../mail/render.ts";
+import type { Email } from "../../mail/send.ts";
 import { schemaFor } from "../../tables/apply.ts";
 import { installApp, setupCompany } from "../company.ts";
 import { eventsOf } from "../events.ts";
@@ -15,7 +17,7 @@ import { saveReport, type Who } from "./store.ts";
 // Scheduled reports through the hourly job (F7), from Bike 1's report/scheduled.test.ts: from 07:00 in the company's
 // time zone a saved report runs again as its author, with today's rows; the run is kept with it; one email is queued
 // for the author alone, once per date. A missed date is sent late, once. A query that can't run sends the reason; an
-// author who is no longer an admin gets nothing and the schedule stops. (How the email reads, with its PDF: F13.)
+// author who is no longer an admin gets nothing and the schedule stops. The email carries the table and its PDF (F13).
 
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 afterAll(() => sql.end());
@@ -114,6 +116,21 @@ describe("a weekly report", () => {
     expect(await sends()).toMatchObject([{ on: "2026-11-09", refused: null }]);
     const emailed = await eventsOf(sql, C, { event: ["report.emailed"] });
     expect(emailed.map((e) => [e.who, e.details])).toEqual([[ID.ada, { report: "“Spend by team”", to: "ada@scheduled.example" }]]);
+  });
+
+  it("emails the author the table and its PDF, with today's numbers", async () => {
+    const mails: Email[] = [];
+    await sendOutbox(sql, async (m) => void mails.push(await renderMail(sql, m)), only);
+    const mail = mails.find((e) => e.subject.startsWith("Spend by team"))!;
+    expect(mail.to).toBe("ada@scheduled.example");
+    expect(mail.subject).toBe("Spend by team · as of Mon, Nov 9");
+    expect(mail.text).toContain("$2,300"); // the Monitor bought after it was asked is in
+    expect(mail.text).toContain("3 purchases");
+    expect(mail.replyTo).toBeUndefined(); // replies aren't taken on a report
+    expect(mail.attachments).toHaveLength(1);
+    expect(mail.attachments![0]!.name).toBe("Spend by team.pdf");
+    expect(Buffer.from(mail.attachments![0]!.content.slice(0, 4)).toString()).toBe("%PDF");
+    expect((await queued()).every((q) => q.sent_at)).toBe(true);
   });
 
   it("sends a missed Monday late, once, and nothing more until the next Monday", async () => {

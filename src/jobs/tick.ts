@@ -4,14 +4,15 @@ import { runDateRules } from "../kernel/dates.ts";
 import { queueMorningEmails } from "../kernel/morning.ts";
 import { runRepeats } from "../kernel/repeats.ts";
 import { sendScheduledReports } from "../kernel/report/scheduled.ts";
+import { queueWeeklyEmails } from "../kernel/weekly.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { q } from "../tables/ddl.ts";
 
 // The morning jobs and the outbox, from Bike 1's server/jobs/tick.ts. Every hour each company is checked in its own
 // time zone: from 06:00 its repeating rules add their rows, then its date rules run (both catching up on anything
-// missed); from 07:00 its morning emails and scheduled reports are queued. All are safe to run again: a rule runs once per row and date, a
+// missed); from 07:00 its morning emails, a Monday's weekly emails to admins and scheduled reports are queued. All are safe to run again: a rule runs once per row and date, a
 // repeating rule once per date, a person gets one morning email a day. The outbox is sent every minute, only what
-// committed transactions wrote to it. How each email reads, and Postmark, come with F13: a sender is passed in.
+// committed transactions wrote to it. How each email reads is mail/render.ts; the sender is passed in.
 
 const hourIn = (timeZone: string, at: Date) => Number(new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(at));
 
@@ -57,11 +58,13 @@ export async function tick(sql: postgres.Sql, at = new Date(), only: Only = {}):
     if (hour >= 6) await runRepeats(sql, c.address, at);
     if (hour >= 6) await runDateRules(sql, c.address, at);
     if (hour >= 7) await queueMorningEmails(sql, c.address, at);
+    if (hour >= 7) await queueWeeklyEmails(sql, c.address, at);
     if (hour >= 7) await sendScheduledReports(sql, c.address, at);
   });
 }
 
-export type Mail = { company: string; to: string; name: string; kind: string; payload: unknown };
+// seq: the email's number in the outbox, for its signed reply address.
+export type Mail = { company: string; to: string; name: string; kind: string; payload: unknown; seq: string };
 export type Send = (mail: Mail) => Promise<void>;
 
 // Sends what the outbox holds, oldest first, one email at a time, marking each as sent once it has gone. Each is
@@ -73,12 +76,12 @@ export async function sendOutbox(sql: postgres.Sql, send: Send, only: Only = {})
     const ids = await sql.unsafe<{ id: string }[]>(`select id from ${s}.outbox where sent_at is null order by created_at, seq`);
     for (const { id } of ids)
       await sql.begin(async (tx) => {
-        const [m] = await tx.unsafe<{ kind: string; payload: unknown; email: string; name: string }[]>(
-          `select o.kind, o.payload, p.email, p.name from ${s}.outbox o join ${s}.people p on p.id = o.person where o.id = $1 and o.sent_at is null for update of o skip locked`,
+        const [m] = await tx.unsafe<{ kind: string; payload: unknown; email: string; name: string; seq: string }[]>(
+          `select o.seq::text as seq, o.kind, o.payload, p.email, p.name from ${s}.outbox o join ${s}.people p on p.id = o.person where o.id = $1 and o.sent_at is null for update of o skip locked`,
           [id],
         );
         if (!m) return;
-        const sent = await send({ company: c.address, to: m.email, name: m.name, kind: m.kind, payload: m.payload }).then(
+        const sent = await send({ company: c.address, to: m.email, name: m.name, kind: m.kind, payload: m.payload, seq: m.seq }).then(
           () => true,
           (e: Error) => (console.error(`Email ${id} to ${m.email} not sent: ${e.message}`), false),
         );

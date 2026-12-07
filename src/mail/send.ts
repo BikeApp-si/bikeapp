@@ -1,8 +1,9 @@
-// The one way Freewheel sends an email now (a sign-in code): Postmark in production, memory in tests, and none
+// The one way Freewheel sends an email: Postmark in production, memory in tests, and none
 // where no mail relay is set (the open Bike before its IT sets one; development without a key), where an admin's
 // sign-in code goes to the log instead (auth/signin.ts). Emails that can wait go through a company's outbox.
 export type Attachment = { name: string; mime: string; content: Uint8Array };
-export type Email = { to: string; subject: string; text: string; html: string; replyTo?: string; attachments?: Attachment[] };
+// headers: threading an answer (In-Reply-To, References).
+export type Email = { to: string; subject: string; text: string; html: string; replyTo?: string; attachments?: Attachment[]; headers?: Record<string, string> };
 
 const memory = globalThis as unknown as { freewheelOutbox?: Email[] };
 
@@ -36,6 +37,7 @@ export async function send(email: Email): Promise<void> {
     headers: { Accept: "application/json", "Content-Type": "application/json", "X-Postmark-Server-Token": token },
     body: JSON.stringify({
       From: FROM(), ReplyTo: email.replyTo, To: email.to, Subject: email.subject, TextBody: email.text, HtmlBody: email.html, MessageStream: "outbound",
+      ...(email.headers ? { Headers: Object.entries(email.headers).map(([Name, Value]) => ({ Name, Value })) } : {}),
       ...(email.attachments ? { Attachments: email.attachments.map((a) => ({ Name: a.name, ContentType: a.mime, Content: Buffer.from(a.content).toString("base64") })) } : {}),
     }),
   }).catch((e: Error) => Promise.reject(new EmailError(`Postmark unreachable: ${e.message}`)));

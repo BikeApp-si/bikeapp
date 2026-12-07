@@ -20,6 +20,8 @@ import { peopleRoutes } from "./web/pages/people.tsx";
 import { settingsRoutes } from "./web/pages/settings.tsx";
 import { ErrorCard, frameRoutes, NoCompanyCard, NotFoundCard } from "./web/pages/frame.tsx";
 import { signInRoutes } from "./web/pages/signin.tsx";
+import { emailRoutes, mountInbound } from "./web/pages/email.tsx";
+import type { Reader } from "./kernel/replies.ts";
 import { mountRoutes, placeOf, type Ctx, type Env, type RouteDef } from "./web/routes.ts";
 
 export function Page({ title, children }: { title: string; children?: Child }) {
@@ -47,10 +49,12 @@ export type AppOptions = {
   live?: Live;
   hosted?: { routes: RouteDef[] };
   production?: boolean;
+  // Reads an email reply into planned changes (the AI's, F16); none until then.
+  reader?: Reader;
 };
 
 // The pages of the open Bike; the hosted service adds its own.
-export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...inboxRoutes, ...auditRoutes, ...ontologyRoutes, ...peopleRoutes, ...settingsRoutes, ...commandRoutes, ...frameRoutes, ...customizeRoutes, ...appRoutes, ...galleryRoutes];
+export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...inboxRoutes, ...auditRoutes, ...ontologyRoutes, ...peopleRoutes, ...settingsRoutes, ...commandRoutes, ...frameRoutes, ...customizeRoutes, ...appRoutes, ...galleryRoutes, ...emailRoutes];
 
 export function createApp(opts: AppOptions = {}) {
   const app = new Hono<Env>();
@@ -62,6 +66,7 @@ export function createApp(opts: AppOptions = {}) {
   const deps = { sql, rootHost, now: opts.now ?? (() => new Date()), production: opts.production ?? false, ...(opts.live ? { live: opts.live } : {}) };
 
   app.post("/mcp", mcpRoute(sql, { rootHost, ...(opts.readSql ? { read: opts.readSql } : {}), ...(opts.now ? { now: opts.now } : {}) }));
+  mountInbound(app, sql, opts.reader, deps.now);
   app.on(["GET", "DELETE"], "/mcp", (c) => c.body(null, 405, { Allow: "POST" }));
 
   // The address picks the place; a form posted from another site is refused.

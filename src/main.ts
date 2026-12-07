@@ -4,10 +4,12 @@ import { createApp } from "./app.tsx";
 import { connect } from "./db.ts";
 import { ensureKernel } from "./kernel/company.ts";
 import { ensureDirectory } from "./kernel/directory.ts";
+import { startWorker } from "./jobs/worker.ts";
 import { Live } from "./live.ts";
 
 // FREEWHEEL_DATABASE_URL: the company data; FREEWHEEL_READ_DATABASE_URL: its read-only copy, when there is one;
-// ROOT_HOST: the address companies are under (localhost:3200 in development); SESSION_SECRET keys sign-in codes.
+// ROOT_HOST: the address companies are under (localhost:3200 in development); SESSION_SECRET keys sign-in codes;
+// EMAIL_API_KEY sends email (Postmark); REPLY_SIGNING_KEY and POSTMARK_INBOUND_SECRET take replies to it.
 export async function start(extra: Pick<Parameters<typeof createApp>[0] & object, "hosted"> = {}) {
   const port = Number(process.env.PORT ?? 3200);
   const url = process.env.FREEWHEEL_DATABASE_URL;
@@ -19,6 +21,8 @@ export async function start(extra: Pick<Parameters<typeof createApp>[0] & object
     await ensureDirectory(sql);
     for (const { address } of await sql.unsafe<{ address: string }[]>(`select address from bike.companies`)) await ensureKernel(sql, address).catch((e) => console.error(`Company ${address}:`, e));
   }
+  // The jobs run beside the pages unless WORKER=off (a second web process).
+  if (sql && process.env.WORKER !== "off") startWorker(sql);
   const live = sql ? new Live(sql) : undefined;
   await live?.start();
   const app = createApp({
