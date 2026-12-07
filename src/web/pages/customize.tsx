@@ -1,0 +1,328 @@
+// An app's Customize tab (screens 6b–6j, admins only): the app's chat on the left and how the app works on the right,
+// pictured and as plain text. A change waits in the chat as a preview: what changes and where, the data it moves,
+// what today's rows say, then Apply or Change something. Nothing is live until Apply, which the kernel runs as one
+// change set; the panel then reads the new version. (Bike's answers to what an admin writes come with F16.)
+import type { CapabilityFile } from "../../appfile/file.ts";
+import { readChat, renameChat, addMessage, type Message, type Part } from "../../kernel/chats.ts";
+import { KernelError } from "../../kernel/company.ts";
+import { applyCustomize, previewCustomize, type Preview } from "../../kernel/customize/apply.ts";
+import { moveView, type MoveView } from "../../kernel/customize/move-view.ts";
+import { renderCapabilityPicture } from "../../kernel/customize/picture.ts";
+import { customizeChat, plansOf, sayInCustomize, waitingChange, type WaitingPlan } from "../../kernel/customize/propose.ts";
+import { renderCapabilityText, versionLine, type TextCtx } from "../../kernel/customize/text.ts";
+import { refusal } from "../../kernel/customize/words.ts";
+import { dayIn } from "../../lib/format.ts";
+import { schemaFor } from "../../tables/apply.ts";
+import { q } from "../../tables/ddl.ts";
+import type { JSX } from "hono/jsx/jsx-runtime";
+import { HowItWorks } from "../customize/panel.tsx";
+import { Icon } from "../icons.tsx";
+import { cn, Shell, TopBar } from "../kit.tsx";
+import { company, person, type Ctx, type Deps, type RouteDef } from "../routes.ts";
+import { shellFor } from "./frame.tsx";
+
+const PAGE = "/a/:app/customize";
+export const NOTHING_YET = "Nothing changes for anyone until every part is done.";
+export const CHECK_PART = "Check every connection still points at something";
+
+// Data | Customize on a grey track, in the app's top bar, for admins.
+export function AppTabs({ base, on }: { base: string; on: "data" | "customize" }) {
+  const tab = (active: boolean) => cn("inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2.5 text-[14.5px]", active ? "bg-white font-medium text-ink shadow-[0_1px_2px_rgba(15,23,43,.08)]" : "text-muted hover:text-ink");
+  return (
+    <nav aria-label="Data or Customize" class="inline-flex h-8 items-center gap-0.5 rounded-[8px] bg-fill p-0.5">
+      <a href={base} class={tab(on === "data")} {...(on === "data" ? { "aria-current": "page" } : {})}>
+        <Icon name="table" size={15} />
+        Data
+      </a>
+      <a href={`${base}/customize`} class={tab(on === "customize")} {...(on === "customize" ? { "aria-current": "page" } : {})}>
+        <CustomizeIcon />
+        Customize
+      </a>
+    </nav>
+  );
+}
+
+// Three squares in an L with a fourth set apart (ui.md).
+function CustomizeIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 10a1 1 0 0 1 1-1h5v6H3z" />
+      <path d="M3 15h6v6H4a1 1 0 0 1-1-1z" />
+      <path d="M9 15h6v5a1 1 0 0 1-1 1H9z" />
+      <rect width="7" height="7" x="14" y="3" rx="1.5" />
+    </svg>
+  );
+}
+
+type AppRow = { id: string; key: string; version: number; file: CapabilityFile; at: Date; by: string | null };
+
+async function readApps(c: Ctx, d: Deps): Promise<{ apps: AppRow[]; people: Map<string, string> }> {
+  const S = q(schemaFor(company(c).address));
+  const apps = await d.sql.unsafe<AppRow[]>(`select a.id, a.key, a.version, v.file, v.created_at as at, v.created_by as by from ${S}.apps a join ${S}.app_versions v on v.app = a.id and v.version = a.version order by a.position`);
+  const people = new Map((await d.sql.unsafe<{ id: string; name: string }[]>(`select id, name from ${S}.people`)).map((p) => [p.id, p.name]));
+  return { apps: [...apps], people };
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const applyLabel = (p: Preview, n: number) => p.moves.map((m) => moveView(m).button).find(Boolean) ?? `Apply ${plural(n, "change", "changes")}`;
+
+// ---- Drawing ----
+
+function Table({ head, rows }: { head: string[]; rows: (string | JSX.Element)[][] }) {
+  return (
+    <table class="w-full border-collapse text-[15px] leading-[1.5]">
+      <thead>
+        <tr class="border-b border-line text-left">
+          {head.map((h) => (
+            <th class="py-2 pr-4 font-medium">{h}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr class="border-b border-line align-top">
+            {r.map((cell) => (
+              <td class="py-2 pr-4">{cell}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+// **bold** lead sentences, as the kernel's words write them.
+function Rich({ text }: { text: string }) {
+  return <>{text.split(/(\*\*[^*]+\*\*)/).map((p) => (p.startsWith("**") ? <b class="font-semibold">{p.slice(2, -2)}</b> : p))}</>;
+}
+
+function MoveBlock({ move }: { move: MoveView }) {
+  return (
+    <>
+      <div class={cn("flex gap-2.5 rounded-[10px] border px-3.5 py-3 text-[15.5px] leading-[1.55]", move.ok ? "border-primary-border bg-primary-light" : "border-[#FDE68A] bg-[#FFFBEB]")}>
+        <span class={cn("inline-flex pt-[3px]", move.ok ? "text-primary-text" : "text-[#B45309]")}>
+          <Icon name={move.ok ? "info" : "triangle-alert"} size={16} />
+        </span>
+        <span>
+          <Rich text={move.lead} />
+        </span>
+      </div>
+      <Table head={move.head} rows={[...move.rows, ...(move.more ? [[<span class="text-muted">{move.more}</span>]] : [])]} />
+      {move.after ? <span>{move.after}</span> : null}
+    </>
+  );
+}
+
+// 6c: Bike's preview of a waiting change; once applied or replaced, one quiet line.
+function ChangeReply({ plan, preview, base }: { plan: WaitingPlan; preview: Preview | null; base: string }) {
+  const d = plan.draft;
+  if (plan.status !== "waiting" || !preview)
+    return <div class="text-base text-muted">{plan.status === "created" ? `Applied: ${d.title}.` : `${d.title}: replaced by a newer preview.`}</div>;
+  const views = preview.moves.map(moveView);
+  const stuck = views.find((m) => !m.ok);
+  return (
+    <div class="flex flex-col gap-2.5 text-base leading-[1.6]" data-change={plan.id}>
+      <p class="m-0">{d.reply}</p>
+      {stuck ? (
+        <MoveBlock move={stuck} />
+      ) : (
+        <>
+          <Table head={["Change", "Where"]} rows={d.words.map((w) => [w.explain, w.where])} />
+          {views.map((m) => (
+            <MoveBlock move={m} />
+          ))}
+          {preview.access.map((line) => (
+            <p class="m-0">{line}</p>
+          ))}
+          {preview.problems.length ? (
+            <div role="alert" class="rounded-[10px] border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-3 text-[15.5px]">
+              {refusal(preview.problems)}
+            </div>
+          ) : (
+            <div class="flex gap-2">
+              <form method="post" action={`${base}/customize/apply?plan=${plan.id}`}>
+                <button type="submit" class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[6px] bg-primary px-4 text-[15px] font-medium text-white hover:bg-primary-hover">
+                  <Icon name="check" size={14} strokeWidth={2.2} />
+                  {applyLabel(preview, d.words.length)}
+                </button>
+              </form>
+              <button type="button" class="inline-flex h-9 cursor-pointer items-center rounded-[6px] border border-line px-3.5 text-[15px] hover:bg-fill" {...{ "@click": "document.getElementById('say').focus()" }}>
+                Change something
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+const STATE: Record<string, string> = { done: "Done", doing: "Doing", next: "Next", failed: "Didn't finish", waiting: "Waiting" };
+function StatusPart({ part }: { part: Extract<Part, { kind: "status" }> }) {
+  return (
+    <div class="flex flex-col gap-1.5">
+      <Table
+        head={[part.head, "Status"]}
+        rows={part.rows.map((r) => [
+          r.label,
+          <span class={cn("inline-flex items-center gap-1.5", r.state === "done" ? "text-[#18794E]" : r.state === "failed" ? "text-danger" : "text-muted")}>
+            <Icon name={r.state === "done" ? "check" : r.state === "failed" ? "x" : "circle"} size={14} />
+            {STATE[r.state]}
+          </span>,
+        ])}
+      />
+      {part.note ? <span class="text-[14.5px] text-muted">{part.note}</span> : null}
+    </div>
+  );
+}
+
+function BikeMessage({ m, plans, previews, base }: { m: Message; plans: WaitingPlan[]; previews: Map<string, Preview>; base: string }) {
+  const change = m.parts.find((p) => p.kind === "change");
+  if (change) {
+    const plan = plans.find((p) => p.id === change.planId);
+    return plan ? <ChangeReply plan={plan} preview={previews.get(plan.id) ?? null} base={base} /> : null;
+  }
+  return (
+    <div class="flex flex-col gap-2.5 text-base leading-[1.6]">
+      {m.text ? <p class="m-0 whitespace-pre-wrap">{m.text}</p> : null}
+      {m.parts.map((p) => (p.kind === "status" ? <StatusPart part={p} /> : p.kind === "text" ? <p class={cn("m-0", p.muted && "text-muted")}>{p.text}</p> : null))}
+    </div>
+  );
+}
+
+function Chat({ appName, messages, plans, previews, base, typed }: { appName: string; messages: Message[]; plans: WaitingPlan[]; previews: Map<string, Preview>; base: string; typed: string }) {
+  const waiting = plans.some((p) => p.status === "waiting");
+  return (
+    <section class="flex min-w-0 flex-1 flex-col" aria-label={`${appName}'s chat`}>
+      <div class="min-h-0 flex-1 overflow-y-auto">
+        {messages.length ? (
+          <div class="mx-auto flex w-[640px] max-w-full flex-col gap-4 px-6 py-6">
+            {messages.map((m) => (m.from === "person" ? <div class="ml-auto max-w-[85%] rounded-[12px] bg-fill px-3.5 py-2 text-base whitespace-pre-wrap">{m.text}</div> : <BikeMessage m={m} plans={plans} previews={previews} base={base} />))}
+          </div>
+        ) : (
+          <div class="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
+            <h2 class="m-0 text-[20px] font-semibold">What should change in {appName}?</h2>
+            <p class="m-0 max-w-[440px] text-base text-muted">Describe it in your own words. Bike shows how it will read on the right before anything is live.</p>
+          </div>
+        )}
+      </div>
+      <form method="post" action={`${base}/customize/say`} class="mx-auto mb-5 flex w-[640px] max-w-[calc(100%-48px)] items-end gap-2 rounded-[12px] border border-line bg-white p-2.5 shadow-[0_2px_8px_rgba(15,23,43,.06)] focus-within:border-primary-border">
+        <textarea
+          id="say"
+          name="text"
+          rows={1}
+          required
+          aria-label={`Tell Bike what to change in ${appName}`}
+          placeholder={waiting ? "Reply to change the preview…" : "Tell Bike what to change…"}
+          class="field-sizing-content max-h-48 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-1.5 text-base outline-none placeholder:text-muted"
+          x-data
+          {...{ "@keydown.enter": "if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); $el.value.trim() && $el.form.requestSubmit() }", "x-init": typed ? "$el.focus(); $el.setSelectionRange($el.value.length, $el.value.length)" : "" }}
+        >
+          {typed}
+        </textarea>
+        <button type="submit" aria-label="Send" class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] bg-primary text-white hover:bg-primary-hover">
+          <Icon name="arrow-up" size={16} />
+        </button>
+      </form>
+    </section>
+  );
+}
+
+// ---- Routes ----
+
+export const customizeRoutes: RouteDef[] = [
+  {
+    method: "get",
+    path: PAGE,
+    access: "admin",
+    handle: async (c, d) => {
+      const shell = await shellFor(c, d);
+      const key = c.req.param("app")!;
+      const { apps, people } = await readApps(c, d);
+      const app = apps.find((a) => a.key === key);
+      if (!app) return c.notFound();
+      const co = company(c);
+      const w = { company: co.address, person: person(c).id, now: d.now() };
+      const chatId = await customizeChat(d.sql, w, app.id);
+      const { messages } = chatId ? await readChat(d.sql, w, chatId) : { messages: [] as Message[] };
+      const plans = chatId ? await plansOf(d.sql, w, chatId) : [];
+      const previews = new Map<string, Preview>();
+      const waiting = plans.find((p) => p.status === "waiting");
+      const ctx = { company: co.address, person: w.person, way: "screen" as const, today: dayIn(d.now(), co.timeZone), now: d.now() };
+      if (waiting) previews.set(waiting.id, await previewCustomize(d.sql, ctx, app.id, waiting.draft.changes, waiting.draft.words.map((x) => x.explain)));
+      const preview = waiting ? previews.get(waiting.id)! : null;
+      const files = new Map(apps.map((a) => [a.id, a.file] as const));
+      const file = preview && !preview.problems.length ? preview.after : app.file;
+      if (preview && !preview.problems.length) files.set(app.id, file);
+      const tctx: TextCtx = { capId: app.id, files, personName: (id) => people.get(id), viewerId: null };
+      const by = app.by ? (people.get(app.by)?.split(" ")[0] ?? null) : null;
+      const line = preview && !preview.problems.length ? versionLine({ version: preview.version, at: d.now(), by: null }, d.now(), co.timeZone, "preview") : versionLine({ version: app.version, at: new Date(app.at), by }, d.now(), co.timeZone);
+      const base = `/a/${key}`;
+      const color = shell.apps.find((a) => a.id === key)?.color ?? "currentColor";
+      return c.html(
+        <Shell shell={shell} title={`${app.file.name} · Customize`}>
+          <TopBar title={app.file.name} icon={<Icon name={app.file.icon} color={color} />}>
+            <AppTabs base={base} on="customize" />
+          </TopBar>
+          <div class="flex min-h-0 flex-1">
+            <Chat appName={app.file.name} messages={messages} plans={plans} previews={previews} base={base} typed={c.req.query("say") ?? ""} />
+            <HowItWorks appName={app.file.name} versionLine={line} text={renderCapabilityText(file, tctx)} picture={renderCapabilityPicture(file, tctx, preview && !preview.problems.length ? app.file : null)} preview={!!(preview && !preview.problems.length)} />
+          </div>
+        </Shell>,
+      );
+    },
+  },
+  {
+    // What the admin writes is kept in the app's chat; Bike's answer, a preview, comes with the AI paths (F16).
+    method: "post",
+    path: `${PAGE}/say`,
+    access: "admin",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const key = c.req.param("app")!;
+      const text = String((await c.req.parseBody()).text ?? "").trim();
+      const { apps } = await readApps(c, d);
+      const app = apps.find((a) => a.key === key);
+      if (!app) return c.notFound();
+      if (text) await d.sql.begin((tx) => sayInCustomize(tx, { company: company(c).address, person: person(c).id, now: d.now() }, app.id, text));
+      return c.redirect(`/a/${key}/customize`, 303);
+    },
+  },
+  {
+    // Apply (6d → 6e): the change as previewed, checked again and run as one change set; the reply lists each part.
+    method: "post",
+    path: `${PAGE}/apply`,
+    access: "admin",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const key = c.req.param("app")!;
+      const co = company(c);
+      const w = { company: co.address, person: person(c).id, now: d.now() };
+      const ctx = { company: co.address, person: w.person, way: "screen" as const, today: dayIn(d.now(), co.timeZone), now: d.now() };
+      const plan = await waitingChange(d.sql, w, c.req.query("plan") ?? "");
+      if (plan.status !== "waiting") throw new KernelError("That preview has been replaced or applied.");
+      const draft = plan.draft;
+      const { apps } = await readApps(c, d);
+      const app = apps.find((a) => a.id === draft.app)!;
+      const preview = await previewCustomize(d.sql, ctx, app.id, draft.changes, draft.words.map((x) => x.explain));
+      const label = applyLabel(preview, draft.words.length);
+      const parts = [...draft.words.map((x) => x.explain), CHECK_PART];
+      let reply: Part[];
+      let text: string;
+      try {
+        const out = await applyCustomize(d.sql, ctx, app.id, draft.changes, { basedOn: draft.basedOn, words: draft.words.map((x) => x.explain), chat: plan.chatId });
+        await d.sql.unsafe(`update ${q(schemaFor(co.address))}.plans set status = 'created', change_set = $2 where id = $1`, [plan.id, out.changeSet]);
+        await renameChat(d.sql, w, plan.chatId, `${app.file.name}: ${draft.title}`);
+        text = `Applying the change${draft.words.length > 1 ? "s" : ""} to ${app.file.name}.`;
+        reply = [{ kind: "status", head: "Part", rows: parts.map((label) => ({ label, state: "done" as const })), note: NOTHING_YET }, { kind: "text", text: `Done. ${app.file.name} is at version ${out.version}.` }];
+      } catch (e) {
+        if (!(e instanceof KernelError)) throw e;
+        text = `Applying the change${draft.words.length > 1 ? "s" : ""} to ${app.file.name}.`;
+        reply = [{ kind: "status", head: "Part", rows: parts.map((label, i) => ({ label, state: i === 0 ? ("failed" as const) : ("next" as const) })), note: NOTHING_YET }, { kind: "text", text: e.message }];
+      }
+      await addMessage(d.sql, w, plan.chatId, { from: "person", text: label });
+      await addMessage(d.sql, w, plan.chatId, { from: "bike", text, parts: reply });
+      return c.redirect(`/a/${key}/customize`, 303);
+    },
+  },
+];

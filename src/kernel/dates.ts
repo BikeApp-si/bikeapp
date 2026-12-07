@@ -95,7 +95,7 @@ async function companySavedOn(call: Call, ruleId: string, partId: string, timeZo
 
 // The date a row's rule counts from: its date column (a date, or the day of a date and time in the company's time
 // zone), or the day the row was added.
-function baseDate(sheet: Sheet, rule: Rule, data: Data, addedAt: Date, timeZone: string): string | null {
+export function baseDate(sheet: Sheet, rule: Rule, data: Data, addedAt: Date, timeZone: string): string | null {
   if (rule.trigger.from === "added") return dayIn(addedAt, timeZone);
   const v = data[rule.trigger.date ?? ""];
   if (typeof v !== "string") return null;

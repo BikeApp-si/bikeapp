@@ -18,6 +18,7 @@ import { shellFor } from "./frame.tsx";
 import { editChoicesFor, FieldEditor, HistoryList, readRecord, RecordPanel, RelatedTable, type RowRecord } from "./record.tsx";
 import { rowHistory } from "../../kernel/history.ts";
 import { addedFilters, hasAdded, queryFrom, queryString } from "./sheet-state.ts";
+import { AppTabs } from "./customize.tsx";
 import { BulkActions, Chips, FilterMenu, MoveChoices, OptionsMenu, ViewPicker } from "./toolbar.tsx";
 import { deleteView, saveTablePrefs, saveView, tablePrefsFor, viewsFor, type SavedView } from "../../kernel/saved-views.ts";
 import { movesForAll } from "../../kernel/reads.ts";
@@ -193,6 +194,13 @@ export function SheetTable({ v, base, open }: { v: SheetView; base: string; open
                 {c.name}
               </Head>
             ))}
+            {v.admin ? (
+              <th class="w-10 !px-0">
+                <a href={`${base}/customize?say=${encodeURIComponent(`Add a column to ${v.sheet.name}: `)}`} aria-label={`Add a column to ${v.sheet.name}`} class="mx-auto inline-flex size-7 items-center justify-center rounded-[6px] text-muted hover:bg-active-nav hover:text-ink">
+                  <Icon name="plus" size={15} />
+                </a>
+              </th>
+            ) : null}
           </tr>
         </thead>
         <tbody data-keys>
@@ -333,6 +341,7 @@ function DataPage({ v, base, color, open, panel, views }: { v: SheetView; base: 
   return (
     <>
       <TopBar title={v.app.file.name} icon={<Icon name={v.app.file.icon} color={color} />}>
+        {v.admin ? <AppTabs base={base} on="data" /> : null}
         {v.canAdd ? (
           <button type="button" class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] bg-primary px-3 text-[15px] font-medium text-white shadow-[0_1px_2px_rgba(15,92,168,.25)] hover:bg-primary-hover" hx-get={`${base}/new?${stateOf(v)}`} hx-target="#new-row" hx-swap="outerHTML">
             <Icon name="plus" size={15} />

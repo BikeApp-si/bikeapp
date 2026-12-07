@@ -77,6 +77,8 @@ export function kernelSql(schema: string): string[] {
     `create table if not exists ${s}.messages (id uuid primary key default gen_random_uuid(), seq bigint generated always as identity, chat uuid not null references ${s}.chats (id), from_ text not null, text text not null, parts jsonb not null default '[]', status text not null default 'done', at timestamptz not null, search tsvector generated always as (to_tsvector('english', text)) stored)`,
     `create index if not exists messages_chat on ${s}.messages (chat, seq)`,
     `create table if not exists ${s}.plans (id uuid primary key default gen_random_uuid(), chat uuid not null references ${s}.chats (id), message uuid references ${s}.messages (id), version integer not null, draft jsonb not null, status text not null default 'waiting', app text, change_set uuid, created_at timestamptz not null, unique (chat, version))`,
+    // Customize (F11): which app versions a change set made, so undoing it puts the earlier version back.
+    `create table if not exists ${s}.app_changes (change_set uuid not null references ${s}.change_sets (id), app text not null references ${s}.apps (id), from_version integer not null, to_version integer not null, primary key (change_set, app))`,
     `create or replace trigger change_sets_only_added before update or delete on ${s}.change_sets for each row execute function ${s}.only_added()`,
     `create or replace trigger changes_only_added before update or delete on ${s}.changes for each row execute function ${s}.only_added()`,
   ];
@@ -122,8 +124,13 @@ export async function installApp(sql: postgres.Sql, company: string, app: { key:
 // will be, so two apps that read each other go in together.
 // at: when it was saved (a test or a replay sets it; a date rule counts from the day the version that added it was saved).
 export async function installApps(sql: postgres.Sql, company: string, given: { key: string; id: string; file: CapabilityFile; at?: Date }[], by: string | null = null, at?: Date): Promise<number[]> {
+  return sql.begin((tx) => installAppsIn(tx, company, given, by, at));
+}
+
+// The same, inside a transaction the caller holds (Customize's Apply moves rows in the same one).
+export async function installAppsIn(tx: postgres.TransactionSql, company: string, given: { key: string; id: string; file: CapabilityFile; at?: Date }[], by: string | null = null, at?: Date): Promise<number[]> {
   const schema = schemaFor(company);
-  return sql.begin(async (tx) => {
+  {
     const current = await tx.unsafe<{ id: string; key: string; version: number; file: CapabilityFile }[]>(
       `select a.id, a.key, a.version, v.file from ${q(schema)}.apps a join ${q(schema)}.app_versions v on v.app = a.id and v.version = a.version order by a.position`,
     );
@@ -163,5 +170,5 @@ export async function installApps(sql: postgres.Sql, company: string, given: { k
       versions.push(version);
     }
     return versions;
-  });
+  }
 }

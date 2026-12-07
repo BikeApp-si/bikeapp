@@ -1,0 +1,2686 @@
+{
+ "people": {
+  "4542e90b-05fe-4b44-a11f-0829f8754a37": "Wade Wilson",
+  "95062a75-b13d-4a6b-b99b-059e7ded5579": "Priya Nair",
+  "f2d80359-88e2-4d21-9212-5118d9776e5b": "Maya Chen",
+  "fbe4b5b4-4f6f-4abf-afb5-2b112fcad83c": "Omar Ali",
+  "6af4da66-af00-4aa8-a74e-a55c760b64a4": "Kim Tran",
+  "b2872479-d104-42fc-a3b6-515724531925": "Ana Ruiz",
+  "10000000-0000-4000-8000-000000000007": "Dev Kumar",
+  "10000000-0000-4000-8000-000000000008": "Rita Gomez",
+  "10000000-0000-4000-8000-000000000009": "Leo Grant",
+  "10000000-0000-4000-8000-000000000010": "Nina Park",
+  "15e52b73-89e3-49db-a438-03d3e2dc87ef": "Krishna",
+  "10000000-0000-4000-8000-000000000012": "Jon Bell",
+  "c709f3af-042d-46f6-a016-90b5472435bb": "Aisha Khan",
+  "33a41bd4-5cad-4a8a-b0a5-02f131350a62": "Lena Ortiz"
+ },
+ "apps": [
+  {
+   "id": "84637a26-8e78-4171-baa5-ae518360bb25",
+   "file": {
+    "name": "Hiring",
+    "icon": "briefcase-business",
+    "description": "Openings, candidates and interviews",
+    "sheets": [
+     {
+      "id": "openings",
+      "name": "Openings",
+      "kind": "list",
+      "titleColumn": "role",
+      "columns": [
+       {
+        "id": "role",
+        "name": "Role",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "team",
+        "name": "Team",
+        "type": "choice",
+        "options": [
+         {
+          "id": "engineering",
+          "name": "Engineering"
+         },
+         {
+          "id": "growth",
+          "name": "Growth"
+         },
+         {
+          "id": "customer",
+          "name": "Customer"
+         },
+         {
+          "id": "operations",
+          "name": "Operations"
+         }
+        ]
+       },
+       {
+        "id": "hiring_manager",
+        "name": "Hiring manager",
+        "type": "person"
+       },
+       {
+        "id": "salary_band",
+        "name": "Salary band",
+        "type": "money_range"
+       },
+       {
+        "id": "opens_on",
+        "name": "Opens on",
+        "type": "date"
+       },
+       {
+        "id": "status",
+        "name": "Status",
+        "type": "step"
+       }
+      ],
+      "steps": [
+       {
+        "id": "draft",
+        "name": "Draft",
+        "start": true
+       },
+       {
+        "id": "open",
+        "name": "Open",
+        "tone": "green"
+       },
+       {
+        "id": "filled",
+        "name": "Filled",
+        "end": "final",
+        "tone": "done"
+       },
+       {
+        "id": "closed",
+        "name": "Closed",
+        "end": "exit",
+        "tone": "grey"
+       }
+      ],
+      "row": {
+       "one": "role",
+       "many": "roles"
+      },
+      "addAction": "Open a role"
+     },
+     {
+      "id": "candidates",
+      "name": "Candidates",
+      "kind": "list",
+      "titleColumn": "name",
+      "columns": [
+       {
+        "id": "name",
+        "name": "Name",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "opening",
+        "name": "Opening",
+        "type": "link",
+        "link": {
+         "sheet": "openings"
+        }
+       },
+       {
+        "id": "source",
+        "name": "Source",
+        "type": "choice",
+        "options": [
+         {
+          "id": "referral",
+          "name": "Referral"
+         },
+         {
+          "id": "inbound",
+          "name": "Inbound"
+         },
+         {
+          "id": "agency",
+          "name": "Agency"
+         }
+        ]
+       },
+       {
+        "id": "referred_by",
+        "name": "Referred by",
+        "type": "person"
+       },
+       {
+        "id": "cv",
+        "name": "CV",
+        "type": "file"
+       },
+       {
+        "id": "offer",
+        "name": "Offer",
+        "type": "money"
+       },
+       {
+        "id": "offer_approval",
+        "name": "Offer approval",
+        "type": "choice",
+        "options": [
+         {
+          "id": "approved",
+          "name": "Approved"
+         },
+         {
+          "id": "declined",
+          "name": "Declined"
+         }
+        ]
+       },
+       {
+        "id": "start_date",
+        "name": "Start date",
+        "type": "date"
+       },
+       {
+        "id": "stage",
+        "name": "Stage",
+        "type": "step"
+       }
+      ],
+      "steps": [
+       {
+        "id": "applied",
+        "name": "Applied",
+        "start": true
+       },
+       {
+        "id": "screen",
+        "name": "Screen"
+       },
+       {
+        "id": "interview",
+        "name": "Interview",
+        "tone": "violet"
+       },
+       {
+        "id": "offer",
+        "name": "Offer",
+        "tone": "yellow"
+       },
+       {
+        "id": "hired",
+        "name": "Hired",
+        "end": "final",
+        "tone": "done"
+       },
+       {
+        "id": "rejected",
+        "name": "Rejected",
+        "end": "exit",
+        "tone": "grey"
+       }
+      ],
+      "row": {
+       "one": "candidate",
+       "many": "candidates"
+      },
+      "form": {
+       "tabs": [
+        {
+         "name": "Candidate",
+         "sections": [
+          {
+           "name": null,
+           "columns": [
+            "name",
+            "opening",
+            "source",
+            "referred_by",
+            "cv"
+           ]
+          }
+         ]
+        },
+        {
+         "name": "Offer",
+         "sections": [
+          {
+           "name": null,
+           "columns": [
+            "offer",
+            "offer_approval",
+            "start_date"
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "id": "interviews",
+      "name": "Interviews",
+      "kind": "list",
+      "titleColumn": "candidate",
+      "columns": [
+       {
+        "id": "candidate",
+        "name": "Candidate",
+        "type": "link",
+        "required": true,
+        "link": {
+         "sheet": "candidates"
+        }
+       },
+       {
+        "id": "interviewer",
+        "name": "Interviewer",
+        "type": "person"
+       },
+       {
+        "id": "when",
+        "name": "When",
+        "type": "datetime"
+       },
+       {
+        "id": "score",
+        "name": "Score",
+        "type": "number",
+        "min": 1,
+        "max": 4
+       },
+       {
+        "id": "notes",
+        "name": "Notes",
+        "type": "long_text"
+       }
+      ],
+      "row": {
+       "one": "interview",
+       "many": "interviews"
+      }
+     }
+    ],
+    "roles": [
+     {
+      "id": "recruiting",
+      "name": "Recruiting",
+      "members": {
+       "kind": "people",
+       "people": [
+        "4542e90b-05fe-4b44-a11f-0829f8754a37"
+       ]
+      },
+      "can": [
+       "see",
+       "add",
+       "edit",
+       "delete",
+       "move_steps",
+       "customize"
+      ],
+      "scope": "all"
+     },
+     {
+      "id": "hiring_managers",
+      "name": "Hiring managers",
+      "members": {
+       "kind": "column",
+       "sheet": "openings",
+       "column": "hiring_manager"
+      },
+      "can": [
+       "see",
+       "add",
+       "edit",
+       "move_steps"
+      ],
+      "sheets": [
+       "openings",
+       "candidates"
+      ],
+      "scope": "own",
+      "scopeColumns": {
+       "openings": {
+        "column": "hiring_manager"
+       },
+       "candidates": {
+        "column": "hiring_manager",
+        "via": "opening"
+       }
+      },
+      "view": {
+       "sheet": "candidates",
+       "line": "Candidates for your team’s roles",
+       "columns": [
+        {
+         "column": "name",
+         "name": "Candidate"
+        },
+        {
+         "column": "opening",
+         "name": "Role"
+        },
+        {
+         "column": "stage"
+        }
+       ],
+       "next": "referred_by"
+      }
+     },
+     {
+      "id": "open_roles",
+      "name": "Open roles",
+      "members": {
+       "kind": "people",
+       "people": [
+        "95062a75-b13d-4a6b-b99b-059e7ded5579",
+        "f2d80359-88e2-4d21-9212-5118d9776e5b",
+        "fbe4b5b4-4f6f-4abf-afb5-2b112fcad83c",
+        "6af4da66-af00-4aa8-a74e-a55c760b64a4",
+        "b2872479-d104-42fc-a3b6-515724531925"
+       ]
+      },
+      "can": [
+       "see"
+      ],
+      "sheets": [
+       "openings"
+      ],
+      "scope": "all"
+     },
+     {
+      "id": "referrers",
+      "name": "Referrers",
+      "members": {
+       "kind": "people",
+       "people": [
+        "95062a75-b13d-4a6b-b99b-059e7ded5579",
+        "f2d80359-88e2-4d21-9212-5118d9776e5b",
+        "fbe4b5b4-4f6f-4abf-afb5-2b112fcad83c",
+        "6af4da66-af00-4aa8-a74e-a55c760b64a4",
+        "b2872479-d104-42fc-a3b6-515724531925"
+       ]
+      },
+      "can": [
+       "see",
+       "add"
+      ],
+      "sheets": [
+       "candidates"
+      ],
+      "scope": "own",
+      "scopeColumns": {
+       "candidates": {
+        "column": "referred_by"
+       }
+      }
+     },
+     {
+      "id": "interviewers",
+      "name": "Interviewers",
+      "members": {
+       "kind": "column",
+       "sheet": "interviews",
+       "column": "interviewer"
+      },
+      "can": [
+       "see",
+       "edit"
+      ],
+      "sheets": [
+       "interviews"
+      ],
+      "scope": "own",
+      "scopeColumns": {
+       "interviews": {
+        "column": "interviewer"
+       }
+      }
+     }
+    ],
+    "rules": [
+     {
+      "id": "above_band",
+      "text": "An offer above the role’s salary band waits on Wade to approve it.",
+      "reading": {
+       "when": "A candidate reaches Offer with an offer above the salary band",
+       "then": "It waits on Wade to approve or decline the offer"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "candidates",
+       "step": "offer"
+      },
+      "condition": {
+       "op": "gt",
+       "args": [
+        {
+         "col": "offer"
+        },
+        {
+         "col": "salary_band",
+         "via": "opening",
+         "part": "to"
+        }
+       ]
+      },
+      "actions": [
+       {
+        "kind": "ask_person",
+        "person": "4542e90b-05fe-4b44-a11f-0829f8754a37",
+        "label": "Approve the offer",
+        "decision": {
+         "column": "offer_approval",
+         "approve": "approved",
+         "decline": "declined"
+        }
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "send_offer",
+      "text": "An offer within the band waits on the hiring manager to send it.",
+      "reading": {
+       "when": "A candidate reaches Offer with an offer within the salary band",
+       "then": "It waits on the opening’s hiring manager to send the offer"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "candidates",
+       "step": "offer"
+      },
+      "condition": {
+       "op": "and",
+       "args": [
+        {
+         "op": "not",
+         "args": [
+          {
+           "op": "empty",
+           "args": [
+            {
+             "col": "offer"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "op": "or",
+         "args": [
+          {
+           "op": "empty",
+           "args": [
+            {
+             "col": "salary_band",
+             "via": "opening",
+             "part": "to"
+            }
+           ]
+          },
+          {
+           "op": "lte",
+           "args": [
+            {
+             "col": "offer"
+            },
+            {
+             "col": "salary_band",
+             "via": "opening",
+             "part": "to"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      "actions": [
+       {
+        "kind": "ask_person",
+        "step": "offer",
+        "column": "hiring_manager",
+        "via": "opening",
+        "label": "Send the offer"
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "send_approved",
+      "text": "Once Wade approves an offer, it waits on the hiring manager to send it.",
+      "reading": {
+       "when": "Wade approves an offer",
+       "then": "It waits on the opening’s hiring manager to send the offer"
+      },
+      "trigger": {
+       "kind": "field_changed",
+       "sheet": "candidates",
+       "field": "offer_approval"
+      },
+      "condition": {
+       "op": "and",
+       "args": [
+        {
+         "op": "eq",
+         "args": [
+          {
+           "col": "offer_approval"
+          },
+          "approved"
+         ]
+        },
+        {
+         "op": "eq",
+         "args": [
+          {
+           "col": "stage"
+          },
+          "offer"
+         ]
+        }
+       ]
+      },
+      "actions": [
+       {
+        "kind": "ask_person",
+        "step": "offer",
+        "column": "hiring_manager",
+        "via": "opening",
+        "label": "Send the offer"
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "start_onboarding",
+      "text": "When a candidate is Hired, start their onboarding plan with name, start date and manager.",
+      "reading": {
+       "when": "A candidate is Hired",
+       "then": "Their plan starts in Onboarding with their name, start date and manager"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "candidates",
+       "step": "hired"
+      },
+      "actions": [
+       {
+        "kind": "create_row_in",
+        "target": {
+         "capability": "c386a0fb-0c24-48fc-9b33-7b6bfbd20f14",
+         "sheet": "plans"
+        },
+        "map": {
+         "name": {
+          "col": "name"
+         },
+         "start_date": {
+          "col": "start_date"
+         },
+         "manager": {
+          "col": "hiring_manager",
+          "via": "opening"
+         }
+        }
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "fill_opening",
+      "text": "When a candidate is Hired, their opening moves to Filled.",
+      "reading": {
+       "when": "A candidate is Hired",
+       "then": "Their opening moves to Filled"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "candidates",
+       "step": "hired"
+      },
+      "actions": [
+       {
+        "kind": "update_row_in",
+        "target": {
+         "sheet": "openings"
+        },
+        "via": "opening",
+        "map": {
+         "status": "filled"
+        }
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "add_interviews",
+      "text": "When a candidate moves to Interview, add three interviews and give each interviewer a scorecard task.",
+      "reading": {
+       "when": "A candidate moves to Interview",
+       "then": "Three interviews are added for them; each interviewer gets a scorecard task on the day"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "candidates",
+       "step": "interview"
+      },
+      "actions": [
+       {
+        "kind": "create_row_in",
+        "target": {
+         "sheet": "interviews"
+        },
+        "map": {
+         "candidate": {
+          "ref": "row"
+         }
+        }
+       },
+       {
+        "kind": "create_row_in",
+        "target": {
+         "sheet": "interviews"
+        },
+        "map": {
+         "candidate": {
+          "ref": "row"
+         }
+        }
+       },
+       {
+        "kind": "create_row_in",
+        "target": {
+         "sheet": "interviews"
+        },
+        "map": {
+         "candidate": {
+          "ref": "row"
+         }
+        }
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "scorecard",
+      "text": "On the day of an interview, if it has no score yet, it waits on the interviewer for their scorecard.",
+      "reading": {
+       "when": "The day of an interview, while it has no score",
+       "then": "It waits on the interviewer for their scorecard"
+      },
+      "trigger": {
+       "kind": "date_reached",
+       "sheet": "interviews",
+       "date": "when",
+       "offsetDays": 0
+      },
+      "condition": {
+       "op": "empty",
+       "args": [
+        {
+         "col": "score"
+        }
+       ]
+      },
+      "actions": [
+       {
+        "kind": "ask_person",
+        "until": "score",
+        "column": "interviewer",
+        "label": "Your scorecard"
+       }
+      ],
+      "enabled": true
+     }
+    ],
+    "later": []
+   }
+  },
+  {
+   "id": "c386a0fb-0c24-48fc-9b33-7b6bfbd20f14",
+   "file": {
+    "name": "Onboarding",
+    "icon": "user-check",
+    "description": "A first-week plan for every new starter",
+    "sheets": [
+     {
+      "id": "plans",
+      "name": "Plans",
+      "kind": "list",
+      "titleColumn": "name",
+      "columns": [
+       {
+        "id": "name",
+        "name": "Name",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "start_date",
+        "name": "Start date",
+        "type": "date"
+       },
+       {
+        "id": "manager",
+        "name": "Manager",
+        "type": "person"
+       },
+       {
+        "id": "buddy",
+        "name": "Buddy",
+        "type": "person"
+       },
+       {
+        "id": "it",
+        "name": "IT",
+        "type": "person"
+       }
+      ],
+      "row": {
+       "one": "plan",
+       "many": "plans"
+      },
+      "addAction": "Plan a starter’s first week"
+     },
+     {
+      "id": "tasks",
+      "name": "Tasks",
+      "kind": "list",
+      "titleColumn": "task",
+      "columns": [
+       {
+        "id": "plan",
+        "name": "Plan",
+        "type": "link",
+        "required": true,
+        "link": {
+         "sheet": "plans"
+        }
+       },
+       {
+        "id": "task",
+        "name": "Task",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "owner",
+        "name": "Owner",
+        "type": "person"
+       },
+       {
+        "id": "due",
+        "name": "Due",
+        "type": "date"
+       },
+       {
+        "id": "status",
+        "name": "Status",
+        "type": "step"
+       }
+      ],
+      "steps": [
+       {
+        "id": "to_do",
+        "name": "To do",
+        "start": true
+       },
+       {
+        "id": "doing",
+        "name": "Doing"
+       },
+       {
+        "id": "done",
+        "name": "Done",
+        "end": "final"
+       }
+      ],
+      "row": {
+       "one": "task",
+       "many": "tasks"
+      }
+     }
+    ],
+    "roles": [
+     {
+      "id": "leads",
+      "name": "Onboarding leads",
+      "members": {
+       "kind": "people",
+       "people": [
+        "95062a75-b13d-4a6b-b99b-059e7ded5579",
+        "4542e90b-05fe-4b44-a11f-0829f8754a37",
+        "c709f3af-042d-46f6-a016-90b5472435bb"
+       ]
+      },
+      "can": [
+       "see",
+       "add",
+       "edit",
+       "delete",
+       "move_steps",
+       "customize"
+      ],
+      "scope": "all"
+     },
+     {
+      "id": "managers",
+      "name": "Managers",
+      "members": {
+       "kind": "column",
+       "sheet": "plans",
+       "column": "manager"
+      },
+      "can": [
+       "see",
+       "add",
+       "edit",
+       "move_steps"
+      ],
+      "scope": "own",
+      "scopeColumns": {
+       "plans": {
+        "column": "manager"
+       },
+       "tasks": {
+        "column": "manager",
+        "via": "plan"
+       }
+      }
+     },
+     {
+      "id": "buddies",
+      "name": "Buddies",
+      "members": {
+       "kind": "column",
+       "sheet": "plans",
+       "column": "buddy"
+      },
+      "can": [
+       "see",
+       "move_steps"
+      ],
+      "scope": "own",
+      "scopeColumns": {
+       "plans": {
+        "column": "buddy"
+       },
+       "tasks": {
+        "column": "buddy",
+        "via": "plan"
+       }
+      }
+     },
+     {
+      "id": "task_owners",
+      "name": "Task owners",
+      "members": {
+       "kind": "column",
+       "sheet": "tasks",
+       "column": "owner"
+      },
+      "can": [
+       "see",
+       "move_steps"
+      ],
+      "sheets": [
+       "tasks"
+      ],
+      "scope": "own",
+      "scopeColumns": {
+       "tasks": {
+        "column": "owner"
+       }
+      }
+     }
+    ],
+    "rules": [],
+    "later": []
+   }
+  },
+  {
+   "id": "1183fed9-2e55-41ea-91a8-c72452536a35",
+   "file": {
+    "name": "Time off",
+    "icon": "calendar-days",
+    "description": "Requests, balances and holidays",
+    "sheets": [
+     {
+      "id": "requests",
+      "name": "Requests",
+      "kind": "list",
+      "titleColumn": "who",
+      "columns": [
+       {
+        "id": "who",
+        "name": "Who",
+        "type": "person",
+        "required": true,
+        "default": {
+         "kind": "creator"
+        }
+       },
+       {
+        "id": "type",
+        "name": "Type",
+        "type": "choice",
+        "required": true,
+        "options": [
+         {
+          "id": "vacation",
+          "name": "Vacation"
+         },
+         {
+          "id": "sick",
+          "name": "Sick"
+         },
+         {
+          "id": "personal",
+          "name": "Personal"
+         }
+        ]
+       },
+       {
+        "id": "from",
+        "name": "From",
+        "type": "date",
+        "required": true
+       },
+       {
+        "id": "to",
+        "name": "To",
+        "type": "date",
+        "required": true
+       },
+       {
+        "id": "days",
+        "name": "Days",
+        "type": "computed",
+        "expr": {
+         "op": "add",
+         "args": [
+          {
+           "op": "sub",
+           "args": [
+            {
+             "col": "to"
+            },
+            {
+             "col": "from"
+            }
+           ]
+          },
+          1
+         ]
+        },
+        "result": "number"
+       },
+       {
+        "id": "note",
+        "name": "Note",
+        "type": "long_text"
+       },
+       {
+        "id": "status",
+        "name": "Status",
+        "type": "step"
+       },
+       {
+        "id": "balance_after",
+        "name": "Balance after",
+        "type": "computed",
+        "expr": {
+         "op": "sub",
+         "args": [
+          {
+           "lookup": {
+            "sheet": "balances",
+            "where": "who",
+            "is": "who",
+            "value": "left"
+           }
+          },
+          {
+           "col": "days"
+          }
+         ]
+        },
+        "result": "days"
+       }
+      ],
+      "steps": [
+       {
+        "id": "submitted",
+        "name": "Submitted",
+        "start": true,
+        "tone": "yellow"
+       },
+       {
+        "id": "approved",
+        "name": "Approved",
+        "moveIn": "not_submitter",
+        "tone": "green",
+        "button": "Approve"
+       },
+       {
+        "id": "declined",
+        "name": "Declined",
+        "end": "exit",
+        "moveIn": "not_submitter",
+        "tone": "grey",
+        "button": "Decline"
+       },
+       {
+        "id": "taken",
+        "name": "Taken",
+        "end": "final",
+        "tone": "done"
+       }
+      ],
+      "row": {
+       "one": "request",
+       "many": "requests"
+      },
+      "addAction": "Request time off",
+      "sort": {
+       "column": "status",
+       "dir": "asc",
+       "then": {
+        "column": "from",
+        "dir": "desc"
+       }
+      },
+      "checks": [
+       {
+        "id": "balance",
+        "name": "Within your balance",
+        "condition": {
+         "op": "or",
+         "args": [
+          {
+           "op": "empty",
+           "args": [
+            {
+             "lookup": {
+              "sheet": "balances",
+              "where": "who",
+              "is": "who",
+              "value": "left"
+             }
+            }
+           ]
+          },
+          {
+           "op": "lte",
+           "args": [
+            {
+             "col": "days"
+            },
+            {
+             "lookup": {
+              "sheet": "balances",
+              "where": "who",
+              "is": "who",
+              "value": "left"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "balances",
+      "name": "Balances",
+      "kind": "list",
+      "titleColumn": "who",
+      "columns": [
+       {
+        "id": "who",
+        "name": "Who",
+        "type": "person",
+        "required": true
+       },
+       {
+        "id": "year",
+        "name": "Year",
+        "type": "number"
+       },
+       {
+        "id": "allowance",
+        "name": "Days a year",
+        "type": "days"
+       },
+       {
+        "id": "used",
+        "name": "Used",
+        "type": "days"
+       },
+       {
+        "id": "left",
+        "name": "Left",
+        "type": "computed",
+        "expr": {
+         "op": "sub",
+         "args": [
+          {
+           "col": "allowance"
+          },
+          {
+           "col": "used"
+          }
+         ]
+        },
+        "result": "days"
+       }
+      ],
+      "row": {
+       "one": "balance",
+       "many": "balances"
+      }
+     },
+     {
+      "id": "holidays",
+      "name": "Holidays",
+      "kind": "list",
+      "titleColumn": "name",
+      "columns": [
+       {
+        "id": "date",
+        "name": "Date",
+        "type": "date",
+        "required": true
+       },
+       {
+        "id": "name",
+        "name": "Holiday",
+        "type": "text",
+        "required": true
+       }
+      ],
+      "row": {
+       "one": "holiday",
+       "many": "holidays"
+      }
+     }
+    ],
+    "roles": [
+     {
+      "id": "admins",
+      "name": "Time off admins",
+      "members": {
+       "kind": "people",
+       "people": [
+        "33a41bd4-5cad-4a8a-b0a5-02f131350a62",
+        "4542e90b-05fe-4b44-a11f-0829f8754a37"
+       ]
+      },
+      "can": [
+       "see",
+       "add",
+       "edit",
+       "delete",
+       "move_steps",
+       "customize"
+      ],
+      "scope": "all"
+     },
+     {
+      "id": "everyone",
+      "name": "Everyone",
+      "members": {
+       "kind": "everyone"
+      },
+      "can": [
+       "see",
+       "add"
+      ],
+      "sheets": [
+       "requests",
+       "balances"
+      ],
+      "scope": "own",
+      "scopeColumns": {
+       "requests": {
+        "column": "who"
+       },
+       "balances": {
+        "column": "who"
+       }
+      },
+      "view": {
+       "sheet": "requests",
+       "line": "Your requests and balance",
+       "columns": [
+        {
+         "column": "from",
+         "name": "Dates",
+         "to": "to"
+        },
+        {
+         "column": "days"
+        },
+        {
+         "column": "type"
+        },
+        {
+         "column": "status"
+        }
+       ],
+       "form": [
+        "type",
+        [
+         "from",
+         "to"
+        ],
+        "note"
+       ]
+      }
+     },
+     {
+      "id": "calendar",
+      "name": "Everyone (holidays)",
+      "members": {
+       "kind": "everyone"
+      },
+      "can": [
+       "see"
+      ],
+      "sheets": [
+       "holidays"
+      ],
+      "scope": "all"
+     },
+     {
+      "id": "managers",
+      "name": "Managers",
+      "members": {
+       "kind": "everyone"
+      },
+      "can": [
+       "see",
+       "move_steps"
+      ],
+      "moveFrom": [
+       "submitted"
+      ],
+      "sheets": [
+       "requests"
+      ],
+      "scope": "team",
+      "scopeColumns": {
+       "requests": {
+        "column": "who"
+       }
+      },
+      "view": {
+       "sheet": "requests",
+       "line": "Your team’s requests",
+       "columns": [
+        {
+         "column": "who"
+        },
+        {
+         "column": "from",
+         "name": "Dates",
+         "to": "to"
+        },
+        {
+         "column": "days"
+        },
+        {
+         "column": "type"
+        },
+        {
+         "column": "status"
+        }
+       ]
+      }
+     }
+    ],
+    "rules": [
+     {
+      "id": "to_manager",
+      "text": "Requests go to the person’s manager.",
+      "reading": {
+       "when": "A request is sent",
+       "then": "It waits on the person’s manager to approve or decline it"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "requests",
+       "step": "submitted"
+      },
+      "actions": [
+       {
+        "kind": "ask_person",
+        "step": "submitted",
+        "managerOf": "who",
+        "label": "Approve or decline"
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "told_approved",
+      "text": "When a request is approved, tell the person and Lena.",
+      "reading": {
+       "when": "A request is approved",
+       "then": "The person and Lena are emailed"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "requests",
+       "step": "approved"
+      },
+      "actions": [
+       {
+        "kind": "notify",
+        "people": [
+         "33a41bd4-5cad-4a8a-b0a5-02f131350a62"
+        ],
+        "columns": [
+         "who"
+        ],
+        "message": "Your time off request was approved."
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "told_declined",
+      "text": "When a request is declined, tell the person and Lena.",
+      "reading": {
+       "when": "A request is declined",
+       "then": "The person and Lena are emailed"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "requests",
+       "step": "declined"
+      },
+      "actions": [
+       {
+        "kind": "notify",
+        "people": [
+         "33a41bd4-5cad-4a8a-b0a5-02f131350a62"
+        ],
+        "columns": [
+         "who"
+        ],
+        "message": "Your time off request was declined."
+       }
+      ],
+      "enabled": true
+     }
+    ],
+    "later": []
+   }
+  },
+  {
+   "id": "b338c039-345c-46dd-bcf0-34f4f8dabcdf",
+   "file": {
+    "name": "Spend",
+    "icon": "wallet",
+    "description": "Expenses and purchases",
+    "sheets": [
+     {
+      "id": "purchases",
+      "name": "Purchases",
+      "kind": "document",
+      "titleColumn": "what",
+      "columns": [
+       {
+        "id": "what",
+        "name": "What",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "team",
+        "name": "Team",
+        "type": "choice",
+        "options": [
+         {
+          "id": "engineering",
+          "name": "Engineering"
+         },
+         {
+          "id": "marketing",
+          "name": "Marketing"
+         },
+         {
+          "id": "sales",
+          "name": "Sales"
+         },
+         {
+          "id": "operations",
+          "name": "Operations"
+         },
+         {
+          "id": "people",
+          "name": "People"
+         }
+        ]
+       },
+       {
+        "id": "requested_by",
+        "name": "Requested by",
+        "type": "person",
+        "default": {
+         "kind": "creator"
+        }
+       },
+       {
+        "id": "date",
+        "name": "Date",
+        "type": "date",
+        "default": {
+         "kind": "today"
+        }
+       },
+       {
+        "id": "supplier",
+        "name": "Supplier",
+        "type": "text"
+       },
+       {
+        "id": "total",
+        "name": "Total",
+        "type": "computed",
+        "expr": {
+         "sumOf": {
+          "sheet": "purchase_lines",
+          "column": "amount"
+         }
+        },
+        "result": "money"
+       },
+       {
+        "id": "status",
+        "name": "Status",
+        "type": "step"
+       }
+      ],
+      "steps": [
+       {
+        "id": "submitted",
+        "name": "Submitted",
+        "start": true,
+        "tone": "yellow"
+       },
+       {
+        "id": "approved",
+        "name": "Approved",
+        "moveIn": "not_submitter",
+        "tone": "green"
+       },
+       {
+        "id": "ordered",
+        "name": "Ordered",
+        "tone": "blue"
+       },
+       {
+        "id": "received",
+        "name": "Received",
+        "end": "final",
+        "tone": "done"
+       },
+       {
+        "id": "rejected",
+        "name": "Rejected",
+        "end": "exit",
+        "moveIn": "not_submitter",
+        "tone": "grey"
+       }
+      ],
+      "row": {
+       "one": "purchase",
+       "many": "purchases"
+      },
+      "addAction": "Request a purchase"
+     },
+     {
+      "id": "purchase_lines",
+      "name": "Purchase lines",
+      "kind": "lines",
+      "titleColumn": "item",
+      "parentSheet": "purchases",
+      "columns": [
+       {
+        "id": "item",
+        "name": "Item",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "quantity",
+        "name": "Quantity",
+        "type": "number",
+        "required": true,
+        "min": 1
+       },
+       {
+        "id": "unit_price",
+        "name": "Unit price",
+        "type": "money",
+        "required": true
+       },
+       {
+        "id": "amount",
+        "name": "Amount",
+        "type": "computed",
+        "expr": {
+         "op": "mul",
+         "args": [
+          {
+           "col": "quantity"
+          },
+          {
+           "col": "unit_price"
+          }
+         ]
+        },
+        "result": "money"
+       }
+      ],
+      "row": {
+       "one": "line",
+       "many": "lines"
+      }
+     },
+     {
+      "id": "expenses",
+      "name": "Expenses",
+      "kind": "list",
+      "titleColumn": "what",
+      "columns": [
+       {
+        "id": "what",
+        "name": "What for",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "who",
+        "name": "Who",
+        "type": "person",
+        "required": true,
+        "default": {
+         "kind": "creator"
+        }
+       },
+       {
+        "id": "date",
+        "name": "Date",
+        "type": "date",
+        "required": true
+       },
+       {
+        "id": "amount",
+        "name": "Amount",
+        "type": "money",
+        "required": true
+       },
+       {
+        "id": "category",
+        "name": "Category",
+        "type": "choice",
+        "options": [
+         {
+          "id": "meals",
+          "name": "Meals"
+         },
+         {
+          "id": "travel",
+          "name": "Travel"
+         },
+         {
+          "id": "software",
+          "name": "Software"
+         },
+         {
+          "id": "cloud",
+          "name": "Cloud"
+         },
+         {
+          "id": "office",
+          "name": "Office"
+         },
+         {
+          "id": "other",
+          "name": "Other"
+         }
+        ]
+       },
+       {
+        "id": "paid_with",
+        "name": "Paid with",
+        "type": "choice",
+        "options": [
+         {
+          "id": "own_card",
+          "name": "My own card"
+         },
+         {
+          "id": "company_card",
+          "name": "Company card"
+         }
+        ]
+       },
+       {
+        "id": "receipt",
+        "name": "Receipt",
+        "type": "file"
+       },
+       {
+        "id": "paid_on",
+        "name": "Paid on",
+        "type": "date"
+       },
+       {
+        "id": "note",
+        "name": "Note",
+        "type": "text"
+       },
+       {
+        "id": "status",
+        "name": "Status",
+        "type": "step"
+       }
+      ],
+      "steps": [
+       {
+        "id": "needs_receipt",
+        "name": "Needs a receipt",
+        "start": true,
+        "moveOut": "submitter",
+        "tone": "yellow"
+       },
+       {
+        "id": "submitted",
+        "name": "Submitted",
+        "tone": "yellow"
+       },
+       {
+        "id": "approved",
+        "name": "Approved",
+        "moveIn": "not_submitter",
+        "tone": "green"
+       },
+       {
+        "id": "paid",
+        "name": "Paid",
+        "end": "final",
+        "tone": "done"
+       },
+       {
+        "id": "rejected",
+        "name": "Rejected",
+        "end": "exit",
+        "moveIn": "not_submitter",
+        "tone": "grey"
+       }
+      ],
+      "row": {
+       "one": "expense",
+       "many": "expenses"
+      },
+      "addAction": "Add an expense",
+      "sort": {
+       "column": "status",
+       "dir": "asc",
+       "then": {
+        "column": "date",
+        "dir": "desc"
+       }
+      },
+      "form": {
+       "tabs": [
+        {
+         "name": "Basics",
+         "sections": [
+          {
+           "name": null,
+           "columns": [
+            "what",
+            "who",
+            "date",
+            "amount",
+            "category",
+            "note"
+           ]
+          }
+         ]
+        },
+        {
+         "name": "Payment",
+         "sections": [
+          {
+           "name": null,
+           "columns": [
+            "paid_with",
+            "receipt",
+            "paid_on"
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "roles": [
+     {
+      "id": "finance",
+      "name": "Finance",
+      "members": {
+       "kind": "people",
+       "people": [
+        "33a41bd4-5cad-4a8a-b0a5-02f131350a62",
+        "4542e90b-05fe-4b44-a11f-0829f8754a37"
+       ]
+      },
+      "can": [
+       "see",
+       "add",
+       "edit",
+       "delete",
+       "move_steps",
+       "customize"
+      ],
+      "scope": "all"
+     },
+     {
+      "id": "requesters",
+      "name": "Requesters",
+      "members": {
+       "kind": "everyone"
+      },
+      "can": [
+       "see",
+       "add",
+       "edit",
+       "move_steps"
+      ],
+      "moveFrom": [
+       "needs_receipt"
+      ],
+      "scope": "own",
+      "scopeColumns": {
+       "purchases": {
+        "column": "requested_by"
+       },
+       "expenses": {
+        "column": "who"
+       }
+      },
+      "view": {
+       "sheet": "expenses",
+       "line": "Your own expenses",
+       "columns": [
+        {
+         "column": "what"
+        },
+        {
+         "column": "date",
+         "name": "When",
+         "hint": "note"
+        },
+        {
+         "column": "amount"
+        },
+        {
+         "column": "status",
+         "hint": "paid_on"
+        }
+       ],
+       "form": [
+        "receipt",
+        "what",
+        [
+         "date",
+         "amount"
+        ],
+        [
+         "category",
+         "paid_with"
+        ]
+       ]
+      }
+     },
+     {
+      "id": "approvers",
+      "name": "Purchase approvers",
+      "members": {
+       "kind": "people",
+       "people": [
+        "15e52b73-89e3-49db-a438-03d3e2dc87ef"
+       ]
+      },
+      "can": [
+       "see",
+       "move_steps"
+      ],
+      "sheets": [
+       "purchases"
+      ],
+      "scope": "all"
+     }
+    ],
+    "rules": [
+     {
+      "id": "added_with_receipt",
+      "text": "An expense added with its receipt is Submitted.",
+      "reading": {
+       "when": "An expense is added with its receipt",
+       "then": "It moves to Submitted"
+      },
+      "trigger": {
+       "kind": "row_created",
+       "sheet": "expenses"
+      },
+      "condition": {
+       "op": "and",
+       "args": [
+        {
+         "op": "eq",
+         "args": [
+          {
+           "col": "status"
+          },
+          "needs_receipt"
+         ]
+        },
+        {
+         "op": "not",
+         "args": [
+          {
+           "op": "empty",
+           "args": [
+            {
+             "col": "receipt"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      "actions": [
+       {
+        "kind": "move_to_step",
+        "step": "submitted"
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "receipt_attached",
+      "text": "When a receipt is attached to an expense that needs one, it is Submitted.",
+      "reading": {
+       "when": "A receipt is attached to an expense that needs one",
+       "then": "It moves to Submitted"
+      },
+      "trigger": {
+       "kind": "field_changed",
+       "sheet": "expenses",
+       "field": "receipt"
+      },
+      "condition": {
+       "op": "and",
+       "args": [
+        {
+         "op": "eq",
+         "args": [
+          {
+           "col": "status"
+          },
+          "needs_receipt"
+         ]
+        },
+        {
+         "op": "not",
+         "args": [
+          {
+           "op": "empty",
+           "args": [
+            {
+             "col": "receipt"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      "actions": [
+       {
+        "kind": "move_to_step",
+        "step": "submitted"
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "to_lena",
+      "text": "Submitted expenses wait on Lena to approve them.",
+      "reading": {
+       "when": "An expense is Submitted",
+       "then": "It waits on Lena to approve or reject it"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "expenses",
+       "step": "submitted"
+      },
+      "actions": [
+       {
+        "kind": "ask_person",
+        "step": "submitted",
+        "person": "33a41bd4-5cad-4a8a-b0a5-02f131350a62",
+        "label": "Approve or reject"
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "suggest_category",
+      "text": "An expense without a category: an AI step suggests one, Lena confirms.",
+      "reading": {
+       "when": "An expense without a category is Submitted",
+       "then": "An AI step suggests a category; Lena confirms it"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "expenses",
+       "step": "submitted"
+      },
+      "condition": {
+       "op": "empty",
+       "args": [
+        {
+         "col": "category"
+        }
+       ]
+      },
+      "actions": [
+       {
+        "kind": "ai_step",
+        "question": "Which category is this expense?",
+        "column": "category",
+        "person": "33a41bd4-5cad-4a8a-b0a5-02f131350a62"
+       }
+      ],
+      "enabled": true
+     }
+    ],
+    "later": []
+   }
+  },
+  {
+   "id": "9a8d192b-ddde-4561-bc5c-4e90e49b45e7",
+   "file": {
+    "name": "Tools and budgets",
+    "icon": "wrench",
+    "description": "Software seats and vendor budgets",
+    "sheets": [
+     {
+      "id": "tools",
+      "name": "Tools",
+      "kind": "list",
+      "titleColumn": "tool",
+      "columns": [
+       {
+        "id": "tool",
+        "name": "Tool",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "vendor",
+        "name": "Vendor",
+        "type": "text"
+       },
+       {
+        "id": "team",
+        "name": "Team",
+        "type": "choice",
+        "options": [
+         {
+          "id": "engineering",
+          "name": "Engineering"
+         },
+         {
+          "id": "marketing",
+          "name": "Marketing"
+         },
+         {
+          "id": "sales",
+          "name": "Sales"
+         },
+         {
+          "id": "operations",
+          "name": "Operations"
+         },
+         {
+          "id": "people",
+          "name": "People"
+         }
+        ]
+       },
+       {
+        "id": "seats",
+        "name": "Seats",
+        "type": "number",
+        "min": 0
+       },
+       {
+        "id": "cost",
+        "name": "Cost a year",
+        "type": "money"
+       },
+       {
+        "id": "renews_on",
+        "name": "Renews on",
+        "type": "date"
+       },
+       {
+        "id": "owner",
+        "name": "Owner",
+        "type": "person"
+       }
+      ],
+      "row": {
+       "one": "tool",
+       "many": "tools"
+      },
+      "addAction": "Add a tool"
+     },
+     {
+      "id": "seats",
+      "name": "Seats",
+      "kind": "list",
+      "titleColumn": "person",
+      "columns": [
+       {
+        "id": "tool",
+        "name": "Tool",
+        "type": "link",
+        "required": true,
+        "link": {
+         "sheet": "tools"
+        }
+       },
+       {
+        "id": "person",
+        "name": "Person",
+        "type": "person",
+        "required": true
+       },
+       {
+        "id": "since",
+        "name": "Since",
+        "type": "date"
+       }
+      ],
+      "row": {
+       "one": "seat",
+       "many": "seats"
+      }
+     },
+     {
+      "id": "budgets",
+      "name": "Budgets",
+      "kind": "list",
+      "titleColumn": "team",
+      "columns": [
+       {
+        "id": "team",
+        "name": "Team",
+        "type": "choice",
+        "required": true,
+        "options": [
+         {
+          "id": "engineering",
+          "name": "Engineering"
+         },
+         {
+          "id": "marketing",
+          "name": "Marketing"
+         },
+         {
+          "id": "sales",
+          "name": "Sales"
+         },
+         {
+          "id": "operations",
+          "name": "Operations"
+         },
+         {
+          "id": "people",
+          "name": "People"
+         }
+        ]
+       },
+       {
+        "id": "quarter",
+        "name": "Quarter",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "budget",
+        "name": "Budget",
+        "type": "money",
+        "required": true
+       }
+      ],
+      "row": {
+       "one": "budget",
+       "many": "budgets"
+      },
+      "addAction": "Set a budget"
+     }
+    ],
+    "roles": [
+     {
+      "id": "finance",
+      "name": "Finance",
+      "members": {
+       "kind": "people",
+       "people": [
+        "33a41bd4-5cad-4a8a-b0a5-02f131350a62",
+        "4542e90b-05fe-4b44-a11f-0829f8754a37",
+        "15e52b73-89e3-49db-a438-03d3e2dc87ef"
+       ]
+      },
+      "can": [
+       "see",
+       "add",
+       "edit",
+       "delete",
+       "customize"
+      ],
+      "scope": "all"
+     }
+    ],
+    "rules": [],
+    "later": []
+   }
+  },
+  {
+   "id": "85696346-88c2-4fe7-aba5-bf2389bd243a",
+   "file": {
+    "name": "Customer contracts",
+    "icon": "file-pen-line",
+    "sheets": [
+     {
+      "id": "contracts",
+      "name": "Contracts",
+      "kind": "list",
+      "titleColumn": "customer",
+      "columns": [
+       {
+        "id": "customer",
+        "name": "Customer",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "value",
+        "name": "Value a year",
+        "type": "money",
+        "required": true
+       },
+       {
+        "id": "start",
+        "name": "Start",
+        "type": "date"
+       },
+       {
+        "id": "renews_on",
+        "name": "Renews on",
+        "type": "date",
+        "default": {
+         "kind": "expr",
+         "expr": {
+          "op": "date_add",
+          "args": [
+           {
+            "col": "start"
+           },
+           1,
+           "years"
+          ]
+         }
+        }
+       },
+       {
+        "id": "notice",
+        "name": "Notice",
+        "type": "days",
+        "default": {
+         "kind": "value",
+         "value": 30
+        }
+       },
+       {
+        "id": "notice_date",
+        "name": "Notice date",
+        "type": "computed",
+        "expr": {
+         "op": "date_add",
+         "args": [
+          {
+           "col": "renews_on"
+          },
+          {
+           "op": "mul",
+           "args": [
+            {
+             "col": "notice"
+            },
+            -1
+           ]
+          },
+          "days"
+         ]
+        },
+        "result": "date",
+        "hintFor": "notice"
+       },
+       {
+        "id": "owner",
+        "name": "Owner",
+        "type": "person",
+        "default": {
+         "kind": "creator"
+        }
+       },
+       {
+        "id": "signed_contract",
+        "name": "Signed contract",
+        "type": "file"
+       },
+       {
+        "id": "status",
+        "name": "Status",
+        "type": "step"
+       }
+      ],
+      "steps": [
+       {
+        "id": "draft",
+        "name": "Draft",
+        "start": true,
+        "tone": "grey"
+       },
+       {
+        "id": "signed",
+        "name": "Signed",
+        "tone": "blue"
+       },
+       {
+        "id": "active",
+        "name": "Active",
+        "tone": "green"
+       },
+       {
+        "id": "renewal_due",
+        "name": "Renewal due",
+        "tone": "orange"
+       },
+       {
+        "id": "renewed",
+        "name": "Renewed",
+        "end": "final",
+        "tone": "done",
+        "button": "Mark renewed"
+       },
+       {
+        "id": "ended",
+        "name": "Ended",
+        "end": "exit",
+        "tone": "done",
+        "button": "End contract"
+       }
+      ],
+      "row": {
+       "one": "contract",
+       "many": "contracts"
+      },
+      "addAction": "New contract",
+      "sort": {
+       "column": "renews_on",
+       "dir": "asc"
+      },
+      "form": {
+       "tabs": [
+        {
+         "name": "Basics",
+         "sections": [
+          {
+           "name": null,
+           "columns": [
+            "customer",
+            "value",
+            "owner"
+           ]
+          }
+         ]
+        },
+        {
+         "name": "Dates",
+         "sections": [
+          {
+           "name": "Term",
+           "columns": [
+            "start",
+            "renews_on"
+           ]
+          },
+          {
+           "name": "Notice",
+           "columns": [
+            "notice"
+           ]
+          }
+         ]
+        },
+        {
+         "name": "Documents",
+         "sections": [
+          {
+           "name": null,
+           "columns": [
+            "signed_contract"
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "id": "renewals",
+      "name": "Renewals",
+      "kind": "list",
+      "titleColumn": "contract",
+      "columns": [
+       {
+        "id": "contract",
+        "name": "Contract",
+        "type": "link",
+        "required": true,
+        "link": {
+         "sheet": "contracts"
+        }
+       },
+       {
+        "id": "due",
+        "name": "Due",
+        "type": "date"
+       },
+       {
+        "id": "new_value",
+        "name": "New value a year",
+        "type": "money"
+       },
+       {
+        "id": "decision",
+        "name": "Decision",
+        "type": "choice",
+        "options": [
+         {
+          "id": "renew",
+          "name": "Renew"
+         },
+         {
+          "id": "end",
+          "name": "End"
+         }
+        ]
+       },
+       {
+        "id": "notes",
+        "name": "Notes",
+        "type": "long_text"
+       }
+      ],
+      "row": {
+       "one": "renewal",
+       "many": "renewals"
+      }
+     },
+     {
+      "id": "contacts",
+      "name": "Contacts",
+      "kind": "list",
+      "titleColumn": "name",
+      "columns": [
+       {
+        "id": "contract",
+        "name": "Contract",
+        "type": "link",
+        "required": true,
+        "link": {
+         "sheet": "contracts"
+        }
+       },
+       {
+        "id": "name",
+        "name": "Name",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "role",
+        "name": "Role",
+        "type": "text"
+       },
+       {
+        "id": "email",
+        "name": "Email",
+        "type": "email"
+       },
+       {
+        "id": "phone",
+        "name": "Phone",
+        "type": "phone"
+       }
+      ],
+      "row": {
+       "one": "contact",
+       "many": "contacts"
+      }
+     }
+    ],
+    "roles": [
+     {
+      "id": "managers",
+      "name": "Contract managers",
+      "members": {
+       "kind": "people",
+       "people": [
+        "4542e90b-05fe-4b44-a11f-0829f8754a37",
+        "15e52b73-89e3-49db-a438-03d3e2dc87ef"
+       ]
+      },
+      "can": [
+       "see",
+       "add",
+       "edit",
+       "delete",
+       "move_steps",
+       "customize"
+      ],
+      "scope": "all"
+     },
+     {
+      "id": "owners",
+      "name": "Contract owners",
+      "members": {
+       "kind": "column",
+       "sheet": "contracts",
+       "column": "owner"
+      },
+      "can": [
+       "see",
+       "edit",
+       "move_steps"
+      ],
+      "scope": "own",
+      "scopeColumns": {
+       "contracts": {
+        "column": "owner"
+       },
+       "renewals": {
+        "column": "owner",
+        "via": "contract"
+       },
+       "contacts": {
+        "column": "owner",
+        "via": "contract"
+       }
+      },
+      "view": {
+       "sheet": "contracts",
+       "line": "The contracts you own",
+       "columns": [
+        {
+         "column": "customer"
+        },
+        {
+         "column": "renews_on"
+        },
+        {
+         "column": "notice"
+        },
+        {
+         "column": "value"
+        },
+        {
+         "column": "status"
+        }
+       ]
+      }
+     }
+    ],
+    "rules": [
+     {
+      "id": "remind_owner",
+      "text": "60 days before a contract’s notice date, move it to Renewal due and remind its owner.",
+      "reading": {
+       "when": "60 days before a contract’s notice date",
+       "then": "It moves to Renewal due and its owner is reminded"
+      },
+      "trigger": {
+       "kind": "date_reached",
+       "sheet": "contracts",
+       "date": "notice_date",
+       "offsetDays": -60
+      },
+      "actions": [
+       {
+        "kind": "ask_person",
+        "step": "renewal_due",
+        "column": "owner",
+        "label": "Decide on the renewal"
+       },
+       {
+        "kind": "notify",
+        "columns": [
+         "owner"
+        ],
+        "message": "This contract is due for renewal."
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "tell_wade",
+      "text": "30 days before the notice date, if it is still in Renewal due, tell Wade and the owner.",
+      "reading": {
+       "when": "30 days before the notice date, while it is in Renewal due",
+       "then": "Wade and the owner are told"
+      },
+      "trigger": {
+       "kind": "date_reached",
+       "sheet": "contracts",
+       "date": "notice_date",
+       "offsetDays": -30
+      },
+      "condition": {
+       "op": "eq",
+       "args": [
+        {
+         "col": "status"
+        },
+        "renewal_due"
+       ]
+      },
+      "actions": [
+       {
+        "kind": "notify",
+        "people": [
+         "4542e90b-05fe-4b44-a11f-0829f8754a37"
+        ],
+        "columns": [
+         "owner"
+        ],
+        "message": "This contract is still waiting for a renewal decision."
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "read_signed_pdf",
+      "text": "When a signed PDF is added, an AI step reads it and fills the row for the owner to confirm; then it moves to Signed.",
+      "reading": {
+       "when": "A signed PDF is added",
+       "then": "An AI step reads it and fills the row for the owner to confirm; then it moves to Signed"
+      },
+      "trigger": {
+       "kind": "field_changed",
+       "sheet": "contracts",
+       "field": "signed_contract"
+      },
+      "condition": {
+       "op": "not",
+       "args": [
+        {
+         "op": "empty",
+         "args": [
+          {
+           "col": "signed_contract"
+          }
+         ]
+        }
+       ]
+      },
+      "actions": [
+       {
+        "kind": "ai_step",
+        "question": "Read the signed contract and fill in the customer, the value a year, the start date and the notice period."
+       },
+       {
+        "kind": "move_to_step",
+        "step": "signed"
+       }
+      ],
+      "enabled": true
+     }
+    ],
+    "later": []
+   }
+  }
+ ]
+}

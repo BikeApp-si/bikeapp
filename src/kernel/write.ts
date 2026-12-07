@@ -3,6 +3,7 @@
 // checked against the app file, checked for access (role and scope), applied to the real tables, its stored computed
 // columns and the totals that count it worked out again, and recorded in one change set with who, the way it came
 // in, and every row's values before and after. undo() applies a change set's inverse as a new change set.
+import { undoVersions } from "./customize/apply.ts";
 import { randomUUID } from "node:crypto";
 import type postgres from "postgres";
 import { walk, isSumOf } from "../appfile/expr.ts";
@@ -389,7 +390,7 @@ async function update(call: Call, app: LoadedApp, sheet: Sheet, id: string, cols
 }
 
 // The row's stored computed columns, worked out from its values and the rows that count toward it.
-async function recompute(call: Call, app: LoadedApp, sheet: Sheet, id: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
+export async function recompute(call: Call, app: LoadedApp, sheet: Sheet, id: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
   const computed = computedInOrder(sheet).filter((c) => isStored(sheet, c));
   if (!computed.length) return data;
   const out = { ...data };
@@ -519,6 +520,7 @@ export async function undo(sql: postgres.Sql, ctx: Ctx, changeSet: string): Prom
       await setUntils(call, app, sheet, c.before, c.after);
     }
     const id = await record(call, changeSet);
+    await undoVersions(tx, ctx, changeSet, id);
     return { changeSet: id, rows: changes.map((c) => c.row_id), changes: call.changes };
   });
 }

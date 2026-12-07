@@ -40,6 +40,7 @@ export type SheetView = {
   groups: RowGroup[] | null;
   people: { id: string; name: string }[];
   canShare: boolean;
+  admin: boolean; // a company admin: Customize and the + after the last column
 };
 
 // What the table shows: the sheet, search, sort and filters (in the database), the layout and grouping, the columns
@@ -161,6 +162,7 @@ export async function sheetView(call: Call, appKey: string, qy: SheetQuery = {},
     groups: group && layout === "table" ? groupRows(sheet, group, found, shownRows, names) : null,
     people: [...call.setup.people].map(([id, p]) => ({ id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
     canShare: await canAtAll(call, app, sheet, "customize"),
+    admin: !!call.setup.people.get(call.ctx.person)?.admin,
   };
 }
 

@@ -10,6 +10,7 @@ import { serveAsset } from "./web/assets.ts";
 import { galleryRoutes } from "./web/pages/gallery.tsx";
 import { KernelError } from "./kernel/company.ts";
 import { appRoutes } from "./web/pages/app.tsx";
+import { customizeRoutes } from "./web/pages/customize.tsx";
 import { commandRoutes } from "./web/pages/commands.tsx";
 import { homeRoutes } from "./web/pages/home.tsx";
 import { ErrorCard, frameRoutes, NoCompanyCard, NotFoundCard } from "./web/pages/frame.tsx";
@@ -44,7 +45,7 @@ export type AppOptions = {
 };
 
 // The pages of the open Bike; the hosted service adds its own.
-export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...commandRoutes, ...frameRoutes, ...appRoutes, ...galleryRoutes];
+export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...commandRoutes, ...frameRoutes, ...customizeRoutes, ...appRoutes, ...galleryRoutes];
 
 export function createApp(opts: AppOptions = {}) {
   const app = new Hono<Env>();
