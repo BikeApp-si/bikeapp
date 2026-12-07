@@ -4,6 +4,7 @@ import { createApp } from "../../app.tsx";
 import { freshCompany, resetAuth } from "../../auth/test-helpers.ts";
 import { connect } from "../../db.ts";
 import { installApp } from "../../kernel/company.ts";
+import type { Change } from "../../kernel/customize/changes.ts";
 import { proposeChange, sayInCustomize } from "../../kernel/customize/propose.ts";
 import { write } from "../../kernel/write.ts";
 import { schemaFor } from "../../tables/apply.ts";
@@ -34,8 +35,8 @@ beforeAll(async () => {
   await b.signIn(address, "wade@fernwood.dev");
 });
 
-const legal = {
-  kind: "add_step" as const,
+const legal: Change = {
+  kind: "add_step",
   sheet: "contracts",
   after: "signed",
   step: { id: "legal_2", name: "Legal check", onlyWhen: { op: "gt", args: [{ col: "value" }, 5_000_000] } },
