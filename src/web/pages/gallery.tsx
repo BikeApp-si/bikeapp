@@ -101,7 +101,7 @@ export function Gallery() {
 export const galleryRoutes: RouteDef[] = [
   {
     method: "get",
-    path: "/gallery",
+    path: "/kit", // bikeapp.si/gallery is the app sets (F17)
     access: "root",
     handle: (c, d) => (d.production ? c.notFound() : c.html(<Gallery />)),
   },

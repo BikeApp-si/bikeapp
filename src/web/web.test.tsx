@@ -228,11 +228,11 @@ describe("pages for what isn't there or goes wrong", () => {
 
 describe("the page kit", () => {
   it("shows every part live in the gallery, but not in production", async () => {
-    const r = await new Browser().go(ROOT, "/gallery");
+    const r = await new Browser().go(ROOT, "/kit");
     expect(r.status).toBe(200);
     for (const part of ["Buttons", "Fields", "The code", "The sign-in card", "The frame", "Log out"]) expect(r.html).toContain(part);
     const prod = createApp({ sql, rootHost: ROOT, production: true });
-    expect((await prod.request("/gallery", { headers: { host: ROOT } })).status).toBe(404);
+    expect((await prod.request("/kit", { headers: { host: ROOT } })).status).toBe(404);
   });
 
   it("serves its stylesheet's build, HTMX, Alpine and the feature scripts", async () => {

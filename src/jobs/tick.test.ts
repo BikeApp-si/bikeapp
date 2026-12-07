@@ -91,7 +91,7 @@ describe("the hourly tick and the outbox", () => {
 
   it("runs every company when none is named", async () => {
     await expect(tick(sql, at("2026-10-27T05:00:00"))).resolves.toBeUndefined();
-  });
+  }, 60_000); // every test company's tables, brought up to the kernel first
 
   it("from 07:00, emails each person what waits on them, once a day, and nobody with nothing", async () => {
     await tick(sql, at("2026-10-27T07:05:00"), only);

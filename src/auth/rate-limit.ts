@@ -39,6 +39,11 @@ export async function limitCodeRequest(tx: Db, email: string, ip: string, now: D
   return { ok: true };
 }
 
+// The contact form (the pilot form until Nov 22): at most 5 messages an hour from one network address.
+export function limitApplication(tx: Db, ip: string, now: Date): Promise<Limited> {
+  return hit(tx, `apply-ip:${ip}`, 5, now, 3600_000);
+}
+
 // A company from a trial link counts against its network address, at most TRIALS_A_DAY in 24 hours.
 export function limitTrialCompany(tx: Db, ip: string, now: Date): Promise<Limited> {
   return hit(tx, `trial-ip:${ip}`, TRIALS_A_DAY, now, DAY_MS);
