@@ -115,7 +115,7 @@ async function add(call: Call, app: LoadedApp, sheet: Sheet, values: Record<stri
   await checkLimits(call, app, sheet, id, after);
   // A person's new row must pass the sheet's checks; imports, rules and the kernel's own rows come as they are.
   if (!kernel && !call.asRule && call.ctx.way !== "import" && call.ctx.way !== "rule") await mustPass(call, app, sheet, id, after);
-  call.changes.push({ app: app.key, sheet: sheet.id, row: id, parent, op: "add", before: null, after });
+  call.changes.push({ app: app.key, sheet: sheet.id, row: id, parent, op: "add", before: null, after, ...(call.asRule ? { byRule: true } : {}) });
   await recountTotals(call, app, sheet, null, { data: after, parent });
   await recountBalances(call, app, sheet, after);
   if (!call.restoring) await runRules(call, { kind: "created", app, sheet, row: id }, WRITERS);
@@ -176,7 +176,7 @@ async function save(call: Call, app: LoadedApp, sheet: Sheet, id: string, before
   if (same(before.data, after)) return;
   await checkAllocation(call, app, sheet, id, after);
   await checkLimits(call, app, sheet, id, after);
-  call.changes.push({ app: app.key, sheet: sheet.id, row: id, op, before: before.data, after });
+  call.changes.push({ app: app.key, sheet: sheet.id, row: id, op, before: before.data, after, ...(call.asRule ? { byRule: true } : {}) });
   await recountTotals(call, app, sheet, { data: before.data, parent: before.parent }, { data: after, parent: before.parent });
   if (call.restoring) return;
   await endWaits(call, sheet, id, before.data, after);
@@ -237,7 +237,7 @@ async function remove(call: Call, app: LoadedApp, sheet: Sheet, id: string, befo
   }
   await call.tx.unsafe(`delete from ${tableOf(call.setup, app, sheet)} where __id = $1`, [id]);
   await setUntils(call, app, sheet, before.data);
-  call.changes.push({ app: app.key, sheet: sheet.id, row: id, parent: before.parent, op: "delete", before: before.data, after: null });
+  call.changes.push({ app: app.key, sheet: sheet.id, row: id, parent: before.parent, op: "delete", before: before.data, after: null, ...(call.asRule ? { byRule: true } : {}) });
   await recountTotals(call, app, sheet, { data: before.data, parent: before.parent }, null);
 }
 
@@ -470,7 +470,7 @@ export async function record(call: Call, undoes: string | null): Promise<string>
   await call.tx.unsafe(`insert into ${s}.change_sets (id, at, who, agent, way, undoes) values ($1, $2, $3, $4, $5, $6)`, [id, (call.ctx.now ?? new Date()).toISOString(), call.ctx.person === SYSTEM_ID ? null : call.ctx.person, call.ctx.agent ?? null, call.ctx.way, undoes]);
   let n = 0;
   for (const c of call.changes)
-    await call.tx.unsafe(`insert into ${s}.changes (change_set, n, app, sheet, row_id, parent, op, before, after) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, [id, ++n, c.app, c.sheet, c.row, c.parent ?? null, c.op, c.before ? call.tx.json(c.before as never) : null, c.after ? call.tx.json(c.after as never) : null]);
+    await call.tx.unsafe(`insert into ${s}.changes (change_set, n, app, sheet, row_id, parent, op, before, after, by_rule) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, [id, ++n, c.app, c.sheet, c.row, c.parent ?? null, c.op, c.before ? call.tx.json(c.before as never) : null, c.after ? call.tx.json(c.after as never) : null, !!c.byRule]);
   await announce(call, id);
   n = 0;
   for (const r of call.runs)

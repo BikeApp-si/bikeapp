@@ -11,32 +11,36 @@ import { inputText, parseInput } from "../../lib/parse.ts";
 import { Icon } from "../icons.tsx";
 import { Button, cn, Shell, TopBar } from "../kit.tsx";
 import { company, person, type Ctx, type Deps, type RouteDef } from "../routes.ts";
+import type { JSX } from "hono/jsx/jsx-runtime";
 import { CHECK, FOOT, Grid, Head, Pill, PersonChip, QUIET, ROW, RowCheck, stepTone, TitleTile, TOOLBAR, UNDER_TOOLBAR } from "../table/grid.tsx";
 import { COLUMN_ICONS, hasTile, numeric } from "../table/look.ts";
 import { shellFor } from "./frame.tsx";
-import { choicesFor, namesFor, sheetView, type Cell, type SheetQuery, type SheetView, type ViewRow } from "./sheet.ts";
+import { editChoicesFor, FieldEditor, HistoryList, readRecord, RecordPanel, RelatedTable, type RowRecord } from "./record.tsx";
+import { rowHistory } from "../../kernel/history.ts";
+import { addedFilters, hasAdded, queryFrom, queryString } from "./sheet-state.ts";
+import { BulkActions, Chips, FilterMenu, MoveChoices, OptionsMenu, ViewPicker } from "./toolbar.tsx";
+import { deleteView, saveTablePrefs, saveView, tablePrefsFor, viewsFor, type SavedView } from "../../kernel/saved-views.ts";
+import { movesForAll } from "../../kernel/reads.ts";
+import { choicesFor, namesFor, sheetView, type Cell, type RowGroup, type SheetQuery, type SheetView, type ViewRow } from "./sheet.ts";
 
 const PAGE = "/a/:app";
 const CELL_INPUT = "h-8 w-full min-w-36 rounded-[6px] border border-primary bg-white px-2 text-[15px] outline-none shadow-[0_0_0_3px_#DCEEFF]";
 
-// The table's state, kept in the address of every part so a write redraws the same table.
-function queryOf(c: Ctx): SheetQuery {
-  const q = c.req.query();
-  const dir = q.dir === "desc" ? "desc" : "asc";
-  return { ...(q.sheet ? { sheet: q.sheet } : {}), ...(q.q ? { search: q.q } : {}), ...(q.sort ? { sort: { column: q.sort, dir } } : {}) };
-}
-function stateOf(v: Pick<SheetView, "sheet" | "sort" | "search">, extra: Record<string, string> = {}) {
-  const p = new URLSearchParams({ sheet: v.sheet.id });
-  if (v.search) p.set("q", v.search);
-  if (v.sort) (p.set("sort", v.sort.column), p.set("dir", v.sort.dir));
-  for (const [k, x] of Object.entries(extra)) p.set(k, x);
-  return p.toString();
-}
+// The table's state, kept in the address of every part so a write redraws the same table (sheet-state.ts).
+const queryOf = (c: Ctx): SheetQuery => queryFrom(c.req.queries());
+const stateOf = (v: Pick<SheetView, "sheet" | "sort" | "search" | "filters" | "group" | "layout" | "view">, extra: Record<string, string> = {}) => queryString(v, extra);
 
 const read = <T,>(c: Ctx, d: Deps, fn: Parameters<typeof asPerson<T>>[4]) => asPerson(d.sql, company(c).address, person(c).id, d.now(), fn);
 const writeCtx = (c: Ctx, d: Deps): WriteCtx => {
   const now = d.now();
   return { company: company(c).address, person: person(c).id, way: "screen", today: dayIn(now, company(c).timeZone), now };
+};
+const whoOf = (c: Ctx, d: Deps) => ({ company: company(c).address, person: person(c).id, now: d.now() });
+// After a form's change, the page at its new address (HTMX follows HX-Redirect).
+const goTo = (c: Ctx, url: string) => (c.header("HX-Redirect", url), c.body(null, 200));
+const pickedOf = async (c: Ctx) => {
+  const ids = (await c.req.parseBody({ all: true })).row;
+  return (Array.isArray(ids) ? ids : ids ? [ids] : []).map(String);
 };
 const viewOf = (c: Ctx, d: Deps, qy: SheetQuery) => read<SheetView>(c, d, (call) => sheetView(call, c.req.param("app")!, qy));
 
@@ -87,11 +91,80 @@ function TableRow({ v, row, base, state }: { v: SheetView; row: ViewRow; base: s
           : {};
         return (
           <td id={`cell-${row.id}-${c.id}`} data-cell class={cn("focus:outline-2 focus:-outline-offset-2 focus:outline-primary",numeric(c) && "text-right tabular-nums", cell.editable && "cursor-text")} {...edit}>
-            {c.type === "step" ? <StepCell row={row} base={base} /> : i === 0 && hasTile(c) ? <TitleTile id={row.id} name={row.title || cell.text} /> : <CellText cell={cell} />}
+            {c.type === "step" ? (
+              <StepCell row={row} base={base} />
+            ) : c.id === v.sheet.titleColumn ? (
+              <a href={`${base}?${state}&row=${row.id}`} class="block cursor-pointer" hx-get={`${base}/row?${state}&row=${row.id}`} hx-target="#panel" hx-swap="outerHTML" hx-push-url={`${base}?${state}&row=${row.id}`}>
+                {i === 0 && hasTile(c) ? <TitleTile id={row.id} name={row.title || cell.text} /> : <CellText cell={cell} />}
+              </a>
+            ) : (
+              <CellText cell={cell} />
+            )}
           </td>
         );
       })}
     </tr>
+  );
+}
+
+// One group's heading row, its rows and its subtotal (Options › Group).
+function GroupRows({ v, g, base, state }: { v: SheetView; g: RowGroup; base: string; state: string }) {
+  return (
+    <>
+      <tr class="h-9 border-b border-line bg-hover" data-group={g.key}>
+        <td class={CHECK} />
+        <td colspan={v.columns.length} class="font-medium">
+          {g.label}
+          <span class="ml-2 font-normal text-muted">{g.count}</span>
+        </td>
+      </tr>
+      {g.rows.map((r) => (
+        <TableRow v={v} row={r} base={base} state={state} />
+      ))}
+      <tr class="h-9 border-b border-line text-[14px] text-muted">
+        <td class={CHECK} />
+        {v.columns.map((c, i) => (
+          <td class={cn(numeric(c) && "text-right tabular-nums")}>{i === 0 ? `Count ${g.count}` : c.type === "money" && c.id in g.sums ? `Sum ${formatMoney(g.sums[c.id]!, US)}` : ""}</td>
+        ))}
+      </tr>
+    </>
+  );
+}
+
+// The board (Options › Layout): a column per step, a card per row; drag a card to move it (board.js).
+function Board({ v, base, state }: { v: SheetView; base: string; state: string }) {
+  const lanes = v.sheet.steps ?? [];
+  const extra = v.columns.filter((c) => c.id !== v.sheet.titleColumn && c.type !== "step").slice(0, 3);
+  return (
+    <div class="flex min-h-[60vh] gap-3 overflow-x-auto p-4 pl-10" data-board={`${base}/move?${state}`} aria-label={`${v.sheet.name} as a board`}>
+      {lanes.map((s) => {
+        const cards = v.rows.filter((r) => r.step?.id === s.id);
+        return (
+          <section class="flex w-72 shrink-0 flex-col gap-2 rounded-[8px] border border-line p-2 transition-colors" data-lane={s.id} aria-label={s.name}>
+            <h3 class="flex h-7 items-center gap-2 px-1 text-[14.5px]">
+              <Pill tone={stepTone(s)}>{s.name}</Pill>
+              <span class="text-muted">{cards.length}</span>
+            </h3>
+            {cards.map((r) => (
+              <article draggable="true" data-card={r.id} class="cursor-grab rounded-[6px] border border-line bg-white p-2.5 text-[14.5px] hover:border-primary-border active:cursor-grabbing">
+                <a href={`${base}?${state}&row=${r.id}`} class="block font-medium" hx-get={`${base}/row?${state}&row=${r.id}`} hx-target="#panel" hx-swap="outerHTML" hx-push-url={`${base}?${state}&row=${r.id}`}>
+                  {r.title || "New row"}
+                </a>
+                {extra.map((c) => {
+                  const cell = r.cells.find((x) => x.column.id === c.id);
+                  return cell?.text ? (
+                    <div class="mt-1 flex justify-between gap-2 text-[13.5px]">
+                      <span class="text-muted">{c.name}</span>
+                      <span class="truncate text-nav">{cell.text}</span>
+                    </div>
+                  ) : null;
+                })}
+              </article>
+            ))}
+          </section>
+        );
+      })}
+    </div>
   );
 }
 
@@ -102,8 +175,15 @@ export function SheetTable({ v, base, open }: { v: SheetView; base: string; open
     const dir = v.sort?.column === col.id && v.sort.dir === "asc" ? "desc" : "asc";
     return `${base}?${stateOf({ ...v, sort: { column: col.id, dir } })}`;
   };
+  const refresh = { "hx-get": `${base}/table?${state}`, "hx-trigger": "bike:changed from:body, bike:table from:body", "hx-swap": "outerHTML" };
+  if (v.layout === "board")
+    return (
+      <div id="table" {...refresh}>
+        <Board v={v} base={base} state={state} />
+      </div>
+    );
   return (
-    <div id="table" hx-get={`${base}/table?${state}`} hx-trigger="bike:changed from:body" hx-swap="outerHTML" style={UNDER_TOOLBAR} {...{ "x-init": "picked = []" }}>
+    <div id="table" {...refresh} style={UNDER_TOOLBAR} {...{ "x-init": "picked = []" }}>
       <Grid label={v.sheet.name}>
         <thead>
           <tr>
@@ -116,9 +196,9 @@ export function SheetTable({ v, base, open }: { v: SheetView; base: string; open
           </tr>
         </thead>
         <tbody data-keys>
-          {v.rows.map((r) => (
-            <TableRow v={v} row={r} base={base} state={state} />
-          ))}
+          {v.groups
+            ? v.groups.map((g) => <GroupRows v={v} g={g} base={base} state={state} />)
+            : v.rows.map((r) => <TableRow v={v} row={r} base={base} state={state} />)}
           {v.canAdd ? <AddRowButton v={v} base={base} state={state} open={open} /> : null}
         </tbody>
         <tfoot>
@@ -195,38 +275,46 @@ function UndoBar({ text, changeSet, base, state }: { text: string; changeSet?: s
   );
 }
 
-function SheetToolbar({ v, base }: { v: SheetView; base: string }) {
+function SheetToolbar({ v, base, views }: { v: SheetView; base: string; views: SavedView[] }) {
   return (
     <div class={TOOLBAR}>
-      <label class="inline-flex h-7 w-52 shrink-0 items-center gap-3 rounded-[6px] px-2 text-[14.5px] text-muted hover:bg-active-nav focus-within:text-ink focus-within:ring-1 focus-within:ring-line">
-        <Icon name="search" size={16} />
-        <input
-          id="search"
-          type="search"
-          name="q"
-          value={v.search}
-          aria-label={`Search ${v.sheet.name}`}
-          placeholder="Search"
-          autocomplete="off"
-          class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted"
-          hx-get={`${base}/table?${stateOf({ ...v, search: "" })}`}
-          hx-trigger="input changed delay:250ms, search"
-          hx-target="#table"
-          hx-swap="outerHTML"
-        />
-        <kbd class="rounded-[4px] border border-line px-1 text-[12px] leading-4 text-muted">/</kbd>
-      </label>
+      <span class="inline-flex w-10 shrink-0" />
+      <ViewPicker v={v} base={base} views={views} canShare={v.canShare} />
       {v.tabs.length > 1
-        ? v.tabs.map((t) => (
-            <a href={`${base}?sheet=${t.id}`} class={cn(QUIET, t.id === v.sheet.id && "font-medium text-ink")} {...(t.id === v.sheet.id ? { "aria-current": "page" } : {})}>
-              {t.name}
-              <span class="text-muted">{t.count}</span>
-            </a>
-          ))
+        ? v.tabs
+            .filter((t) => t.id !== v.sheet.id)
+            .map((t) => (
+              <a href={`${base}?sheet=${t.id}`} class={QUIET}>
+                {t.name}
+              </a>
+            ))
         : null}
       <span class="flex-1" />
-      <span x-cloak x-show="picked.length" class="inline-flex items-center gap-1">
+      <span x-show="!picked.length" class="inline-flex items-center gap-0.5">
+        <label class="inline-flex h-7 w-52 shrink-0 items-center gap-2 rounded-[6px] px-2 text-[14.5px] text-muted hover:bg-active-nav focus-within:text-ink focus-within:ring-1 focus-within:ring-line">
+          <Icon name="search" size={15} />
+          <input
+            id="search"
+            type="search"
+            name="q"
+            value={v.search}
+            aria-label={`Search ${v.sheet.name}`}
+            placeholder="Search"
+            autocomplete="off"
+            class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted"
+            hx-get={`${base}/table?${stateOf({ ...v, search: "" })}`}
+            hx-trigger="input changed delay:250ms, search"
+            hx-target="#table"
+            hx-swap="outerHTML"
+          />
+          <kbd class="rounded-[4px] border border-line px-1 text-[12px] leading-4 text-muted">/</kbd>
+        </label>
+        <FilterMenu v={v} base={base} people={v.people} />
+        <OptionsMenu v={v} base={base} />
+      </span>
+      <span x-cloak x-show="picked.length" class="inline-flex items-center gap-0.5">
         <span class="mr-2 text-[14.5px] font-medium" x-text="picked.length + ' selected'" />
+        <BulkActions v={v} base={base} people={v.people} />
         {v.canDelete ? (
           <button type="button" class={QUIET.replace("text-muted", "text-danger").replace("hover:text-ink", "")} hx-post={`${base}/delete/ask?${stateOf(v)}`} hx-include="#table [name=row]:checked" hx-target="#dialog" hx-swap="innerHTML">
             <Icon name="trash-2" size={15} />
@@ -241,7 +329,7 @@ function SheetToolbar({ v, base }: { v: SheetView; base: string }) {
   );
 }
 
-function DataPage({ v, base, color, open }: { v: SheetView; base: string; color: string; open: boolean }) {
+function DataPage({ v, base, color, open, panel, views }: { v: SheetView; base: string; color: string; open: boolean; panel?: JSX.Element | null; views: SavedView[] }) {
   return (
     <>
       <TopBar title={v.app.file.name} icon={<Icon name={v.app.file.icon} color={color} />}>
@@ -253,10 +341,12 @@ function DataPage({ v, base, color, open }: { v: SheetView; base: string; color:
         ) : null}
       </TopBar>
       <div class="relative min-h-0 flex-1 overflow-auto" x-data="{ picked: [] }" {...{ "@keydown.window.slash": "if (!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)) { $event.preventDefault(); document.getElementById('search').focus() }" }}>
-        <SheetToolbar v={v} base={base} />
+        <SheetToolbar v={v} base={base} views={views} />
+        <Chips v={v} base={base} people={v.people} />
         <SheetTable v={v} base={base} open={open} />
         <div id="dialog" />
         <div id="toast" />
+        {panel ?? <div id="panel" />}
       </div>
     </>
   );
@@ -284,6 +374,7 @@ async function written(c: Ctx, d: Deps, ops: (v: SheetView) => Op[] | Promise<Op
     );
   }
   const after = await viewOf(c, d, queryOf(c));
+  c.header("HX-Trigger", "bike:row");
   return c.html(
     <>
       <SheetTable v={after} base={base} />
@@ -315,7 +406,7 @@ const rowOf = (v: SheetView, id: string | undefined) => {
   return r;
 };
 
-export const appRoutes: RouteDef[] = [
+const dataRoutes: RouteDef[] = [
   {
     method: "get",
     path: PAGE,
@@ -325,10 +416,15 @@ export const appRoutes: RouteDef[] = [
       const key = c.req.param("app")!;
       const v = await viewOf(c, d, queryOf(c)).catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
       if (!v) return c.notFound();
+      // The Filter menu's choices, read into the filters list, so the address is one that can be linked.
+      if (hasAdded(c.req.queries())) return c.redirect(`/a/${key}?${stateOf({ ...v, filters: addedFilters(v.sheet, c.req.queries(), v.filters) })}`, 303);
+      const views = await viewsFor(d.sql, whoOf(c, d), key, v.sheet.id);
       const color = shell.apps.find((a) => a.id === key)?.color ?? "currentColor";
+      const rowId = c.req.query("row");
+      const rec = rowId ? await read(c, d, (call) => readRecord(call, key, rowId)).catch((e) => (e instanceof KernelError ? null : Promise.reject(e))) : null;
       return c.html(
-        <Shell shell={shell} title={v.app.file.name} scripts={["table-keys.js"]}>
-          <DataPage v={v} base={`/a/${key}`} color={color} open={c.req.query("new") === "1" && v.canAdd} />
+        <Shell shell={shell} title={v.app.file.name} scripts={["table-keys.js", "board.js"]}>
+          <DataPage v={v} views={views} base={`/a/${key}`} color={color} open={c.req.query("new") === "1" && v.canAdd} panel={rec ? <RecordPanel rec={rec} base={`/a/${key}`} state={stateOf(v)} /> : null} />
         </Shell>,
       );
     },
@@ -401,6 +497,13 @@ export const appRoutes: RouteDef[] = [
     partOf: PAGE,
     handle: (c, d) => {
       const { row: rowId, step } = c.req.query();
+      if (c.req.query("panel") === "1")
+        return panelWritten(
+          c,
+          d,
+          (rec) => [{ kind: "move", app: rec.app.key, sheet: rec.sheet.id, row: rec.row.id, step: step ?? "" }],
+          (rec) => `Moved ${rec.row.title} to ${rec.sheet.steps?.find((s) => s.id === step)?.name ?? ""}`,
+        );
       return written(
         c,
         d,
@@ -512,11 +615,254 @@ export const appRoutes: RouteDef[] = [
         text = e.message;
       }
       const v = await viewOf(c, d, queryOf(c));
+      c.header("HX-Trigger", "bike:row");
       return c.html(
         <>
           <SheetTable v={v} base={base} />
           <UndoBar text={text} base={base} state={stateOf(v)} />
         </>,
+      );
+    },
+  },
+  {
+    // Save view…: what the table shows now, under a name; shared with everyone who can see the sheet when an admin asks.
+    method: "post",
+    path: `${PAGE}/views`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const form = await c.req.parseBody();
+      const key = c.req.param("app")!;
+      const v = await viewOf(c, d, queryFrom(Object.fromEntries(Object.entries(form).map(([k, x]) => [k, String(x)]))));
+      const saved = await saveView(d.sql, whoOf(c, d), key, v.sheet.id, {
+        name: String(form.name ?? ""),
+        filters: v.filters,
+        sort: v.sort,
+        columns: v.hidden.length ? { order: [], hidden: v.hidden } : null,
+        shared: form.shared === "1",
+        layout: v.layout,
+        groupBy: v.group,
+      });
+      return goTo(c, `/a/${key}?sheet=${v.sheet.id}&view=${saved.id}`);
+    },
+  },
+  {
+    method: "post",
+    path: `${PAGE}/views/delete`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const form = await c.req.parseBody();
+      await deleteView(d.sql, whoOf(c, d), String(form.id ?? ""));
+      return goTo(c, `/a/${c.req.param("app")}?sheet=${encodeURIComponent(String(form.sheet ?? ""))}`);
+    },
+  },
+  {
+    // Options › Columns: which columns this person sees, kept for them.
+    method: "post",
+    path: `${PAGE}/columns`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const key = c.req.param("app")!;
+      const shown = (await c.req.parseBody({ all: true })).show;
+      const show = new Set((Array.isArray(shown) ? shown : shown ? [shown] : []).map(String));
+      const v = await viewOf(c, d, queryOf(c));
+      const hidden = v.sheet.columns.filter((x) => !x.hintFor && x.id !== v.sheet.titleColumn && !show.has(x.id)).map((x) => x.id);
+      const before = await tablePrefsFor(d.sql, whoOf(c, d), key, v.sheet.id);
+      await saveTablePrefs(d.sql, whoOf(c, d), key, v.sheet.id, { order: before?.order ?? [], widths: before?.widths ?? {}, frozen: before?.frozen ?? false, hidden });
+      return goTo(c, `/a/${key}?${stateOf(v)}`);
+    },
+  },
+  {
+    // Move to step, for picked rows: the steps every one of them can move to now.
+    method: "post",
+    path: `${PAGE}/bulk/moves`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const picked = await pickedOf(c);
+      const moves = picked.length ? await read(c, d, (call) => movesForAll(call, picked)) : [];
+      return c.html(<MoveChoices base={`/a/${c.req.param("app")}`} state={stateQ(c)} moves={moves} />);
+    },
+  },
+  {
+    // The picked rows moved to a step, or a person column set on each, as one change (one Undo).
+    method: "post",
+    path: `${PAGE}/bulk`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const picked = await pickedOf(c);
+      const { step, col, value } = c.req.query();
+      return written(
+        c,
+        d,
+        (v) => {
+          if (!picked.length) throw new KernelError("Pick at least one row.");
+          const rows = picked.map((id) => rowOf(v, id));
+          if (step) return rows.map((r) => ({ kind: "move" as const, app: v.app.key, sheet: v.sheet.id, row: r.id, step }));
+          const column = v.sheet.columns.find((x) => x.id === col && x.type === "person");
+          if (!column || !value || !v.people.some((p) => p.id === value)) throw new KernelError("You can't change that here.");
+          return rows.map((r) => ({ kind: "change" as const, app: v.app.key, sheet: v.sheet.id, row: r.id, values: { [column.id]: value } }));
+        },
+        (v) => {
+          const what = picked.length === 1 ? rowOf(v, picked[0]).title : `${picked.length} ${v.sheet.row?.many ?? "rows"}`;
+          if (step) return `Moved ${what} to ${v.sheet.steps?.find((s) => s.id === step)?.name ?? ""}`;
+          const column = v.sheet.columns.find((x) => x.id === col);
+          return `Changed ${column?.name ?? ""} on ${what}`;
+        },
+      );
+    },
+  },
+];
+
+// ---- The record panel's parts ----
+
+// The table's state as the request gave it, for a part that doesn't read the table.
+function stateQ(c: Ctx) {
+  const qy = queryFrom(c.req.queries());
+  return queryString({ ...qy, sheet: qy.sheet ?? "" });
+}
+const recordOf = (c: Ctx, d: Deps) => read<RowRecord>(c, d, (call) => readRecord(call, c.req.param("app")!, c.req.query("row") ?? ""));
+
+// Runs a write from the panel and draws the panel again with its Undo bar; the table redraws itself (bike:table).
+async function panelWritten(c: Ctx, d: Deps, ops: (rec: RowRecord) => Op[], words: (rec: RowRecord) => string, onRefused?: (text: string, rec: RowRecord) => Response | Promise<Response>) {
+  const base = `/a/${c.req.param("app")}`;
+  const state = stateQ(c);
+  const rec = await recordOf(c, d);
+  let set: string;
+  let text: string;
+  try {
+    text = words(rec);
+    set = (await write(d.sql, writeCtx(c, d), ops(rec))).changeSet;
+  } catch (e) {
+    if (!(e instanceof KernelError)) throw e;
+    if (onRefused) return onRefused(e.errors.join(" "), rec);
+    return c.html(<RecordPanel rec={rec} base={base} state={state} problem={e.errors.join(" ")} />);
+  }
+  c.header("HX-Trigger", "bike:table");
+  const after = await recordOf(c, d).catch(() => null);
+  return c.html(
+    <>
+      {after ? <RecordPanel rec={after} base={base} state={state} /> : <div id="panel" />}
+      <UndoBar text={text} changeSet={set} base={base} state={state} />
+    </>,
+  );
+}
+
+const cellOf = (rec: RowRecord, col: string | undefined) => {
+  const cell = rec.sections.flatMap((s) => s.cells).find((x) => x.column.id === col && x.editable);
+  if (!cell) throw new KernelError("You can't change that here.");
+  return cell;
+};
+
+const panelRoutes: RouteDef[] = [
+  {
+    method: "get",
+    path: `${PAGE}/row`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const base = `/a/${c.req.param("app")}`;
+      const out = await read(c, d, async (call) => {
+        const rec = await readRecord(call, c.req.param("app")!, c.req.query("row") ?? "");
+        return { rec, edit: c.req.query("edit") === "1" && rec.canEdit ? await editChoicesFor(call, rec) : null };
+      }).catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
+      // A row gone (deleted, or no longer this person's) closes the panel.
+      if (!out) return c.html(<div id="panel" />);
+      return c.html(<RecordPanel rec={out.rec} base={base} state={stateQ(c)} edit={out.edit} />);
+    },
+  },
+  {
+    method: "get",
+    path: `${PAGE}/row/history`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const items = await read(c, d, (call) => rowHistory(call, c.req.query("row") ?? "", { timeZone: company(c).timeZone }));
+      return c.html(<HistoryList items={items} />);
+    },
+  },
+  {
+    method: "get",
+    path: `${PAGE}/row/related`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const rec = await recordOf(c, d);
+      const rel = rec.related.find((r) => `${r.app.key}/${r.sheet.id}/${r.column.id}` === c.req.query("in"));
+      if (!rel) throw new KernelError("That sheet doesn't exist, or you can't see it.");
+      return c.html(<RelatedTable rel={rel} />);
+    },
+  },
+  {
+    method: "get",
+    path: `${PAGE}/field`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const out = await read(c, d, async (call) => {
+        const rec = await readRecord(call, c.req.param("app")!, c.req.query("row") ?? "");
+        const cell = cellOf(rec, c.req.query("col"));
+        return { rec, cell, choices: await choicesFor(call, rec.app, cell.column) };
+      });
+      return c.html(<FieldEditor cell={out.cell} choices={out.choices} base={`/a/${c.req.param("app")}`} state={stateQ(c)} rowId={out.rec.row.id} />);
+    },
+  },
+  {
+    method: "post",
+    path: `${PAGE}/field`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const form = await c.req.parseBody();
+      const col = c.req.query("col");
+      let problem: string | null = null;
+      return panelWritten(
+        c,
+        d,
+        (rec) => {
+          const cell = cellOf(rec, col);
+          const got = valuesFrom(form, [cell.column]);
+          if ("problem" in got) throw new KernelError((problem = got.problem));
+          return [{ kind: "change", app: rec.app.key, sheet: rec.sheet.id, row: rec.row.id, values: got.values }];
+        },
+        (rec) => `Changed ${cellOf(rec, col).column.name} on ${rec.row.title}`,
+        async (text, rec) => {
+          const cell = cellOf(rec, col);
+          const choices = await read(c, d, (call) => choicesFor(call, rec.app, cell.column));
+          const typed = form[`v.${col}`];
+          c.header("HX-Retarget", `#field-${col}`);
+          c.header("HX-Reswap", "outerHTML");
+          return c.html(<FieldEditor cell={cell} choices={choices} base={`/a/${c.req.param("app")}`} state={stateQ(c)} rowId={rec.row.id} typed={typeof typed === "string" && !choices ? typed : undefined} problem={problem ?? text} />);
+        },
+      );
+    },
+  },
+  {
+    // 7b's Save: every changed question, as one change.
+    method: "post",
+    path: `${PAGE}/save`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const form = await c.req.parseBody();
+      return panelWritten(
+        c,
+        d,
+        (rec) => {
+          const asked = rec.sections.flatMap((s) => s.cells).filter((x) => x.editable || x.column.id === rec.sheet.titleColumn);
+          const got = valuesFrom(form, asked.map((x) => x.column));
+          if ("problem" in got) throw new KernelError(got.problem);
+          const changed = Object.fromEntries(Object.entries(got.values).filter(([k, v]) => JSON.stringify(v ?? null) !== JSON.stringify(rec.data[k] ?? null)));
+          return Object.keys(changed).length ? [{ kind: "change", app: rec.app.key, sheet: rec.sheet.id, row: rec.row.id, values: changed }] : [];
+        },
+        (rec) => `Saved ${rec.row.title}`,
+        async (text, rec) => {
+          const choices = await read(c, d, (call) => editChoicesFor(call, rec));
+          return c.html(<RecordPanel rec={rec} base={`/a/${c.req.param("app")}`} state={stateQ(c)} edit={choices} problem={text} typed={form} />);
+        },
       );
     },
   },
@@ -599,3 +945,5 @@ function DeleteDialog({ v, rows, base }: { v: SheetView; rows: ViewRow[]; base: 
     </div>
   );
 }
+
+export const appRoutes: RouteDef[] = [...dataRoutes, ...panelRoutes];

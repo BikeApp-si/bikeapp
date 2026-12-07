@@ -32,6 +32,8 @@ export function kernelSql(schema: string): string[] {
     `create table if not exists ${s}.change_sets (id uuid primary key, seq bigint generated always as identity, at timestamptz not null, who uuid references ${s}.people (id), agent text, way text not null, undoes uuid references ${s}.change_sets (id))`,
     `create table if not exists ${s}.changes (change_set uuid not null references ${s}.change_sets (id), n integer not null, app text not null, sheet text not null, row_id uuid not null, parent uuid, op text not null, before jsonb, after jsonb, primary key (change_set, n))`,
     `create index if not exists changes_row on ${s}.changes (row_id)`,
+    // F10: which changes a rule made, for a row's History.
+    `alter table ${s}.changes add column if not exists by_rule boolean not null default false`,
     // The company's own settings (its time zone, for the day a date rule counts in); one row.
     `create table if not exists ${s}.company (one boolean primary key default true check (one), time_zone text not null default 'UTC', address text)`,
     // Date rules: at most once per row and the date it counts from, whatever its condition said.

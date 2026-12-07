@@ -40,3 +40,21 @@
     if (e.target === box()) show(false);
   });
 })();
+
+// A part the kernel refused answers 400 with its reason in words: shown in the page's bar for 8 seconds.
+document.addEventListener("htmx:responseError", (e) => {
+  const xhr = e.detail.xhr;
+  if (xhr.status !== 400 || !xhr.responseText) return;
+  let bar = document.getElementById("refused");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "refused";
+    bar.setAttribute("role", "status");
+    bar.className = "fixed bottom-6 left-1/2 z-30 flex h-10 -translate-x-1/2 items-center rounded-[8px] bg-ink px-4 text-[14.5px] text-white shadow-[0_12px_32px_rgba(15,23,43,.24)]";
+    document.body.appendChild(bar);
+  }
+  bar.textContent = xhr.responseText;
+  bar.hidden = false;
+  clearTimeout(bar.timer);
+  bar.timer = setTimeout(() => (bar.hidden = true), 8000);
+});

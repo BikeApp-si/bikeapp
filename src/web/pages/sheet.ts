@@ -5,17 +5,19 @@ import type { Column, Sheet, Step } from "../../appfile/file.ts";
 import { keptByKernel } from "../../appfile/file.ts";
 import { canAtAll, linkTarget, may, titleOf, tryLoad, type Call } from "../../kernel/call.ts";
 import { KernelError } from "../../kernel/company.ts";
-import type { Sort } from "../../kernel/query.ts";
+import type { Filter, GroupBy, Sort } from "../../kernel/query.ts";
 import { appsFor, listRows, movesFor, sheetTotals, type Row } from "../../kernel/reads.ts";
 import type { LoadedApp } from "../../kernel/setup.ts";
 import { shown } from "../../kernel/values.ts";
-import { displayValue, US, type Formats } from "../../lib/format.ts";
+import { displayValue, formatMonth, US, type Formats } from "../../lib/format.ts";
 
 export const NO_APP = "That app doesn't exist, or you can't see it.";
 
 export type Cell = { column: Column; value: unknown; text: string; editable: boolean };
 export type ViewRow = { id: string; title: string; cells: Cell[]; step: Step | null; moves: Step[] };
 export type SheetTab = { id: string; name: string; count: number };
+// A group of the table's rows (Options › Group), with its own count and money sums.
+export type RowGroup = { key: string; label: string; rows: ViewRow[]; count: number; sums: Record<string, number> };
 export type SheetView = {
   app: LoadedApp;
   sheet: Sheet;
@@ -30,9 +32,19 @@ export type SheetView = {
   rowOne: string;
   sort: Sort | null;
   search: string;
+  filters: Filter[];
+  group: GroupBy | null;
+  layout: "table" | "board";
+  hidden: string[];
+  view: string | null;
+  groups: RowGroup[] | null;
+  people: { id: string; name: string }[];
+  canShare: boolean;
 };
 
-export type SheetQuery = { sheet?: string; search?: string; sort?: Sort | null };
+// What the table shows: the sheet, search, sort and filters (in the database), the layout and grouping, the columns
+// left out, and the saved view it came from, if any.
+export type SheetQuery = { sheet?: string; search?: string; sort?: Sort | null; filters?: Filter[]; group?: GroupBy | null; layout?: "table" | "board"; hidden?: string[]; view?: string | null };
 
 // The sheets a person works in on the Data tab: a document's lines are read with their document (F10).
 const tabbed = (s: Sheet) => !s.parentSheet;
@@ -100,22 +112,39 @@ export async function sheetView(call: Call, appKey: string, qy: SheetQuery = {},
   for (const s of app.file.sheets.filter(tabbed)) if (await canAtAll(call, app, s, "see")) visible.push(s);
   const sheet = visible.find((s) => s.id === qy.sheet) ?? visible[0];
   if (!sheet) throw new KernelError(NO_APP);
+  // A saved view gives what the address doesn't; the person's own columns, unless the view has its own.
+  const S = `"${call.setup.schema}"`;
+  const [saved] = qy.view
+    ? await call.tx.unsafe<{ filters: Filter[]; sort: Sort | null; columns: { hidden: string[] } | null; layout: string; group_by: GroupBy | null }[]>(
+        `select filters, sort, columns, layout, group_by from ${S}.saved_views where id::text = $1 and app = $2 and sheet = $3 and (owner is null or owner = $4)`,
+        [qy.view, app.id, sheet.id, call.ctx.person],
+      )
+    : [];
+  const [prefs] = await call.tx.unsafe<{ columns: { hidden: string[] } }[]>(`select columns from ${S}.table_prefs where person = $1 and app = $2 and sheet = $3`, [call.ctx.person, app.id, sheet.id]);
+  if (saved) qy = { ...qy, filters: qy.filters?.length ? qy.filters : saved.filters, sort: qy.sort ?? saved.sort, layout: qy.layout === "board" ? "board" : saved.layout === "board" ? "board" : "table", group: qy.group ?? saved.group_by };
+  qy = { ...qy, hidden: qy.hidden ?? saved?.columns?.hidden ?? prefs?.columns.hidden ?? [] };
   const sort = qy.sort && sheet.columns.some((c) => c.id === qy.sort!.column) ? qy.sort : null;
   const search = qy.search?.trim() ?? "";
   const tabs: SheetTab[] = [];
   for (const s of visible) tabs.push({ id: s.id, name: s.name, count: (await sheetTotals(call, app.key, s.id)).count });
-  const found = await listRows(call, app.key, sheet.id, { ...(sort ? { sort } : {}), ...(search ? { search } : {}) });
+  const filters = (qy.filters ?? []).filter((f) => sheet.columns.some((c) => c.id === f.column));
+  const where = { ...(search ? { search } : {}), ...(filters.length ? { filters } : {}) };
+  const found = await listRows(call, app.key, sheet.id, { ...(sort ? { sort } : {}), ...where });
   const { names, load } = await namesFor(call, app, sheet);
   await load(found);
   const rows: ViewRow[] = [];
   for (const r of found) rows.push(await viewRow(call, app, sheet, r, names, f));
-  const totals = await sheetTotals(call, app.key, sheet.id, search ? { search } : {});
+  const totals = await sheetTotals(call, app.key, sheet.id, where);
+  const hidden = (qy.hidden ?? []).filter((id) => id !== sheet.titleColumn);
+  const group = qy.group && sheet.columns.some((c) => c.id === qy.group!.column && !c.hintFor) ? qy.group : null;
+  const layout = qy.layout === "board" && sheet.steps?.length ? "board" : "table";
+  const shownRows = rows.map((r) => ({ ...r, cells: r.cells.filter((c) => !hidden.includes(c.column.id)) }));
   return {
     app,
     sheet,
     tabs,
-    columns: tableColumns(sheet),
-    rows,
+    columns: tableColumns(sheet).filter((c) => !hidden.includes(c.id)),
+    rows: shownRows,
     count: totals.count,
     sums: totals.sums,
     canAdd: await canAtAll(call, app, sheet, "add"),
@@ -124,7 +153,43 @@ export async function sheetView(call: Call, appKey: string, qy: SheetQuery = {},
     rowOne: sheet.row?.one ?? "row",
     sort,
     search,
+    filters,
+    group,
+    layout,
+    hidden,
+    view: saved ? qy.view! : null,
+    groups: group && layout === "table" ? groupRows(sheet, group, found, shownRows, names) : null,
+    people: [...call.setup.people].map(([id, p]) => ({ id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
+    canShare: await canAtAll(call, app, sheet, "customize"),
   };
+}
+
+// The rows in groups, in the column's own order (steps and choices as set, people by name, months in time), rows
+// without a value last; each group's count and its money sums.
+function groupRows(sheet: Sheet, g: GroupBy, found: Row[], rows: ViewRow[], names: { person: (id: string) => string | undefined }): RowGroup[] {
+  const c = sheet.columns.find((x) => x.id === g.column)!;
+  const keyOf = (r: Row) => {
+    const x = r.data[c.id];
+    if (x === null || x === undefined || x === "") return "";
+    return g.by === "month" ? String(x).slice(0, 7) : String(x);
+  };
+  const labelOf = (key: string) =>
+    !key ? `No ${c.name.toLowerCase()}` : g.by === "month" ? formatMonth(key) : c.type === "step" ? (sheet.steps?.find((s) => s.id === key)?.name ?? key) : c.type === "choice" ? (c.options?.find((o) => o.id === key)?.name ?? key) : c.type === "person" ? (names.person(key) ?? key) : key;
+  const order = c.type === "step" ? (sheet.steps ?? []).map((s) => s.id) : c.type === "choice" ? (c.options ?? []).map((o) => o.id) : null;
+  const groups = new Map<string, RowGroup>();
+  found.forEach((r, i) => {
+    const key = keyOf(r);
+    const at = groups.get(key) ?? { key, label: labelOf(key), rows: [], count: 0, sums: {} };
+    at.rows.push(rows[i]!);
+    at.count++;
+    for (const m of sheet.columns.filter((x) => x.type === "money")) {
+      const n = r.data[m.id];
+      if (typeof n === "number") at.sums[m.id] = (at.sums[m.id] ?? 0) + n;
+    }
+    groups.set(key, at);
+  });
+  const rank = (k: string) => (!k ? Infinity : order ? (order.indexOf(k) === -1 ? order.length : order.indexOf(k)) : 0);
+  return [...groups.values()].sort((a, b) => rank(a.key) - rank(b.key) || (order || g.by === "month" ? a.key.localeCompare(b.key) : a.label.localeCompare(b.label)));
 }
 
 // The choices a cell's editor offers: a choice's options, the company's people, or the rows a link may point at.

@@ -11,7 +11,8 @@ export type Ctx = { company: string; person: string; way: Way; agent?: string; t
 export type Data = Record<string, unknown>;
 // Who acts for the daily job: nobody in People. Its writes are the rules' own.
 export const SYSTEM_ID = "00000000-0000-0000-0000-000000000000";
-export type Change = { app: string; sheet: string; row: string; parent?: string | null; op: "add" | "change" | "move" | "delete"; before: Data | null; after: Data | null };
+// byRule: made by a rule the change set ran, not by its person (a row's History says so).
+export type Change = { app: string; sheet: string; row: string; parent?: string | null; op: "add" | "change" | "move" | "delete"; before: Data | null; after: Data | null; byRule?: boolean };
 // deleting: the rows this call was asked to delete, so a row isn't refused for rows under it that go in the same call.
 // going: the rows on their way out so far, those that go with them included.
 export type Call = { tx: postgres.TransactionSql; setup: Setup; ctx: Ctx; changes: Change[]; roles: Map<string, Role[]>; deleting: Set<string>; going: Set<string>; restoring?: boolean } & Running;
