@@ -1,0 +1,33 @@
+{
+  "name": "freewheel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm css && tsx watch src/main.ts",
+    "start": "pnpm css && tsx src/main.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "catalogue": "tsx scripts/catalogue.ts",
+    "replay": "tsx scripts/replay.ts",
+    "css": "tailwindcss -i src/web/styles.css -o dist/app.css --minify",
+    "export:open": "tsx scripts/export-open.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "alpinejs": "3.17.6",
+    "hono": "4.13.23",
+    "htmx.org": "2.0.11",
+    "lucide": "1.61.0",
+    "postgres": "4.2.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.3",
+    "@types/node": "26.6.11",
+    "tailwindcss": "4.3.3",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "packageManager": "pnpm@12.15.0"
+}

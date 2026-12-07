@@ -1,0 +1,160 @@
+// A company in Freewheel: its own Postgres schema with its people, its apps and their versions, and the change sets
+// every write leaves behind. The change sets are the record: the Audit log, undo and (later) events are read from
+// them. They are only added to.
+import type { CompanyRule } from "../appfile/company.ts";
+import { removalProblem } from "./rule-deps.ts";
+import { findLoop } from "./rule-graph.ts";
+import { checkRule, companyRuleSet, ruleSetOf } from "./rule-set.ts";
+import { createHash } from "node:crypto";
+import type postgres from "postgres";
+import type { CapabilityFile } from "../appfile/file.ts";
+import { validateFile } from "../appfile/validate.ts";
+import { applyAppsIn, schemaFor } from "../tables/apply.ts";
+import type { App } from "../tables/compile.ts";
+import { companySql, q } from "../tables/ddl.ts";
+
+export type Person = { id: string; name: string; email: string; manager?: string | null; admin?: boolean };
+
+export class KernelError extends Error {
+  constructor(message: string, readonly errors: string[] = [message]) {
+    super(message);
+  }
+}
+
+export function kernelSql(schema: string): string[] {
+  const s = q(schema);
+  return [
+    ...companySql(schema),
+    `alter table ${s}.people add column if not exists manager uuid references ${s}.people (id), add column if not exists admin boolean not null default false, add column if not exists seq bigint generated always as identity`,
+    `create table if not exists ${s}.apps (id text primary key, key text not null unique, version integer not null, position serial)`,
+    `create table if not exists ${s}.app_versions (app text not null references ${s}.apps (id), version integer not null, file jsonb not null, created_at timestamptz not null default now(), created_by uuid, primary key (app, version))`,
+    // who: the person (an agent acts for one); agent: the agent's name when it came through one; way: how it came in.
+    `create table if not exists ${s}.change_sets (id uuid primary key, seq bigint generated always as identity, at timestamptz not null, who uuid references ${s}.people (id), agent text, way text not null, undoes uuid references ${s}.change_sets (id))`,
+    `create table if not exists ${s}.changes (change_set uuid not null references ${s}.change_sets (id), n integer not null, app text not null, sheet text not null, row_id uuid not null, parent uuid, op text not null, before jsonb, after jsonb, primary key (change_set, n))`,
+    `create index if not exists changes_row on ${s}.changes (row_id)`,
+    // The company's own settings (its time zone, for the day a date rule counts in); one row.
+    `create table if not exists ${s}.company (one boolean primary key default true check (one), time_zone text not null default 'UTC', address text)`,
+    // Date rules: at most once per row and the date it counts from, whatever its condition said.
+    `create table if not exists ${s}.date_runs (app text not null, rule text not null, row_id uuid not null, base_date date not null, on_date date not null, ran_at timestamptz not null, primary key (app, rule, row_id, base_date))`,
+    // What rules did in a change set; who waits on which row and why; emails to send once it commits; AI steps to run.
+    // on: the date a repeating rule ran for (it may have no row: nothing added).
+    `create table if not exists ${s}.rule_runs (change_set uuid not null references ${s}.change_sets (id), n integer not null, app text not null, rule text not null, row_id uuid, on_date date, did text not null, stopped text, primary key (change_set, n))`,
+    // Company rules: one policy applied to several apps' sheets, saved as one versioned list (company-rules.ts).
+    `create table if not exists ${s}.company_rules (version integer primary key, rules jsonb not null, created_at timestamptz not null default now(), created_by uuid references ${s}.people (id))`,
+    `create table if not exists ${s}.repeat_runs (app text not null, rule text not null, on_date date not null, ran_at timestamptz not null, primary key (app, rule, on_date))`,
+    `create table if not exists ${s}.waits (id uuid primary key default gen_random_uuid(), seq bigint generated always as identity, app text not null, sheet text not null, row_id uuid not null, person uuid not null references ${s}.people (id), rule text not null, step text, until_column text, label text, why text, decision jsonb, decided text, decided_by uuid, created_at timestamptz not null default now(), cleared_at timestamptz)`,
+    `create index if not exists waits_row on ${s}.waits (row_id) where cleared_at is null`,
+    `create table if not exists ${s}.outbox (id uuid primary key default gen_random_uuid(), seq bigint generated always as identity, person uuid not null references ${s}.people (id), kind text not null, payload jsonb not null, created_at timestamptz not null default now(), sent_at timestamptz)`,
+    // The morning email: at most one a person a day (morning.ts).
+    `create table if not exists ${s}.morning_emails (person uuid not null references ${s}.people (id), on_date date not null, items integer not null, queued_at timestamptz not null, primary key (person, on_date))`,
+    `create table if not exists ${s}.ai_steps (id uuid primary key default gen_random_uuid(), app text not null, rule text not null, row_id uuid not null, question text not null, column_id text, created_at timestamptz not null default now(), done_at timestamptz)`,
+    // Agents (F6): members with their own key, working for one person, never past what that person may do.
+    `create table if not exists ${s}.agents (id uuid primary key default gen_random_uuid(), name text not null, person uuid not null references ${s}.people (id), key_hash text not null unique, hint text not null, apps text[], read_only boolean not null default false, row_limit integer not null default 10, calls_per_hour integer not null default 300, hour_start timestamptz, calls_this_hour integer not null default 0, created_at timestamptz not null default now(), created_by uuid references ${s}.people (id), revoked_at timestamptz)`,
+    // An agent's bigger change, waiting on its person; and the answers to its requests, so a retry writes nothing.
+    `create table if not exists ${s}.held_changes (id uuid primary key default gen_random_uuid(), seq bigint generated always as identity, agent uuid not null references ${s}.agents (id), person uuid not null references ${s}.people (id), call jsonb not null, what text not null, created_at timestamptz not null default now(), decided text, decided_by uuid, decided_at timestamptz, change_set uuid)`,
+    `create table if not exists ${s}.agent_requests (agent uuid not null references ${s}.agents (id), request_id text not null, answer jsonb, created_at timestamptz not null default now(), primary key (agent, request_id))`,
+    // Saved views of a sheet (a person's own, or shared when owner is null) and how each person arranges its table (F7).
+    `create table if not exists ${s}.saved_views (id uuid primary key default gen_random_uuid(), seq bigint generated always as identity, app text not null references ${s}.apps (id) on delete cascade, sheet text not null, owner uuid references ${s}.people (id), name text not null, filters jsonb not null, sort jsonb, columns jsonb, layout text not null default 'table', group_by jsonb, created_by uuid not null references ${s}.people (id), created_at timestamptz not null, updated_at timestamptz not null)`,
+    `create table if not exists ${s}.table_prefs (person uuid not null references ${s}.people (id), app text not null references ${s}.apps (id) on delete cascade, sheet text not null, columns jsonb not null, updated_at timestamptz not null, primary key (person, app, sheet))`,
+    // What happened besides rows changing (a report run, a view shared, an agent made): the Audit log reads these with
+    // the change sets (F12). Only added.
+    `create table if not exists ${s}.events (id uuid primary key default gen_random_uuid(), seq bigint generated always as identity, at timestamptz not null, who uuid references ${s}.people (id), agent text, app text, event text not null, details jsonb not null default '{}', chat uuid)`,
+    `create or replace trigger events_only_added before update or delete on ${s}.events for each row execute function ${s}.only_added()`,
+    // Reports (F7): each run kept with its author (and its chat, from F9), saved ones, and the scheduled sends.
+    `create table if not exists ${s}.reports (id uuid primary key default gen_random_uuid(), seq bigint generated always as identity, author uuid not null references ${s}.people (id), chat uuid, message uuid, first_id uuid references ${s}.reports (id), title text not null, query jsonb not null, chart text not null, series jsonb not null default '[]', how jsonb not null default '[]', missing text, sentence text not null, result jsonb not null, ran_at timestamptz not null)`,
+    `create table if not exists ${s}.saved_reports (id uuid primary key default gen_random_uuid(), author uuid not null references ${s}.people (id), first_id uuid not null unique references ${s}.reports (id), saved_at timestamptz not null, unsaved_at timestamptz, every jsonb, every_since date, stopped_why text)`,
+    `create table if not exists ${s}.report_sends (saved uuid not null references ${s}.saved_reports (id), on_date date not null, report uuid references ${s}.reports (id), refused text, sent_at timestamptz not null, primary key (saved, on_date))`,
+    // Sign-in (F8): the company's name, codes asked for by its people, their sessions (one per browser, by host)
+    // and the one-use hand-off from sign-up on the root address. Only hashes of codes and tokens are kept.
+    `alter table ${s}.company add column if not exists name text, add column if not exists short_name text, add column if not exists trial text`,
+    `create table if not exists ${s}.auth_codes (id uuid primary key default gen_random_uuid(), person uuid not null references ${s}.people (id), email text not null, code_hash text not null, expires_at timestamptz not null, tries_left integer not null, used_at timestamptz, created_at timestamptz not null, ip text)`,
+    `create table if not exists ${s}.sessions (id text primary key, person uuid not null references ${s}.people (id), expires_at timestamptz not null, created_at timestamptz not null)`,
+    `create table if not exists ${s}.handoffs (token_hash text primary key, person uuid not null references ${s}.people (id), expires_at timestamptz not null, used_at timestamptz)`,
+    `create or replace trigger change_sets_only_added before update or delete on ${s}.change_sets for each row execute function ${s}.only_added()`,
+    `create or replace trigger changes_only_added before update or delete on ${s}.changes for each row execute function ${s}.only_added()`,
+  ];
+}
+
+// Which kernel tables a company's schema was last brought up to: a hash of the statements, the same for every company.
+export const KERNEL = createHash("sha256").update(kernelSql("x").join("\n")).digest("hex").slice(0, 16);
+
+// Brings a company's own tables up to this version of the kernel: every statement only adds (if not exists), so it is
+// safe to run again; it runs only when the kernel has changed since. The hourly job calls it before each company.
+export async function ensureKernel(sql: postgres.Sql, company: string): Promise<void> {
+  const schema = schemaFor(company);
+  const [c] = await sql.unsafe<{ kernel: string | null }[]>(`select to_jsonb(c) ->> 'kernel' as kernel from ${q(schema)}.company c`);
+  if (c?.kernel === KERNEL) return;
+  await sql.begin(async (tx) => {
+    await tx.unsafe(`select pg_advisory_xact_lock(hashtext($1))`, [schema]);
+    for (const st of kernelSql(schema)) await tx.unsafe(st);
+    await tx.unsafe(`alter table ${q(schema)}.company add column if not exists kernel text`);
+    await tx.unsafe(`update ${q(schema)}.company set kernel = $1`, [KERNEL]);
+  });
+}
+
+export async function setupCompany(sql: postgres.Sql, company: string, people: Person[], opts: { timeZone?: string } = {}): Promise<void> {
+  const schema = schemaFor(company);
+  await sql.begin(async (tx) => {
+    for (const s of kernelSql(schema)) await tx.unsafe(s);
+    await tx.unsafe(`insert into ${q(schema)}.company (time_zone, address) values ($1, $2) on conflict (one) do ${opts.timeZone ? "update set time_zone = excluded.time_zone, address = excluded.address" : "update set address = excluded.address"}`, [opts.timeZone ?? "UTC", company]);
+    for (const p of people)
+      await tx.unsafe(`insert into ${q(schema)}.people (id, name, email, admin) values ($1, $2, $3, $4) on conflict (id) do nothing`, [p.id, p.name, p.email, p.admin ?? false]);
+    for (const p of people) if (p.manager) await tx.unsafe(`update ${q(schema)}.people set manager = $2 where id = $1`, [p.id, p.manager]);
+    await tx.unsafe(`alter table ${q(schema)}.company add column if not exists kernel text`);
+    await tx.unsafe(`update ${q(schema)}.company set kernel = $1`, [KERNEL]);
+  });
+}
+
+// Installs a new version of an app (or its first): checked against the app file's rules and the company's other
+// apps and people, its tables changed, its version written, all in one transaction.
+export async function installApp(sql: postgres.Sql, company: string, app: { key: string; id: string; file: CapabilityFile }, by: string | null = null, at?: Date): Promise<number> {
+  return (await installApps(sql, company, [app], by, at))[0]!;
+}
+
+// Several apps at once, as one change (an app and what it also changes): each is checked against the others as they
+// will be, so two apps that read each other go in together.
+// at: when it was saved (a test or a replay sets it; a date rule counts from the day the version that added it was saved).
+export async function installApps(sql: postgres.Sql, company: string, given: { key: string; id: string; file: CapabilityFile; at?: Date }[], by: string | null = null, at?: Date): Promise<number[]> {
+  const schema = schemaFor(company);
+  return sql.begin(async (tx) => {
+    const current = await tx.unsafe<{ id: string; key: string; version: number; file: CapabilityFile }[]>(
+      `select a.id, a.key, a.version, v.file from ${q(schema)}.apps a join ${q(schema)}.app_versions v on v.app = a.id and v.version = a.version order by a.position`,
+    );
+    const people = new Set((await tx.unsafe<{ id: string }[]>(`select id from ${q(schema)}.people`)).map((p) => p.id));
+    const newIds = new Set(given.map((a) => a.id));
+    const files = new Map([...current.filter((a) => !newIds.has(a.id)).map((a) => [a.id, a.file] as const), ...given.map((a) => [a.id, a.file] as const)]);
+    const checked = given.map((app) => {
+      const others = new Map([...files].filter(([id]) => id !== app.id));
+      const r = validateFile(app.file, { selfId: app.id, others, people });
+      if (!r.ok) throw new KernelError(r.errors[0]!, r.errors);
+      return { ...app, file: r.file };
+    });
+    // The company rules' parts on these apps must still fit them.
+    const [saved] = await tx.unsafe<{ version: number; rules: CompanyRule[] }[]>(`select version, rules from ${q(schema)}.company_rules order by version desc limit 1`);
+    const parts = companyRuleSet(saved ?? null);
+    const after = new Map([...files, ...checked.map((a) => [a.id, a.file] as const)]);
+    for (const e of parts.filter((p) => newIds.has(p.capabilityId))) {
+      const errors = checkRule(after, people, e.capabilityId, e.rule).map((err) => `The company rule “${e.rule.text}”: ${err}`);
+      if (errors.length) throw new KernelError(errors[0]!, errors);
+    }
+    // A rule that would set itself off again through another app is never saved.
+    const loop = findLoop(after, [...ruleSetOf(after), ...parts]);
+    if (loop) throw new KernelError(loop);
+    // A rule another rule depends on stays until that one is removed or changed.
+    const before = new Map(current.map((a) => [a.id, a.file] as const));
+    const removed = removalProblem(before, [...ruleSetOf(before), ...parts], after, [...ruleSetOf(after), ...parts]);
+    if (removed) throw new KernelError(removed);
+    const apps: App[] = [...current.filter((a) => !newIds.has(a.id)).map((a) => ({ key: a.key, id: a.id, file: a.file })), ...checked.map((a) => ({ key: a.key, id: a.id, file: a.file }))];
+    await applyAppsIn(tx, company, apps);
+    const versions: number[] = [];
+    for (const app of checked) {
+      const was = current.find((a) => a.id === app.id);
+      const version = (was?.version ?? 0) + 1;
+      if (was) await tx.unsafe(`update ${q(schema)}.apps set version = $2 where id = $1`, [app.id, version]);
+      else await tx.unsafe(`insert into ${q(schema)}.apps (id, key, version) values ($1, $2, $3)`, [app.id, app.key, version]);
+      await tx.unsafe(`insert into ${q(schema)}.app_versions (app, version, file, created_by, created_at) values ($1, $2, $3, $4, $5)`, [app.id, version, tx.json(app.file as never), by, (app.at ?? at ?? new Date()).toISOString()]);
+      versions.push(version);
+    }
+    return versions;
+  });
+}

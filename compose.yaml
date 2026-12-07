@@ -1,0 +1,9 @@
+# Freewheel's database for development and tests: Postgres 17 on port 5433, beside Bike 1's 16 on 5432.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: freewheel
+      POSTGRES_PASSWORD: freewheel
+      POSTGRES_DB: freewheel_test
+    ports: ["5433:5432"]

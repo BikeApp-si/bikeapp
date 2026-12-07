@@ -1,0 +1,3682 @@
+{
+ "company": "cbse-school",
+ "source": "Bike 1's gallery set gallery/cbse-school (Dec 6)",
+ "apps": [
+  {
+   "key": "admissions",
+   "id": "@app:admissions",
+   "version": 1,
+   "file": {
+    "name": "Admissions",
+    "icon": "user-plus",
+    "description": "Enquiries and applications, up to the day a child is admitted",
+    "sheets": [
+     {
+      "id": "enquiries",
+      "name": "Enquiries",
+      "kind": "list",
+      "row": {
+       "one": "enquiry",
+       "many": "enquiries"
+      },
+      "addAction": "New enquiry",
+      "titleColumn": "child",
+      "sort": {
+       "column": "status",
+       "dir": "asc",
+       "then": {
+        "column": "enquired_on",
+        "dir": "desc"
+       }
+      },
+      "columns": [
+       {
+        "id": "child",
+        "name": "Child's name",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "parent",
+        "name": "Parent's name",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "phone",
+        "name": "Phone",
+        "type": "phone",
+        "required": true
+       },
+       {
+        "id": "email",
+        "name": "Email",
+        "type": "email"
+       },
+       {
+        "id": "class",
+        "name": "Class wanted",
+        "type": "link",
+        "link": {
+         "capability": "@app:students",
+         "sheet": "classes",
+         "pick": true
+        }
+       },
+       {
+        "id": "source",
+        "name": "Heard from",
+        "type": "choice",
+        "options": [
+         {
+          "id": "walk_in",
+          "name": "Walk-in"
+         },
+         {
+          "id": "phone",
+          "name": "Phone call"
+         },
+         {
+          "id": "website",
+          "name": "Website"
+         },
+         {
+          "id": "referral",
+          "name": "A parent at the school"
+         },
+         {
+          "id": "other",
+          "name": "Other"
+         }
+        ]
+       },
+       {
+        "id": "enquired_on",
+        "name": "Enquired on",
+        "type": "date",
+        "default": {
+         "kind": "today"
+        }
+       },
+       {
+        "id": "notes",
+        "name": "Notes",
+        "type": "long_text"
+       },
+       {
+        "id": "status",
+        "name": "Status",
+        "type": "step"
+       }
+      ],
+      "steps": [
+       {
+        "id": "new",
+        "name": "New",
+        "start": true,
+        "tone": "blue"
+       },
+       {
+        "id": "contacted",
+        "name": "Contacted",
+        "tone": "violet",
+        "button": "Mark contacted"
+       },
+       {
+        "id": "applied",
+        "name": "Applied",
+        "end": "final",
+        "tone": "done",
+        "button": "Mark applied"
+       },
+       {
+        "id": "not_interested",
+        "name": "Not interested",
+        "end": "exit",
+        "tone": "grey"
+       }
+      ]
+     },
+     {
+      "id": "applications",
+      "name": "Applications",
+      "kind": "list",
+      "row": {
+       "one": "application",
+       "many": "applications"
+      },
+      "addAction": "New application",
+      "titleColumn": "child",
+      "sort": {
+       "column": "status",
+       "dir": "asc",
+       "then": {
+        "column": "applied_on",
+        "dir": "desc"
+       }
+      },
+      "columns": [
+       {
+        "id": "child",
+        "name": "Child's name",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "class",
+        "name": "Class applied for",
+        "type": "link",
+        "required": true,
+        "link": {
+         "capability": "@app:students",
+         "sheet": "classes",
+         "pick": true
+        }
+       },
+       {
+        "id": "dob",
+        "name": "Date of birth",
+        "type": "date",
+        "required": true
+       },
+       {
+        "id": "gender",
+        "name": "Gender",
+        "type": "choice",
+        "options": [
+         {
+          "id": "girl",
+          "name": "Girl"
+         },
+         {
+          "id": "boy",
+          "name": "Boy"
+         },
+         {
+          "id": "other",
+          "name": "Other"
+         }
+        ]
+       },
+       {
+        "id": "applied_on",
+        "name": "Applied on",
+        "type": "date",
+        "default": {
+         "kind": "today"
+        }
+       },
+       {
+        "id": "enquiry",
+        "name": "Enquiry",
+        "type": "link",
+        "link": {
+         "sheet": "enquiries",
+         "pick": true
+        }
+       },
+       {
+        "id": "father",
+        "name": "Father's name",
+        "type": "text"
+       },
+       {
+        "id": "mother",
+        "name": "Mother's name",
+        "type": "text"
+       },
+       {
+        "id": "guardian",
+        "name": "Guardian's name",
+        "type": "text"
+       },
+       {
+        "id": "phone",
+        "name": "Phone",
+        "type": "phone",
+        "required": true
+       },
+       {
+        "id": "email",
+        "name": "Email",
+        "type": "email"
+       },
+       {
+        "id": "address",
+        "name": "Address",
+        "type": "long_text"
+       },
+       {
+        "id": "last_school",
+        "name": "Last school",
+        "type": "text"
+       },
+       {
+        "id": "birth_certificate",
+        "name": "Birth certificate",
+        "type": "file"
+       },
+       {
+        "id": "last_tc",
+        "name": "Transfer certificate from the last school",
+        "type": "file"
+       },
+       {
+        "id": "last_report",
+        "name": "Last report card",
+        "type": "file"
+       },
+       {
+        "id": "aadhaar",
+        "name": "Aadhaar number",
+        "type": "text"
+       },
+       {
+        "id": "interaction_on",
+        "name": "Interaction on",
+        "type": "datetime"
+       },
+       {
+        "id": "interaction_notes",
+        "name": "Interaction notes",
+        "type": "long_text"
+       },
+       {
+        "id": "status",
+        "name": "Status",
+        "type": "step"
+       }
+      ],
+      "steps": [
+       {
+        "id": "applied",
+        "name": "Applied",
+        "start": true,
+        "tone": "blue"
+       },
+       {
+        "id": "interaction",
+        "name": "Interaction",
+        "tone": "violet",
+        "button": "Set an interaction"
+       },
+       {
+        "id": "offered",
+        "name": "Offered",
+        "tone": "orange",
+        "button": "Offer a seat"
+       },
+       {
+        "id": "admitted",
+        "name": "Admitted",
+        "end": "final",
+        "tone": "done",
+        "button": "Admit"
+       },
+       {
+        "id": "declined",
+        "name": "Declined",
+        "end": "exit",
+        "tone": "grey",
+        "button": "Decline"
+       },
+       {
+        "id": "withdrawn",
+        "name": "Withdrawn",
+        "end": "exit",
+        "tone": "grey",
+        "button": "Withdrawn"
+       }
+      ],
+      "form": {
+       "tabs": [
+        {
+         "name": "Child",
+         "sections": [
+          {
+           "name": null,
+           "columns": [
+            "child",
+            "class",
+            "dob",
+            "gender",
+            "applied_on",
+            "enquiry",
+            "last_school"
+           ]
+          }
+         ]
+        },
+        {
+         "name": "Family",
+         "sections": [
+          {
+           "name": null,
+           "columns": [
+            "father",
+            "mother",
+            "guardian",
+            "phone",
+            "email",
+            "address"
+           ]
+          }
+         ]
+        },
+        {
+         "name": "Documents",
+         "sections": [
+          {
+           "name": null,
+           "columns": [
+            "birth_certificate",
+            "last_tc",
+            "last_report",
+            "aadhaar"
+           ]
+          }
+         ]
+        },
+        {
+         "name": "Interaction",
+         "sections": [
+          {
+           "name": null,
+           "columns": [
+            "interaction_on",
+            "interaction_notes"
+           ]
+          }
+         ]
+        }
+       ],
+       "quick": [
+        "child",
+        "class",
+        "dob",
+        "phone"
+       ]
+      }
+     }
+    ],
+    "roles": [
+     {
+      "id": "office",
+      "name": "Office",
+      "members": {
+       "kind": "people",
+       "people": [
+        "@slot:office"
+       ]
+      },
+      "can": [
+       "see",
+       "add",
+       "edit",
+       "move_steps"
+      ],
+      "scope": "all"
+     },
+     {
+      "id": "principal",
+      "name": "Principal",
+      "members": {
+       "kind": "people",
+       "people": [
+        "@slot:principal"
+       ]
+      },
+      "can": [
+       "see",
+       "edit",
+       "move_steps"
+      ],
+      "scope": "all"
+     }
+    ],
+    "rules": [
+     {
+      "id": "interaction",
+      "text": "When an interaction is set, tell the principal.",
+      "reading": {
+       "when": "An application moves to Interaction",
+       "then": "The principal is told"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "applications",
+       "step": "interaction"
+      },
+      "actions": [
+       {
+        "kind": "notify",
+        "people": [
+         "@slot:principal"
+        ],
+        "message": "An interaction was set for an application."
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "admitted",
+      "text": "When a child is admitted, they are added to Students.",
+      "reading": {
+       "when": "An application is admitted",
+       "then": "The child is added to Students in Classes and students"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "applications",
+       "step": "admitted"
+      },
+      "actions": [
+       {
+        "kind": "create_row_in",
+        "target": {
+         "capability": "@app:students",
+         "sheet": "students"
+        },
+        "map": {
+         "name": {
+          "col": "child"
+         },
+         "class": {
+          "col": "class"
+         },
+         "dob": {
+          "col": "dob"
+         },
+         "gender": {
+          "col": "gender"
+         },
+         "father": {
+          "col": "father"
+         },
+         "mother": {
+          "col": "mother"
+         },
+         "guardian": {
+          "col": "guardian"
+         },
+         "phone": {
+          "col": "phone"
+         },
+         "email": {
+          "col": "email"
+         },
+         "address": {
+          "col": "address"
+         },
+         "last_school": {
+          "col": "last_school"
+         },
+         "birth_certificate": {
+          "col": "birth_certificate"
+         },
+         "last_tc": {
+          "col": "last_tc"
+         },
+         "aadhaar": {
+          "col": "aadhaar"
+         }
+        }
+       }
+      ],
+      "enabled": true
+     }
+    ],
+    "later": [
+     "Admission tests with marks per subject",
+     "A waiting list by class when seats are full"
+    ]
+   }
+  },
+  {
+   "key": "attendance",
+   "id": "@app:attendance",
+   "version": 1,
+   "file": {
+    "name": "Attendance",
+    "icon": "calendar-x",
+    "description": "Absences, marked by class teachers",
+    "sheets": [
+     {
+      "id": "absences",
+      "name": "Absences",
+      "kind": "list",
+      "row": {
+       "one": "absence",
+       "many": "absences"
+      },
+      "addAction": "Mark an absence",
+      "titleColumn": "student",
+      "sort": {
+       "column": "date",
+       "dir": "desc"
+      },
+      "columns": [
+       {
+        "id": "student",
+        "name": "Student",
+        "type": "link",
+        "required": true,
+        "link": {
+         "capability": "@app:students",
+         "sheet": "students"
+        }
+       },
+       {
+        "id": "section",
+        "name": "Section",
+        "type": "link",
+        "link": {
+         "capability": "@app:students",
+         "sheet": "classes",
+         "pick": true
+        },
+        "required": true
+       },
+       {
+        "id": "date",
+        "name": "Date",
+        "type": "date",
+        "required": true,
+        "default": {
+         "kind": "today"
+        }
+       },
+       {
+        "id": "reason",
+        "name": "Reason",
+        "type": "choice",
+        "options": [
+         {
+          "id": "sick",
+          "name": "Sick"
+         },
+         {
+          "id": "family",
+          "name": "Family reason"
+         },
+         {
+          "id": "leave_note",
+          "name": "Leave note from parents"
+         },
+         {
+          "id": "not_known",
+          "name": "Not known"
+         }
+        ]
+       },
+       {
+        "id": "leave_note",
+        "name": "Leave note",
+        "type": "file"
+       },
+       {
+        "id": "parents_called_on",
+        "name": "Parents called on",
+        "type": "date"
+       },
+       {
+        "id": "note",
+        "name": "Note",
+        "type": "long_text"
+       },
+       {
+        "id": "marked_by",
+        "name": "Marked by",
+        "type": "person",
+        "default": {
+         "kind": "creator"
+        }
+       }
+      ],
+      "checks": [
+       {
+        "id": "student_in_section",
+        "name": "The student is in this section",
+        "condition": {
+         "op": "eq",
+         "args": [
+          {
+           "col": "section",
+           "via": "student"
+          },
+          {
+           "col": "section"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "roles": [
+     {
+      "id": "principal",
+      "name": "Principal and office",
+      "members": {
+       "kind": "people",
+       "people": [
+        "@slot:principal",
+        "@slot:office"
+       ]
+      },
+      "can": [
+       "see",
+       "add",
+       "edit"
+      ],
+      "scope": "all"
+     },
+     {
+      "id": "class_teachers",
+      "name": "Class teachers",
+      "members": {
+       "kind": "everyone"
+      },
+      "can": [
+       "see",
+       "add",
+       "edit"
+      ],
+      "scope": "own",
+      "scopeColumns": {
+       "absences": {
+        "column": "class_teacher",
+        "via": "section"
+       }
+      },
+      "view": {
+       "sheet": "absences",
+       "line": "Absences in your section",
+       "columns": [
+        {
+         "column": "date"
+        },
+        {
+         "column": "student"
+        },
+        {
+         "column": "reason"
+        },
+        {
+         "column": "parents_called_on"
+        }
+       ],
+       "form": [
+        "student",
+        "section",
+        "date",
+        "reason",
+        "leave_note",
+        "note"
+       ]
+      }
+     }
+    ],
+    "rules": [
+     {
+      "id": "unexplained",
+      "text": "An absence with no known reason waits on the class teacher to call the parents.",
+      "reading": {
+       "when": "An absence is marked with no known reason",
+       "then": "It waits on the class teacher until Parents called on is filled in"
+      },
+      "trigger": {
+       "kind": "row_created",
+       "sheet": "absences"
+      },
+      "condition": {
+       "op": "or",
+       "args": [
+        {
+         "op": "empty",
+         "args": [
+          {
+           "col": "reason"
+          }
+         ]
+        },
+        {
+         "op": "eq",
+         "args": [
+          {
+           "col": "reason"
+          },
+          "not_known"
+         ]
+        }
+       ]
+      },
+      "actions": [
+       {
+        "kind": "ask_person",
+        "column": "class_teacher",
+        "via": "section",
+        "until": "parents_called_on",
+        "label": "Call the parents"
+       }
+      ],
+      "enabled": true
+     }
+    ],
+    "later": [
+     "Days absent this year on each student"
+    ]
+   }
+  },
+  {
+   "key": "exams",
+   "id": "@app:exams",
+   "version": 1,
+   "file": {
+    "name": "Exams and report cards",
+    "icon": "award",
+    "description": "The year's exams, and report cards with marks and grades per subject",
+    "sheets": [
+     {
+      "id": "report_cards",
+      "name": "Report cards",
+      "kind": "list",
+      "row": {
+       "one": "report card",
+       "many": "report cards"
+      },
+      "addAction": "New report card",
+      "titleColumn": "student",
+      "sort": {
+       "column": "status",
+       "dir": "asc"
+      },
+      "columns": [
+       {
+        "id": "student",
+        "name": "Student",
+        "type": "link",
+        "required": true,
+        "link": {
+         "capability": "@app:students",
+         "sheet": "students"
+        }
+       },
+       {
+        "id": "section",
+        "name": "Section",
+        "type": "link",
+        "link": {
+         "capability": "@app:students",
+         "sheet": "classes",
+         "pick": true
+        },
+        "required": true
+       },
+       {
+        "id": "class_teacher",
+        "name": "Class teacher",
+        "type": "person",
+        "required": true,
+        "default": {
+         "kind": "creator"
+        }
+       },
+       {
+        "id": "year",
+        "name": "Year",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "term",
+        "name": "Term",
+        "type": "choice",
+        "required": true,
+        "options": [
+         {
+          "id": "term_1",
+          "name": "Term 1"
+         },
+         {
+          "id": "term_2",
+          "name": "Term 2"
+         }
+        ]
+       },
+       {
+        "id": "working_days",
+        "name": "Working days",
+        "type": "number",
+        "min": 0
+       },
+       {
+        "id": "days_present",
+        "name": "Days present",
+        "type": "number",
+        "min": 0
+       },
+       {
+        "id": "marks",
+        "name": "Marks",
+        "type": "computed",
+        "result": "number",
+        "expr": {
+         "sumOf": {
+          "sheet": "marks",
+          "column": "total",
+          "by": "report_card"
+         }
+        }
+       },
+       {
+        "id": "out_of",
+        "name": "Out of",
+        "type": "computed",
+        "result": "number",
+        "expr": {
+         "sumOf": {
+          "sheet": "marks",
+          "column": "out_of",
+          "by": "report_card"
+         }
+        }
+       },
+       {
+        "id": "remarks",
+        "name": "Class teacher's remarks",
+        "type": "long_text"
+       },
+       {
+        "id": "status",
+        "name": "Status",
+        "type": "step"
+       }
+      ],
+      "steps": [
+       {
+        "id": "draft",
+        "name": "Draft",
+        "start": true,
+        "tone": "grey"
+       },
+       {
+        "id": "checked",
+        "name": "Ready to check",
+        "tone": "yellow",
+        "button": "Send to the principal"
+       },
+       {
+        "id": "issued",
+        "name": "Issued",
+        "end": "final",
+        "tone": "done",
+        "button": "Issue"
+       }
+      ],
+      "checks": [
+       {
+        "id": "student_in_section",
+        "name": "The student is in this section",
+        "condition": {
+         "op": "eq",
+         "args": [
+          {
+           "col": "section",
+           "via": "student"
+          },
+          {
+           "col": "section"
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "marks",
+      "name": "Marks",
+      "kind": "list",
+      "row": {
+       "one": "subject",
+       "many": "subjects"
+      },
+      "titleColumn": "subject",
+      "columns": [
+       {
+        "id": "report_card",
+        "name": "Report card",
+        "type": "link",
+        "required": true,
+        "link": {
+         "sheet": "report_cards"
+        }
+       },
+       {
+        "id": "subject",
+        "name": "Subject",
+        "type": "choice",
+        "required": true,
+        "options": [
+         {
+          "id": "english",
+          "name": "English"
+         },
+         {
+          "id": "hindi",
+          "name": "Hindi"
+         },
+         {
+          "id": "third_language",
+          "name": "Third language"
+         },
+         {
+          "id": "mathematics",
+          "name": "Mathematics"
+         },
+         {
+          "id": "science",
+          "name": "Science"
+         },
+         {
+          "id": "social_science",
+          "name": "Social Science"
+         },
+         {
+          "id": "computers",
+          "name": "Computer Applications"
+         },
+         {
+          "id": "evs",
+          "name": "Environmental Studies"
+         },
+         {
+          "id": "art",
+          "name": "Art Education"
+         },
+         {
+          "id": "health",
+          "name": "Health and Physical Education"
+         }
+        ]
+       },
+       {
+        "id": "internal",
+        "name": "Internal assessment (20)",
+        "type": "number",
+        "min": 0,
+        "max": 20
+       },
+       {
+        "id": "exam",
+        "name": "Exam (80)",
+        "type": "number",
+        "min": 0,
+        "max": 80
+       },
+       {
+        "id": "total",
+        "name": "Total",
+        "type": "computed",
+        "result": "number",
+        "expr": {
+         "op": "add",
+         "args": [
+          {
+           "col": "internal"
+          },
+          {
+           "col": "exam"
+          }
+         ]
+        }
+       },
+       {
+        "id": "out_of",
+        "name": "Out of",
+        "type": "computed",
+        "result": "number",
+        "expr": 100
+       },
+       {
+        "id": "grade",
+        "name": "Grade",
+        "type": "computed",
+        "result": "text",
+        "expr": {
+         "op": "if",
+         "args": [
+          {
+           "op": "gt",
+           "args": [
+            {
+             "col": "total"
+            },
+            90
+           ]
+          },
+          "A1",
+          {
+           "op": "if",
+           "args": [
+            {
+             "op": "gt",
+             "args": [
+              {
+               "col": "total"
+              },
+              80
+             ]
+            },
+            "A2",
+            {
+             "op": "if",
+             "args": [
+              {
+               "op": "gt",
+               "args": [
+                {
+                 "col": "total"
+                },
+                70
+               ]
+              },
+              "B1",
+              {
+               "op": "if",
+               "args": [
+                {
+                 "op": "gt",
+                 "args": [
+                  {
+                   "col": "total"
+                  },
+                  60
+                 ]
+                },
+                "B2",
+                {
+                 "op": "if",
+                 "args": [
+                  {
+                   "op": "gt",
+                   "args": [
+                    {
+                     "col": "total"
+                    },
+                    50
+                   ]
+                  },
+                  "C1",
+                  {
+                   "op": "if",
+                   "args": [
+                    {
+                     "op": "gt",
+                     "args": [
+                      {
+                       "col": "total"
+                      },
+                      40
+                     ]
+                    },
+                    "C2",
+                    {
+                     "op": "if",
+                     "args": [
+                      {
+                       "op": "gte",
+                       "args": [
+                        {
+                         "col": "total"
+                        },
+                        33
+                       ]
+                      },
+                      "D",
+                      "E"
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ],
+      "addAction": "Add a subject",
+      "form": {
+       "tabs": [
+        {
+         "name": "Marks",
+         "sections": [
+          {
+           "name": null,
+           "columns": [
+            "report_card",
+            "subject",
+            "internal",
+            "exam"
+           ]
+          }
+         ]
+        }
+       ],
+       "quick": [
+        "subject",
+        "internal",
+        "exam"
+       ]
+      }
+     },
+     {
+      "id": "exams",
+      "name": "Exams",
+      "kind": "list",
+      "row": {
+       "one": "exam",
+       "many": "exams"
+      },
+      "addAction": "New exam",
+      "titleColumn": "subject",
+      "sort": {
+       "column": "date",
+       "dir": "asc"
+      },
+      "columns": [
+       {
+        "id": "subject",
+        "name": "Subject",
+        "type": "choice",
+        "required": true,
+        "options": [
+         {
+          "id": "english",
+          "name": "English"
+         },
+         {
+          "id": "hindi",
+          "name": "Hindi"
+         },
+         {
+          "id": "third_language",
+          "name": "Third language"
+         },
+         {
+          "id": "mathematics",
+          "name": "Mathematics"
+         },
+         {
+          "id": "science",
+          "name": "Science"
+         },
+         {
+          "id": "social_science",
+          "name": "Social Science"
+         },
+         {
+          "id": "computers",
+          "name": "Computer Applications"
+         },
+         {
+          "id": "evs",
+          "name": "Environmental Studies"
+         },
+         {
+          "id": "art",
+          "name": "Art Education"
+         },
+         {
+          "id": "health",
+          "name": "Health and Physical Education"
+         }
+        ]
+       },
+       {
+        "id": "class",
+        "name": "Class",
+        "type": "link",
+        "required": true,
+        "link": {
+         "capability": "@app:students",
+         "sheet": "classes",
+         "pick": true
+        }
+       },
+       {
+        "id": "term",
+        "name": "Term",
+        "type": "choice",
+        "required": true,
+        "options": [
+         {
+          "id": "term_1",
+          "name": "Term 1"
+         },
+         {
+          "id": "term_2",
+          "name": "Term 2"
+         }
+        ]
+       },
+       {
+        "id": "kind",
+        "name": "Kind",
+        "type": "choice",
+        "required": true,
+        "options": [
+         {
+          "id": "periodic",
+          "name": "Periodic test"
+         },
+         {
+          "id": "half_yearly",
+          "name": "Half-yearly exam"
+         },
+         {
+          "id": "annual",
+          "name": "Annual exam"
+         }
+        ]
+       },
+       {
+        "id": "date",
+        "name": "Date",
+        "type": "date",
+        "required": true
+       },
+       {
+        "id": "max_marks",
+        "name": "Maximum marks",
+        "type": "number",
+        "min": 1
+       },
+       {
+        "id": "teacher",
+        "name": "Teacher",
+        "type": "person"
+       }
+      ]
+     }
+    ],
+    "roles": [
+     {
+      "id": "principal",
+      "name": "Principal",
+      "members": {
+       "kind": "people",
+       "people": [
+        "@slot:principal"
+       ]
+      },
+      "can": [
+       "see",
+       "add",
+       "edit",
+       "move_steps"
+      ],
+      "scope": "all"
+     },
+     {
+      "id": "teachers",
+      "name": "Teachers",
+      "members": {
+       "kind": "people",
+       "people": [
+        "@slot:teachers"
+       ]
+      },
+      "can": [
+       "see",
+       "add",
+       "edit"
+      ],
+      "sheets": [
+       "exams",
+       "report_cards",
+       "marks"
+      ],
+      "scope": "all"
+     },
+     {
+      "id": "class_teachers",
+      "name": "Class teachers",
+      "members": {
+       "kind": "everyone"
+      },
+      "can": [
+       "see",
+       "add",
+       "edit",
+       "move_steps"
+      ],
+      "moveFrom": [
+       "draft"
+      ],
+      "sheets": [
+       "report_cards",
+       "marks"
+      ],
+      "scope": "own",
+      "scopeColumns": {
+       "report_cards": {
+        "column": "class_teacher"
+       },
+       "marks": {
+        "column": "class_teacher",
+        "via": "report_card"
+       }
+      }
+     }
+    ],
+    "rules": [
+     {
+      "id": "to_principal",
+      "text": "A report card ready to check waits on the principal to issue it.",
+      "reading": {
+       "when": "A report card is sent to the principal",
+       "then": "It waits on the principal to issue it"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "report_cards",
+       "step": "checked"
+      },
+      "actions": [
+       {
+        "kind": "ask_person",
+        "person": "@slot:principal",
+        "step": "checked",
+        "label": "Check and issue"
+       }
+      ],
+      "enabled": true
+     }
+    ],
+    "later": [
+     "The Holistic Progress Card for the middle stage, once CBSE notifies it",
+     "Co-scholastic grades (work education, art, health)"
+    ]
+   }
+  },
+  {
+   "key": "fees",
+   "id": "@app:fees",
+   "version": 1,
+   "file": {
+    "name": "Fees",
+    "icon": "indian-rupee",
+    "description": "Fee structures, each student's fee card, payments and concessions",
+    "sheets": [
+     {
+      "id": "structures",
+      "name": "Fee structures",
+      "kind": "dated",
+      "dated": {
+       "key": "class",
+       "from": "from",
+       "until": "until"
+      },
+      "row": {
+       "one": "fee structure",
+       "many": "fee structures"
+      },
+      "addAction": "New fee structure",
+      "titleColumn": "class",
+      "columns": [
+       {
+        "id": "class",
+        "name": "Class",
+        "type": "link",
+        "required": true,
+        "link": {
+         "capability": "@app:students",
+         "sheet": "classes",
+         "pick": true
+        }
+       },
+       {
+        "id": "from",
+        "name": "From",
+        "type": "date",
+        "required": true
+       },
+       {
+        "id": "until",
+        "name": "Until",
+        "type": "date"
+       },
+       {
+        "id": "tuition",
+        "name": "Tuition for the year",
+        "type": "money",
+        "required": true
+       },
+       {
+        "id": "annual",
+        "name": "Annual charges",
+        "type": "money",
+        "default": {
+         "kind": "value",
+         "value": 0
+        }
+       },
+       {
+        "id": "development",
+        "name": "Development fee",
+        "type": "money",
+        "default": {
+         "kind": "value",
+         "value": 0
+        }
+       },
+       {
+        "id": "activities",
+        "name": "Activities and computers",
+        "type": "money",
+        "default": {
+         "kind": "value",
+         "value": 0
+        }
+       },
+       {
+        "id": "total",
+        "name": "Fee for the year",
+        "type": "computed",
+        "result": "money",
+        "expr": {
+         "op": "add",
+         "args": [
+          {
+           "col": "tuition"
+          },
+          {
+           "op": "add",
+           "args": [
+            {
+             "col": "annual"
+            },
+            {
+             "op": "add",
+             "args": [
+              {
+               "col": "development"
+              },
+              {
+               "col": "activities"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       },
+       {
+        "id": "due_1",
+        "name": "First instalment due",
+        "type": "date",
+        "required": true
+       },
+       {
+        "id": "due_2",
+        "name": "Second instalment due",
+        "type": "date",
+        "required": true
+       },
+       {
+        "id": "due_3",
+        "name": "Third instalment due",
+        "type": "date",
+        "required": true
+       },
+       {
+        "id": "due_4",
+        "name": "Fourth instalment due",
+        "type": "date",
+        "required": true
+       }
+      ],
+      "form": {
+       "tabs": [
+        {
+         "name": "Fees",
+         "sections": [
+          {
+           "name": null,
+           "columns": [
+            "class",
+            "from",
+            "tuition",
+            "annual",
+            "development",
+            "activities"
+           ]
+          }
+         ]
+        },
+        {
+         "name": "Instalments",
+         "sections": [
+          {
+           "name": null,
+           "columns": [
+            "due_1",
+            "due_2",
+            "due_3",
+            "due_4"
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "id": "cards",
+      "name": "Fee cards",
+      "kind": "list",
+      "row": {
+       "one": "fee card",
+       "many": "fee cards"
+      },
+      "addAction": "New fee card",
+      "titleColumn": "student",
+      "columns": [
+       {
+        "id": "student",
+        "name": "Student",
+        "type": "link",
+        "required": true,
+        "link": {
+         "capability": "@app:students",
+         "sheet": "students"
+        }
+       },
+       {
+        "id": "class",
+        "name": "Class",
+        "type": "link",
+        "required": true,
+        "link": {
+         "capability": "@app:students",
+         "sheet": "classes",
+         "pick": true
+        }
+       },
+       {
+        "id": "year_from",
+        "name": "Year from",
+        "type": "date",
+        "required": true,
+        "default": {
+         "kind": "today"
+        }
+       },
+       {
+        "id": "year_fee",
+        "name": "Fee for the year",
+        "type": "computed",
+        "result": "money",
+        "expr": {
+         "inForce": {
+          "sheet": "structures",
+          "is": "class",
+          "on": "year_from",
+          "value": "total"
+         }
+        }
+       },
+       {
+        "id": "owing",
+        "name": "Owing",
+        "type": "computed",
+        "result": "money",
+        "expr": {
+         "balanceOf": {
+          "sheet": "entries"
+         }
+        }
+       },
+       {
+        "id": "due_now",
+        "name": "Due by now",
+        "type": "computed",
+        "result": "money",
+        "expr": {
+         "op": "div",
+         "args": [
+          {
+           "op": "mul",
+           "args": [
+            {
+             "col": "year_fee"
+            },
+            {
+             "op": "add",
+             "args": [
+              {
+               "op": "if",
+               "args": [
+                {
+                 "op": "lte",
+                 "args": [
+                  {
+                   "inForce": {
+                    "sheet": "structures",
+                    "is": "class",
+                    "on": "year_from",
+                    "value": "due_1"
+                   }
+                  },
+                  {
+                   "ref": "today"
+                  }
+                 ]
+                },
+                1,
+                0
+               ]
+              },
+              {
+               "op": "add",
+               "args": [
+                {
+                 "op": "if",
+                 "args": [
+                  {
+                   "op": "lte",
+                   "args": [
+                    {
+                     "inForce": {
+                      "sheet": "structures",
+                      "is": "class",
+                      "on": "year_from",
+                      "value": "due_2"
+                     }
+                    },
+                    {
+                     "ref": "today"
+                    }
+                   ]
+                  },
+                  1,
+                  0
+                 ]
+                },
+                {
+                 "op": "add",
+                 "args": [
+                  {
+                   "op": "if",
+                   "args": [
+                    {
+                     "op": "lte",
+                     "args": [
+                      {
+                       "inForce": {
+                        "sheet": "structures",
+                        "is": "class",
+                        "on": "year_from",
+                        "value": "due_3"
+                       }
+                      },
+                      {
+                       "ref": "today"
+                      }
+                     ]
+                    },
+                    1,
+                    0
+                   ]
+                  },
+                  {
+                   "op": "if",
+                   "args": [
+                    {
+                     "op": "lte",
+                     "args": [
+                      {
+                       "inForce": {
+                        "sheet": "structures",
+                        "is": "class",
+                        "on": "year_from",
+                        "value": "due_4"
+                       }
+                      },
+                      {
+                       "ref": "today"
+                      }
+                     ]
+                    },
+                    1,
+                    0
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          4
+         ]
+        }
+       },
+       {
+        "id": "overdue",
+        "name": "Overdue",
+        "type": "computed",
+        "result": "money",
+        "expr": {
+         "op": "sub",
+         "args": [
+          {
+           "col": "owing"
+          },
+          {
+           "op": "sub",
+           "args": [
+            {
+             "col": "year_fee"
+            },
+            {
+             "col": "due_now"
+            }
+           ]
+          }
+         ]
+        }
+       },
+       {
+        "id": "last_due",
+        "name": "Last due date",
+        "type": "computed",
+        "result": "date",
+        "expr": {
+         "op": "if",
+         "args": [
+          {
+           "op": "lte",
+           "args": [
+            {
+             "inForce": {
+              "sheet": "structures",
+              "is": "class",
+              "on": "year_from",
+              "value": "due_4"
+             }
+            },
+            {
+             "ref": "today"
+            }
+           ]
+          },
+          {
+           "inForce": {
+            "sheet": "structures",
+            "is": "class",
+            "on": "year_from",
+            "value": "due_4"
+           }
+          },
+          {
+           "op": "if",
+           "args": [
+            {
+             "op": "lte",
+             "args": [
+              {
+               "inForce": {
+                "sheet": "structures",
+                "is": "class",
+                "on": "year_from",
+                "value": "due_3"
+               }
+              },
+              {
+               "ref": "today"
+              }
+             ]
+            },
+            {
+             "inForce": {
+              "sheet": "structures",
+              "is": "class",
+              "on": "year_from",
+              "value": "due_3"
+             }
+            },
+            {
+             "op": "if",
+             "args": [
+              {
+               "op": "lte",
+               "args": [
+                {
+                 "inForce": {
+                  "sheet": "structures",
+                  "is": "class",
+                  "on": "year_from",
+                  "value": "due_2"
+                 }
+                },
+                {
+                 "ref": "today"
+                }
+               ]
+              },
+              {
+               "inForce": {
+                "sheet": "structures",
+                "is": "class",
+                "on": "year_from",
+                "value": "due_2"
+               }
+              },
+              {
+               "op": "if",
+               "args": [
+                {
+                 "op": "lte",
+                 "args": [
+                  {
+                   "inForce": {
+                    "sheet": "structures",
+                    "is": "class",
+                    "on": "year_from",
+                    "value": "due_1"
+                   }
+                  },
+                  {
+                   "ref": "today"
+                  }
+                 ]
+                },
+                {
+                 "inForce": {
+                  "sheet": "structures",
+                  "is": "class",
+                  "on": "year_from",
+                  "value": "due_1"
+                 }
+                },
+                null
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ],
+      "checks": [
+       {
+        "id": "class_of_student",
+        "name": "The student is in this class",
+        "condition": {
+         "op": "eq",
+         "args": [
+          {
+           "col": "class",
+           "via": "student"
+          },
+          {
+           "col": "class"
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "entries",
+      "name": "Fee entries",
+      "kind": "ledger",
+      "ledger": {
+       "account": "card",
+       "amount": "amount",
+       "balance": "after",
+       "reverses": "reverses"
+      },
+      "row": {
+       "one": "entry",
+       "many": "entries"
+      },
+      "addAction": "New entry",
+      "titleColumn": "entry",
+      "columns": [
+       {
+        "id": "entry",
+        "name": "Entry",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "card",
+        "name": "Fee card",
+        "type": "link",
+        "required": true,
+        "link": {
+         "sheet": "cards"
+        }
+       },
+       {
+        "id": "amount",
+        "name": "Amount",
+        "type": "money",
+        "required": true
+       },
+       {
+        "id": "on",
+        "name": "On",
+        "type": "date",
+        "default": {
+         "kind": "today"
+        }
+       },
+       {
+        "id": "reverses",
+        "name": "Reverses",
+        "type": "link",
+        "link": {
+         "sheet": "entries"
+        }
+       },
+       {
+        "id": "after",
+        "name": "Owing after",
+        "type": "money"
+       }
+      ]
+     },
+     {
+      "id": "payments",
+      "name": "Payments",
+      "kind": "list",
+      "row": {
+       "one": "payment",
+       "many": "payments"
+      },
+      "addAction": "Record a payment",
+      "titleColumn": "receipt_no",
+      "sort": {
+       "column": "paid_on",
+       "dir": "desc"
+      },
+      "columns": [
+       {
+        "id": "receipt_no",
+        "name": "Receipt number",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "card",
+        "name": "Fee card",
+        "type": "link",
+        "required": true,
+        "link": {
+         "sheet": "cards"
+        }
+       },
+       {
+        "id": "amount",
+        "name": "Amount",
+        "type": "money",
+        "required": true
+       },
+       {
+        "id": "paid_on",
+        "name": "Paid on",
+        "type": "date",
+        "required": true,
+        "default": {
+         "kind": "today"
+        }
+       },
+       {
+        "id": "mode",
+        "name": "Paid by",
+        "type": "choice",
+        "required": true,
+        "options": [
+         {
+          "id": "upi",
+          "name": "UPI"
+         },
+         {
+          "id": "cash",
+          "name": "Cash"
+         },
+         {
+          "id": "card",
+          "name": "Card"
+         },
+         {
+          "id": "cheque",
+          "name": "Cheque"
+         },
+         {
+          "id": "bank",
+          "name": "Bank transfer"
+         }
+        ]
+       },
+       {
+        "id": "reference",
+        "name": "Reference",
+        "type": "text"
+       },
+       {
+        "id": "received_by",
+        "name": "Received by",
+        "type": "person",
+        "default": {
+         "kind": "creator"
+        }
+       }
+      ],
+      "checks": [
+       {
+        "id": "not_more",
+        "name": "Not more than what's owing",
+        "condition": {
+         "op": "lte",
+         "args": [
+          {
+           "col": "amount"
+          },
+          {
+           "col": "owing",
+           "via": "card"
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "concessions",
+      "name": "Concessions",
+      "kind": "list",
+      "row": {
+       "one": "concession",
+       "many": "concessions"
+      },
+      "addAction": "Ask for a concession",
+      "titleColumn": "card",
+      "columns": [
+       {
+        "id": "card",
+        "name": "Fee card",
+        "type": "link",
+        "required": true,
+        "link": {
+         "sheet": "cards"
+        }
+       },
+       {
+        "id": "amount",
+        "name": "Amount",
+        "type": "money",
+        "required": true
+       },
+       {
+        "id": "reason",
+        "name": "Reason",
+        "type": "choice",
+        "required": true,
+        "options": [
+         {
+          "id": "sibling",
+          "name": "Sibling in the school"
+         },
+         {
+          "id": "staff",
+          "name": "Child of staff"
+         },
+         {
+          "id": "merit",
+          "name": "Merit"
+         },
+         {
+          "id": "need",
+          "name": "Family's need"
+         },
+         {
+          "id": "other",
+          "name": "Other"
+         }
+        ]
+       },
+       {
+        "id": "note",
+        "name": "Note",
+        "type": "long_text"
+       },
+       {
+        "id": "asked_by",
+        "name": "Asked by",
+        "type": "person",
+        "default": {
+         "kind": "creator"
+        }
+       },
+       {
+        "id": "status",
+        "name": "Status",
+        "type": "step"
+       }
+      ],
+      "steps": [
+       {
+        "id": "requested",
+        "name": "Requested",
+        "start": true,
+        "tone": "yellow"
+       },
+       {
+        "id": "approved",
+        "name": "Approved",
+        "end": "final",
+        "tone": "done",
+        "moveIn": "not_submitter",
+        "button": "Approve"
+       },
+       {
+        "id": "declined",
+        "name": "Declined",
+        "end": "exit",
+        "tone": "grey",
+        "moveIn": "not_submitter",
+        "button": "Decline"
+       }
+      ],
+      "checks": [
+       {
+        "id": "not_more",
+        "name": "Not more than what's owing",
+        "condition": {
+         "op": "lte",
+         "args": [
+          {
+           "col": "amount"
+          },
+          {
+           "col": "owing",
+           "via": "card"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "roles": [
+     {
+      "id": "accountant",
+      "name": "Accountant",
+      "members": {
+       "kind": "people",
+       "people": [
+        "@slot:accountant"
+       ]
+      },
+      "can": [
+       "see",
+       "add",
+       "edit"
+      ],
+      "scope": "all"
+     },
+     {
+      "id": "principal",
+      "name": "Principal",
+      "members": {
+       "kind": "people",
+       "people": [
+        "@slot:principal"
+       ]
+      },
+      "can": [
+       "see",
+       "move_steps"
+      ],
+      "scope": "all"
+     }
+    ],
+    "rules": [
+     {
+      "id": "charge_year",
+      "text": "A new fee card is charged the fee for the year.",
+      "reading": {
+       "when": "A fee card is added",
+       "then": "The fee for the year is added to what's owing"
+      },
+      "trigger": {
+       "kind": "row_created",
+       "sheet": "cards"
+      },
+      "condition": {
+       "op": "not",
+       "args": [
+        {
+         "op": "empty",
+         "args": [
+          {
+           "col": "year_fee"
+          }
+         ]
+        }
+       ]
+      },
+      "actions": [
+       {
+        "kind": "create_row_in",
+        "target": {
+         "sheet": "entries"
+        },
+        "map": {
+         "entry": "Fee for the year",
+         "card": {
+          "ref": "row"
+         },
+         "amount": {
+          "col": "year_fee"
+         },
+         "on": {
+          "col": "year_from"
+         }
+        }
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "payment",
+      "text": "A payment lowers what's owing on the fee card.",
+      "reading": {
+       "when": "A payment is recorded",
+       "then": "Its amount is taken off what's owing"
+      },
+      "trigger": {
+       "kind": "row_created",
+       "sheet": "payments"
+      },
+      "actions": [
+       {
+        "kind": "create_row_in",
+        "target": {
+         "sheet": "entries"
+        },
+        "map": {
+         "entry": "Payment",
+         "card": {
+          "col": "card"
+         },
+         "amount": {
+          "op": "sub",
+          "args": [
+           0,
+           {
+            "col": "amount"
+           }
+          ]
+         },
+         "on": {
+          "col": "paid_on"
+         }
+        }
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "concession_asked",
+      "text": "A concession waits on the principal.",
+      "reading": {
+       "when": "A concession is asked for",
+       "then": "It waits on the principal to approve or decline it"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "concessions",
+       "step": "requested"
+      },
+      "actions": [
+       {
+        "kind": "ask_person",
+        "person": "@slot:principal",
+        "step": "requested",
+        "label": "Approve or decline"
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "concession_approved",
+      "text": "An approved concession lowers what's owing on the fee card.",
+      "reading": {
+       "when": "A concession is approved",
+       "then": "Its amount is taken off what's owing"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "concessions",
+       "step": "approved"
+      },
+      "actions": [
+       {
+        "kind": "create_row_in",
+        "target": {
+         "sheet": "entries"
+        },
+        "map": {
+         "entry": "Concession",
+         "card": {
+          "col": "card"
+         },
+         "amount": {
+          "op": "sub",
+          "args": [
+           0,
+           {
+            "col": "amount"
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "overdue",
+      "text": "A week after each instalment is due, tell the accountant about fee cards with fees overdue.",
+      "reading": {
+       "when": "7 days after an instalment's due date",
+       "then": "If fees are overdue on a fee card, the accountant is told"
+      },
+      "trigger": {
+       "kind": "date_reached",
+       "sheet": "cards",
+       "date": "last_due",
+       "offsetDays": 7
+      },
+      "condition": {
+       "op": "gt",
+       "args": [
+        {
+         "col": "overdue"
+        },
+        0
+       ]
+      },
+      "actions": [
+       {
+        "kind": "notify",
+        "people": [
+         "@slot:accountant"
+        ],
+        "message": "Fees are overdue on a fee card."
+       }
+      ],
+      "enabled": true
+     }
+    ],
+    "later": [
+     "Late fees",
+     "Receipts numbered by Bike",
+     "Fees by transport route"
+    ]
+   }
+  },
+  {
+   "key": "staff_leave",
+   "id": "@app:staff_leave",
+   "version": 1,
+   "file": {
+    "name": "Staff leave",
+    "icon": "calendar-off",
+    "description": "Leave for teachers and staff, and who takes their periods",
+    "sheets": [
+     {
+      "id": "leave",
+      "name": "Leave",
+      "kind": "list",
+      "row": {
+       "one": "leave request",
+       "many": "leave requests"
+      },
+      "addAction": "Ask for leave",
+      "titleColumn": "who",
+      "sort": {
+       "column": "status",
+       "dir": "asc",
+       "then": {
+        "column": "from",
+        "dir": "desc"
+       }
+      },
+      "columns": [
+       {
+        "id": "who",
+        "name": "Who",
+        "type": "person",
+        "required": true,
+        "default": {
+         "kind": "creator"
+        }
+       },
+       {
+        "id": "type",
+        "name": "Type",
+        "type": "choice",
+        "required": true,
+        "options": [
+         {
+          "id": "casual",
+          "name": "Casual leave"
+         },
+         {
+          "id": "earned",
+          "name": "Earned leave"
+         },
+         {
+          "id": "medical",
+          "name": "Medical leave"
+         },
+         {
+          "id": "duty",
+          "name": "On duty"
+         }
+        ]
+       },
+       {
+        "id": "from",
+        "name": "From",
+        "type": "date",
+        "required": true
+       },
+       {
+        "id": "to",
+        "name": "To",
+        "type": "date",
+        "required": true
+       },
+       {
+        "id": "days",
+        "name": "Days",
+        "type": "computed",
+        "result": "number",
+        "expr": {
+         "op": "add",
+         "args": [
+          {
+           "op": "sub",
+           "args": [
+            {
+             "col": "to"
+            },
+            {
+             "col": "from"
+            }
+           ]
+          },
+          1
+         ]
+        }
+       },
+       {
+        "id": "reason",
+        "name": "Reason",
+        "type": "long_text"
+       },
+       {
+        "id": "status",
+        "name": "Status",
+        "type": "step"
+       }
+      ],
+      "steps": [
+       {
+        "id": "requested",
+        "name": "Requested",
+        "start": true,
+        "tone": "yellow"
+       },
+       {
+        "id": "approved",
+        "name": "Approved",
+        "end": "final",
+        "tone": "done",
+        "moveIn": "not_submitter",
+        "button": "Approve"
+       },
+       {
+        "id": "declined",
+        "name": "Declined",
+        "end": "exit",
+        "tone": "grey",
+        "moveIn": "not_submitter",
+        "button": "Decline"
+       }
+      ],
+      "checks": [
+       {
+        "id": "dates",
+        "name": "To is on or after From",
+        "condition": {
+         "op": "gte",
+         "args": [
+          {
+           "col": "to"
+          },
+          {
+           "col": "from"
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "substitutions",
+      "name": "Substitutions",
+      "kind": "list",
+      "row": {
+       "one": "substitution",
+       "many": "substitutions"
+      },
+      "addAction": "New substitution",
+      "titleColumn": "section",
+      "sort": {
+       "column": "date",
+       "dir": "desc"
+      },
+      "columns": [
+       {
+        "id": "section",
+        "name": "Section",
+        "type": "link",
+        "required": true,
+        "link": {
+         "capability": "@app:students",
+         "sheet": "classes",
+         "pick": true
+        }
+       },
+       {
+        "id": "date",
+        "name": "Date",
+        "type": "date",
+        "required": true
+       },
+       {
+        "id": "period",
+        "name": "Period",
+        "type": "choice",
+        "required": true,
+        "options": [
+         {
+          "id": "p1",
+          "name": "1"
+         },
+         {
+          "id": "p2",
+          "name": "2"
+         },
+         {
+          "id": "p3",
+          "name": "3"
+         },
+         {
+          "id": "p4",
+          "name": "4"
+         },
+         {
+          "id": "p5",
+          "name": "5"
+         },
+         {
+          "id": "p6",
+          "name": "6"
+         },
+         {
+          "id": "p7",
+          "name": "7"
+         },
+         {
+          "id": "p8",
+          "name": "8"
+         }
+        ]
+       },
+       {
+        "id": "absent",
+        "name": "In place of",
+        "type": "person",
+        "required": true
+       },
+       {
+        "id": "substitute",
+        "name": "Substitute",
+        "type": "person",
+        "required": true
+       },
+       {
+        "id": "leave",
+        "name": "Leave",
+        "type": "link",
+        "link": {
+         "sheet": "leave",
+         "pick": true
+        }
+       },
+       {
+        "id": "note",
+        "name": "Note",
+        "type": "text"
+       }
+      ]
+     }
+    ],
+    "roles": [
+     {
+      "id": "principal",
+      "name": "Principal",
+      "members": {
+       "kind": "people",
+       "people": [
+        "@slot:principal"
+       ]
+      },
+      "can": [
+       "see",
+       "add",
+       "edit",
+       "move_steps"
+      ],
+      "scope": "all"
+     },
+     {
+      "id": "office",
+      "name": "Office",
+      "members": {
+       "kind": "people",
+       "people": [
+        "@slot:office"
+       ]
+      },
+      "can": [
+       "see",
+       "add",
+       "edit"
+      ],
+      "sheets": [
+       "substitutions"
+      ],
+      "scope": "all"
+     },
+     {
+      "id": "office_leave",
+      "name": "Office (leave)",
+      "members": {
+       "kind": "people",
+       "people": [
+        "@slot:office"
+       ]
+      },
+      "can": [
+       "see"
+      ],
+      "sheets": [
+       "leave"
+      ],
+      "scope": "all"
+     },
+     {
+      "id": "everyone",
+      "name": "Everyone",
+      "members": {
+       "kind": "everyone"
+      },
+      "can": [
+       "see",
+       "add"
+      ],
+      "sheets": [
+       "leave"
+      ],
+      "scope": "own",
+      "scopeColumns": {
+       "leave": {
+        "column": "who"
+       }
+      },
+      "view": {
+       "sheet": "leave",
+       "line": "Your leave",
+       "columns": [
+        {
+         "column": "from",
+         "name": "Dates",
+         "to": "to"
+        },
+        {
+         "column": "days"
+        },
+        {
+         "column": "type"
+        },
+        {
+         "column": "status"
+        }
+       ],
+       "form": [
+        "type",
+        [
+         "from",
+         "to"
+        ],
+        "reason"
+       ]
+      }
+     },
+     {
+      "id": "substitutes",
+      "name": "Substitutes",
+      "members": {
+       "kind": "everyone"
+      },
+      "can": [
+       "see"
+      ],
+      "sheets": [
+       "substitutions"
+      ],
+      "scope": "own",
+      "scopeColumns": {
+       "substitutions": {
+        "column": "substitute"
+       }
+      }
+     }
+    ],
+    "rules": [
+     {
+      "id": "to_principal",
+      "text": "Leave waits on the principal.",
+      "reading": {
+       "when": "Leave is asked for",
+       "then": "It waits on the principal to approve or decline it"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "leave",
+       "step": "requested"
+      },
+      "actions": [
+       {
+        "kind": "ask_person",
+        "person": "@slot:principal",
+        "step": "requested",
+        "label": "Approve or decline"
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "told",
+      "text": "When leave is approved, tell the person and the office.",
+      "reading": {
+       "when": "Leave is approved",
+       "then": "The person and the office are told"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "leave",
+       "step": "approved"
+      },
+      "actions": [
+       {
+        "kind": "notify",
+        "columns": [
+         "who"
+        ],
+        "people": [
+         "@slot:office"
+        ],
+        "message": "Leave was approved."
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "substitute",
+      "text": "Tell a substitute about the period they take.",
+      "reading": {
+       "when": "A substitution is added",
+       "then": "The substitute is told"
+      },
+      "trigger": {
+       "kind": "row_created",
+       "sheet": "substitutions"
+      },
+      "actions": [
+       {
+        "kind": "notify",
+        "columns": [
+         "substitute"
+        ],
+        "message": "You're taking a period as a substitute."
+       }
+      ],
+      "enabled": true
+     }
+    ],
+    "later": [
+     "Leave balances per year",
+     "Leave declined told to the person"
+    ]
+   }
+  },
+  {
+   "key": "students",
+   "id": "@app:students",
+   "version": 1,
+   "file": {
+    "name": "Classes and students",
+    "icon": "graduation-cap",
+    "description": "Classes and sections, students and transfer certificates",
+    "sheets": [
+     {
+      "id": "classes",
+      "name": "Classes and sections",
+      "kind": "tree",
+      "tree": {
+       "parent": "parent"
+      },
+      "row": {
+       "one": "class or section",
+       "many": "classes and sections"
+      },
+      "addAction": "New class or section",
+      "titleColumn": "name",
+      "columns": [
+       {
+        "id": "name",
+        "name": "Name",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "parent",
+        "name": "Class",
+        "type": "link",
+        "link": {
+         "sheet": "classes"
+        }
+       },
+       {
+        "id": "class_teacher",
+        "name": "Class teacher",
+        "type": "person"
+       },
+       {
+        "id": "room",
+        "name": "Room",
+        "type": "text"
+       }
+      ]
+     },
+     {
+      "id": "students",
+      "name": "Students",
+      "kind": "list",
+      "row": {
+       "one": "student",
+       "many": "students"
+      },
+      "addAction": "New student",
+      "titleColumn": "name",
+      "sort": {
+       "column": "name",
+       "dir": "asc"
+      },
+      "columns": [
+       {
+        "id": "name",
+        "name": "Name",
+        "type": "text",
+        "required": true
+       },
+       {
+        "id": "admission_no",
+        "name": "Admission number",
+        "type": "text"
+       },
+       {
+        "id": "class",
+        "name": "Class",
+        "type": "link",
+        "required": true,
+        "link": {
+         "sheet": "classes",
+         "pick": true
+        }
+       },
+       {
+        "id": "section",
+        "name": "Section",
+        "type": "link",
+        "link": {
+         "sheet": "classes",
+         "pick": true
+        }
+       },
+       {
+        "id": "roll_no",
+        "name": "Roll number",
+        "type": "number",
+        "min": 1
+       },
+       {
+        "id": "dob",
+        "name": "Date of birth",
+        "type": "date",
+        "required": true
+       },
+       {
+        "id": "gender",
+        "name": "Gender",
+        "type": "choice",
+        "options": [
+         {
+          "id": "girl",
+          "name": "Girl"
+         },
+         {
+          "id": "boy",
+          "name": "Boy"
+         },
+         {
+          "id": "other",
+          "name": "Other"
+         }
+        ]
+       },
+       {
+        "id": "admitted_on",
+        "name": "Admitted on",
+        "type": "date",
+        "default": {
+         "kind": "today"
+        }
+       },
+       {
+        "id": "house",
+        "name": "House",
+        "type": "choice",
+        "options": [
+         {
+          "id": "red",
+          "name": "Red"
+         },
+         {
+          "id": "blue",
+          "name": "Blue"
+         },
+         {
+          "id": "green",
+          "name": "Green"
+         },
+         {
+          "id": "yellow",
+          "name": "Yellow"
+         }
+        ]
+       },
+       {
+        "id": "left_on",
+        "name": "Left on",
+        "type": "date"
+       },
+       {
+        "id": "father",
+        "name": "Father's name",
+        "type": "text"
+       },
+       {
+        "id": "mother",
+        "name": "Mother's name",
+        "type": "text"
+       },
+       {
+        "id": "guardian",
+        "name": "Guardian's name",
+        "type": "text"
+       },
+       {
+        "id": "phone",
+        "name": "Phone",
+        "type": "phone",
+        "required": true
+       },
+       {
+        "id": "other_phone",
+        "name": "Other phone",
+        "type": "phone"
+       },
+       {
+        "id": "email",
+        "name": "Email",
+        "type": "email"
+       },
+       {
+        "id": "address",
+        "name": "Address",
+        "type": "long_text"
+       },
+       {
+        "id": "nationality",
+        "name": "Nationality",
+        "type": "text",
+        "default": {
+         "kind": "value",
+         "value": "Indian"
+        }
+       },
+       {
+        "id": "category",
+        "name": "Category",
+        "type": "choice",
+        "options": [
+         {
+          "id": "general",
+          "name": "General"
+         },
+         {
+          "id": "sc",
+          "name": "SC"
+         },
+         {
+          "id": "st",
+          "name": "ST"
+         },
+         {
+          "id": "obc",
+          "name": "OBC"
+         },
+         {
+          "id": "ews",
+          "name": "EWS"
+         }
+        ]
+       },
+       {
+        "id": "apaar_id",
+        "name": "APAAR ID",
+        "type": "text"
+       },
+       {
+        "id": "pen",
+        "name": "PEN (UDISE+)",
+        "type": "text"
+       },
+       {
+        "id": "aadhaar",
+        "name": "Aadhaar number",
+        "type": "text"
+       },
+       {
+        "id": "birth_certificate",
+        "name": "Birth certificate",
+        "type": "file"
+       },
+       {
+        "id": "last_tc",
+        "name": "Transfer certificate from the last school",
+        "type": "file"
+       },
+       {
+        "id": "last_school",
+        "name": "Last school",
+        "type": "text"
+       },
+       {
+        "id": "blood_group",
+        "name": "Blood group",
+        "type": "choice",
+        "options": [
+         {
+          "id": "a_pos",
+          "name": "A+"
+         },
+         {
+          "id": "a_neg",
+          "name": "A−"
+         },
+         {
+          "id": "b_pos",
+          "name": "B+"
+         },
+         {
+          "id": "b_neg",
+          "name": "B−"
+         },
+         {
+          "id": "ab_pos",
+          "name": "AB+"
+         },
+         {
+          "id": "ab_neg",
+          "name": "AB−"
+         },
+         {
+          "id": "o_pos",
+          "name": "O+"
+         },
+         {
+          "id": "o_neg",
+          "name": "O−"
+         }
+        ]
+       },
+       {
+        "id": "allergies",
+        "name": "Allergies",
+        "type": "long_text"
+       },
+       {
+        "id": "medical_notes",
+        "name": "Medical notes",
+        "type": "long_text"
+       },
+       {
+        "id": "emergency_contact",
+        "name": "Emergency contact",
+        "type": "text"
+       },
+       {
+        "id": "emergency_phone",
+        "name": "Emergency phone",
+        "type": "phone"
+       }
+      ],
+      "checks": [
+       {
+        "id": "section_in_class",
+        "name": "The section is in the class",
+        "condition": {
+         "op": "or",
+         "args": [
+          {
+           "op": "empty",
+           "args": [
+            {
+             "col": "section"
+            }
+           ]
+          },
+          {
+           "op": "eq",
+           "args": [
+            {
+             "col": "parent",
+             "via": "section"
+            },
+            {
+             "col": "class"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ],
+      "form": {
+       "tabs": [
+        {
+         "name": "Basics",
+         "sections": [
+          {
+           "name": null,
+           "columns": [
+            "name",
+            "admission_no",
+            "class",
+            "section",
+            "roll_no",
+            "dob",
+            "gender",
+            "admitted_on",
+            "house",
+            "left_on"
+           ]
+          }
+         ]
+        },
+        {
+         "name": "Family",
+         "sections": [
+          {
+           "name": null,
+           "columns": [
+            "father",
+            "mother",
+            "guardian",
+            "phone",
+            "other_phone",
+            "email",
+            "address"
+           ]
+          }
+         ]
+        },
+        {
+         "name": "Documents",
+         "sections": [
+          {
+           "name": null,
+           "columns": [
+            "nationality",
+            "category",
+            "apaar_id",
+            "pen",
+            "aadhaar",
+            "birth_certificate",
+            "last_tc",
+            "last_school"
+           ]
+          }
+         ]
+        },
+        {
+         "name": "Health",
+         "sections": [
+          {
+           "name": null,
+           "columns": [
+            "blood_group",
+            "allergies",
+            "medical_notes",
+            "emergency_contact",
+            "emergency_phone"
+           ]
+          }
+         ]
+        }
+       ],
+       "quick": [
+        "name",
+        "class",
+        "section",
+        "dob",
+        "phone"
+       ]
+      }
+     },
+     {
+      "id": "tcs",
+      "name": "Transfer certificates",
+      "kind": "list",
+      "row": {
+       "one": "transfer certificate",
+       "many": "transfer certificates"
+      },
+      "addAction": "Request a transfer certificate",
+      "titleColumn": "student",
+      "columns": [
+       {
+        "id": "student",
+        "name": "Student",
+        "type": "link",
+        "required": true,
+        "link": {
+         "sheet": "students"
+        }
+       },
+       {
+        "id": "class_last",
+        "name": "Class last studied",
+        "type": "link",
+        "link": {
+         "sheet": "classes",
+         "pick": true
+        }
+       },
+       {
+        "id": "leaving_on",
+        "name": "Date of leaving",
+        "type": "date",
+        "required": true
+       },
+       {
+        "id": "reason",
+        "name": "Reason for leaving",
+        "type": "choice",
+        "required": true,
+        "options": [
+         {
+          "id": "moving",
+          "name": "Family moving"
+         },
+         {
+          "id": "changing",
+          "name": "Changing school"
+         },
+         {
+          "id": "completed",
+          "name": "Completed school"
+         },
+         {
+          "id": "other",
+          "name": "Other"
+         }
+        ]
+       },
+       {
+        "id": "promotion",
+        "name": "Qualified for promotion",
+        "type": "choice",
+        "options": [
+         {
+          "id": "yes",
+          "name": "Yes"
+         },
+         {
+          "id": "no",
+          "name": "No"
+         },
+         {
+          "id": "na",
+          "name": "Not yet decided"
+         }
+        ]
+       },
+       {
+        "id": "dues_paid",
+        "name": "All dues paid",
+        "type": "choice",
+        "options": [
+         {
+          "id": "yes",
+          "name": "Yes"
+         },
+         {
+          "id": "no",
+          "name": "No"
+         }
+        ]
+       },
+       {
+        "id": "working_days",
+        "name": "Working days this year",
+        "type": "number",
+        "min": 0
+       },
+       {
+        "id": "days_present",
+        "name": "Days present",
+        "type": "number",
+        "min": 0
+       },
+       {
+        "id": "conduct",
+        "name": "General conduct",
+        "type": "choice",
+        "options": [
+         {
+          "id": "excellent",
+          "name": "Excellent"
+         },
+         {
+          "id": "very_good",
+          "name": "Very good"
+         },
+         {
+          "id": "good",
+          "name": "Good"
+         },
+         {
+          "id": "satisfactory",
+          "name": "Satisfactory"
+         }
+        ]
+       },
+       {
+        "id": "tc_no",
+        "name": "Certificate number",
+        "type": "text"
+       },
+       {
+        "id": "issued_on",
+        "name": "Issued on",
+        "type": "date"
+       },
+       {
+        "id": "remarks",
+        "name": "Remarks",
+        "type": "long_text"
+       },
+       {
+        "id": "status",
+        "name": "Status",
+        "type": "step"
+       }
+      ],
+      "steps": [
+       {
+        "id": "requested",
+        "name": "Requested",
+        "start": true,
+        "tone": "yellow"
+       },
+       {
+        "id": "issued",
+        "name": "Issued",
+        "end": "final",
+        "tone": "done",
+        "button": "Issue"
+       },
+       {
+        "id": "cancelled",
+        "name": "Cancelled",
+        "end": "exit",
+        "tone": "grey",
+        "button": "Cancel"
+       }
+      ]
+     }
+    ],
+    "roles": [
+     {
+      "id": "principal",
+      "name": "Principal",
+      "members": {
+       "kind": "people",
+       "people": [
+        "@slot:principal"
+       ]
+      },
+      "can": [
+       "see",
+       "add",
+       "edit",
+       "move_steps"
+      ],
+      "scope": "all"
+     },
+     {
+      "id": "office",
+      "name": "Office",
+      "members": {
+       "kind": "people",
+       "people": [
+        "@slot:office"
+       ]
+      },
+      "can": [
+       "see",
+       "add",
+       "edit"
+      ],
+      "scope": "all"
+     },
+     {
+      "id": "staff",
+      "name": "Accountant and teachers",
+      "members": {
+       "kind": "people",
+       "people": [
+        "@slot:accountant",
+        "@slot:teachers"
+       ]
+      },
+      "can": [
+       "see"
+      ],
+      "sheets": [
+       "classes",
+       "students"
+      ],
+      "scope": "all"
+     },
+     {
+      "id": "class_teachers",
+      "name": "Class teachers",
+      "members": {
+       "kind": "column",
+       "sheet": "classes",
+       "column": "class_teacher"
+      },
+      "can": [
+       "see",
+       "edit"
+      ],
+      "sheets": [
+       "students"
+      ],
+      "scope": "own",
+      "scopeColumns": {
+       "students": {
+        "column": "class_teacher",
+        "via": "section"
+       }
+      }
+     },
+     {
+      "id": "everyone",
+      "name": "Everyone",
+      "members": {
+       "kind": "everyone"
+      },
+      "can": [
+       "see"
+      ],
+      "sheets": [
+       "classes"
+      ],
+      "scope": "all"
+     }
+    ],
+    "rules": [
+     {
+      "id": "new_student",
+      "text": "When a student is added without a section, tell the office to give one, with an admission number.",
+      "reading": {
+       "when": "A student is added without a section",
+       "then": "The office is told"
+      },
+      "trigger": {
+       "kind": "row_created",
+       "sheet": "students"
+      },
+      "condition": {
+       "op": "empty",
+       "args": [
+        {
+         "col": "section"
+        }
+       ]
+      },
+      "actions": [
+       {
+        "kind": "notify",
+        "people": [
+         "@slot:office"
+        ],
+        "message": "A new student needs a section and an admission number."
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "tc_to_principal",
+      "text": "A transfer certificate waits on the principal to issue it.",
+      "reading": {
+       "when": "A transfer certificate is requested",
+       "then": "It waits on the principal to issue or cancel it"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "tcs",
+       "step": "requested"
+      },
+      "actions": [
+       {
+        "kind": "ask_person",
+        "person": "@slot:principal",
+        "step": "requested",
+        "label": "Issue or cancel"
+       }
+      ],
+      "enabled": true
+     },
+     {
+      "id": "tc_issued",
+      "text": "When a transfer certificate is issued, the student's Left on is its date of leaving.",
+      "reading": {
+       "when": "A transfer certificate is issued",
+       "then": "The student's Left on is filled with its date of leaving"
+      },
+      "trigger": {
+       "kind": "enters_step",
+       "sheet": "tcs",
+       "step": "issued"
+      },
+      "actions": [
+       {
+        "kind": "update_row_in",
+        "target": {
+         "sheet": "students"
+        },
+        "via": "student",
+        "map": {
+         "left_on": {
+          "col": "leaving_on"
+         }
+        }
+       }
+      ],
+      "enabled": true
+     }
+    ],
+    "later": []
+   }
+  }
+ ]
+}
