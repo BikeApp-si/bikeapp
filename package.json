@@ -6,6 +6,7 @@
     "dev": "pnpm css && tsx watch src/main.ts",
     "start": "pnpm css && tsx src/main.ts",
     "test": "vitest run",
+    "e2e": "playwright test",
     "typecheck": "tsc --noEmit",
     "catalogue": "tsx scripts/catalogue.ts",
     "replay": "tsx scripts/replay.ts",
@@ -14,7 +15,8 @@
     "dev:hosted": "pnpm css && tsx watch src/hosted/main.ts",
     "start:hosted": "pnpm css && tsx src/hosted/main.ts",
     "seed:dev": "tsx scripts/seed-dev.ts",
-    "fixtures:copy": "tsx scripts/copy-fixtures.ts"
+    "fixtures:copy": "tsx scripts/copy-fixtures.ts",
+    "ai:record": "AI_PROVIDER=record node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.133.0",
@@ -30,6 +32,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.64.1",
     "@tailwindcss/cli": "4.3.3",
     "@types/node": "26.6.11",
     "tailwindcss": "4.3.3",

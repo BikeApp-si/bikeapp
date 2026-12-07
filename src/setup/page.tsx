@@ -115,6 +115,9 @@ function Table({ head, rows, widths = [] }: { head: string[]; rows: Child[][]; w
   );
 }
 
+// Enter sends, Shift+Enter is a new line (as Bike 1's message box).
+const ENTER_SENDS = { "@keydown.enter": "if (!$event.shiftKey) { $event.preventDefault(); if (t.trim() || f) $el.form.requestSubmit() }" };
+
 const muted = (s: string) => <span class="text-muted">{s}</span>;
 const list = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
@@ -123,19 +126,20 @@ function MessageForm({ step, reply, noModel, busy }: { step: Step; reply: boolea
   const fileInput = (
     <label class="inline-flex cursor-pointer items-center text-muted hover:text-ink" aria-label="Attach a file">
       <Icon name="paperclip" size={reply ? 16 : 14} />
-      <input type="file" name="file" accept={START[step].accept} multiple={step === "organization"} hidden />
+      <input type="file" name="file" accept={START[step].accept} multiple={step === "organization"} hidden {...{ "@change": "f = $el.files.length" }} />
     </label>
   );
+  // Send waits for something to send: words or a file (as Bike 1's setup chat).
   return (
-    <form method="post" action={`/setup/send?step=${step}`} enctype="multipart/form-data" class="contents">
+    <form method="post" action={`/setup/send?step=${step}`} enctype="multipart/form-data" class="contents" x-data="{ t: '', f: 0 }">
       {reply ? (
         <div class="flex items-end gap-2 rounded-[10px] border border-line px-3 py-2.5">
           {noModel ? (
             <p class="m-0 flex-1 text-[15px] leading-[1.6] text-muted">{NO_MODEL}</p>
           ) : (
-            <textarea name="text" aria-label="Reply" rows={1} placeholder="Reply to correct anything…" class="min-h-6 flex-1 resize-none border-none text-base outline-none" />
+            <textarea name="text" aria-label="Reply" rows={1} placeholder="Reply to correct anything…" x-model="t" {...ENTER_SENDS} class="min-h-6 flex-1 resize-none border-none text-base outline-none" />
           )}
-          <button type="submit" aria-label="Send" disabled={busy} class="inline-flex size-7 cursor-pointer items-center justify-center rounded-[6px] bg-primary text-white disabled:bg-primary-border">
+          <button type="submit" aria-label="Send" disabled {...(busy ? {} : { ":disabled": "!t.trim() && !f" })} class="inline-flex size-7 cursor-pointer items-center justify-center rounded-[6px] bg-primary text-white disabled:bg-primary-border">
             <Icon name="arrow-right" size={14} strokeWidth={2} />
           </button>
           {fileInput}
@@ -145,15 +149,15 @@ function MessageForm({ step, reply, noModel, busy }: { step: Step; reply: boolea
           {noModel ? (
             <p class="m-0 text-[15px] leading-[1.6] text-muted">{NO_MODEL}</p>
           ) : (
-            <textarea name="text" aria-label="Your answer" rows={3} placeholder={START[step].placeholder} class="resize-none border-none text-[15px] leading-[1.6] outline-none" />
+            <textarea name="text" aria-label="Your answer" rows={3} placeholder={START[step].placeholder} x-model="t" {...ENTER_SENDS} class="resize-none border-none text-[15px] leading-[1.6] outline-none" />
           )}
           <div class="flex items-center gap-2">
             <label class="inline-flex size-[30px] cursor-pointer items-center justify-center rounded-[6px] border border-line bg-white text-muted hover:text-ink" aria-label="Attach a file">
               <Icon name="paperclip" size={14} />
-              <input type="file" name="file" accept={START[step].accept} multiple={step === "organization"} hidden />
+              <input type="file" name="file" accept={START[step].accept} multiple={step === "organization"} hidden {...{ "@change": "f = $el.files.length" }} />
             </label>
             <span class="flex-1" />
-            <button type="submit" disabled={busy} class={cn(PRIMARY, "px-3.5")}>
+            <button type="submit" disabled {...(busy ? {} : { ":disabled": "!t.trim() && !f" })} class={cn(PRIMARY, "px-3.5")}>
               Send
               <Icon name="arrow-right" size={14} />
             </button>

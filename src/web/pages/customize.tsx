@@ -7,7 +7,9 @@ import type { CapabilityFile } from "../../appfile/file.ts";
 import { applyFromChat, sendCustomize, VIAS, type CustomizeDraft, type Via } from "../../chat/customize.ts";
 import { suggestionsFor } from "../../chat/customize-suggestions.ts";
 import { readChat, type Message, type Part } from "../../kernel/chats.ts";
+import { companyRules } from "../../kernel/company-rules.ts";
 import { previewCustomize, type Preview } from "../../kernel/customize/apply.ts";
+import { impactText } from "../../kernel/customize/impact.ts";
 import { moveView, type MoveView } from "../../kernel/customize/move-view.ts";
 import { renderCapabilityPicture } from "../../kernel/customize/picture.ts";
 import { customizeChat, plansOf, type WaitingPlan } from "../../kernel/customize/propose.ts";
@@ -59,7 +61,7 @@ type AppRow = { id: string; key: string; version: number; file: CapabilityFile; 
 
 async function readApps(c: Ctx, d: Deps): Promise<{ apps: AppRow[]; people: Map<string, string> }> {
   const S = q(schemaFor(company(c).address));
-  const apps = await d.sql.unsafe<AppRow[]>(`select a.id, a.key, a.version, v.file, v.created_at as at, v.created_by as by from ${S}.apps a join ${S}.app_versions v on v.app = a.id and v.version = a.version order by a.position`);
+  const apps = await d.sql.unsafe<AppRow[]>(`select a.id, a.key, a.version, v.file, v.created_at as at, v.created_by as by from ${S}.apps a join ${S}.app_versions v on v.app = a.id and v.version = a.version where a.removed_at is null order by a.position`);
   const people = new Map((await d.sql.unsafe<{ id: string; name: string }[]>(`select id, name from ${S}.people`)).map((p) => [p.id, p.name]));
   return { apps: [...apps], people };
 }
@@ -117,8 +119,16 @@ function MoveBlock({ move }: { move: MoveView }) {
 // 6c: Bike's preview of a waiting change; once applied or replaced, one quiet line.
 function ChangeReply({ plan, preview, base }: { plan: WaitingPlan; preview: Preview | null; base: string }) {
   const d = plan.draft;
-  if (plan.status !== "waiting" || !preview)
-    return <div class="text-base text-muted">{plan.status === "created" ? `Applied: ${d.title}.` : `${d.title}: replaced by a newer preview.`}</div>;
+  // Once applied or replaced it folds to one line, as Bike 1's 6d and 6i: the reply's lead … what it changed.
+  if (plan.status !== "waiting" || !preview) {
+    const folded = (d as Partial<CustomizeDraft>).collapsed;
+    if (!folded) return <div class="text-base text-muted">{plan.status === "created" ? `Applied: ${d.title}.` : `${d.title}: replaced by a newer preview.`}</div>;
+    return (
+      <div class="text-base text-muted">
+        {folded.lead} … <b class="font-medium text-ink">{folded.tail}</b>
+      </div>
+    );
+  }
   const views = preview.moves.map(moveView);
   const stuck = views.find((m) => !m.ok);
   return (
@@ -133,9 +143,16 @@ function ChangeReply({ plan, preview, base }: { plan: WaitingPlan; preview: Prev
           {views.map((m) => (
             <MoveBlock move={m} />
           ))}
-          {preview.access.map((line) => (
-            <p class="m-0">{line}</p>
-          ))}
+          {/* What it does to today's rows (N1), with who sees what differently, as one paragraph. */}
+          {preview.impact ? (
+            impactText(preview.impact) ? (
+              <p class="m-0">
+                <Rich text={impactText(preview.impact)} />
+              </p>
+            ) : null
+          ) : (
+            preview.access.map((line) => <p class="m-0">{line}</p>)
+          )}
           {preview.problems.length ? (
             <div role="alert" class="rounded-[10px] border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-3 text-[15.5px]">
               {refusal(preview.problems)}
@@ -194,6 +211,9 @@ function BikeMessage({ m, plans, previews, base }: { m: Message; plans: WaitingP
 
 function Chat({ appName, messages, plans, previews, base, typed, chips }: { appName: string; messages: Message[]; plans: WaitingPlan[]; previews: Map<string, Preview>; base: string; typed: string; chips: string[] }) {
   const waiting = plans.some((p) => p.status === "waiting");
+  // Bike asked back with choices (6l): the box says Reply.
+  const last = messages.at(-1);
+  const asked = last?.from === "bike" && last.parts.some((p) => p.kind === "buttons");
   return (
     <section class="flex min-w-0 flex-1 flex-col" aria-label={`${appName}'s chat`}>
       <div class="min-h-0 flex-1 overflow-y-auto">
@@ -222,7 +242,7 @@ function Chat({ appName, messages, plans, previews, base, typed, chips }: { appN
           rows={1}
           required
           aria-label={`Tell Bike what to change in ${appName}`}
-          placeholder={waiting ? "Reply to change the preview…" : "Tell Bike what to change…"}
+          placeholder={waiting ? "Reply to change the preview…" : asked ? "Reply…" : "Tell Bike what to change…"}
           class="field-sizing-content max-h-48 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-1.5 text-base outline-none placeholder:text-muted"
           x-data
           {...{ "@keydown.enter": "if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); $el.value.trim() && $el.form.requestSubmit() }", "x-init": typed ? "$el.focus(); $el.setSelectionRange($el.value.length, $el.value.length)" : "" }}
@@ -263,7 +283,9 @@ export const customizeRoutes: RouteDef[] = [
       const files = new Map(apps.map((a) => [a.id, a.file] as const));
       const file = preview && !preview.problems.length ? preview.after : app.file;
       if (preview && !preview.problems.length) files.set(app.id, file);
-      const tctx: TextCtx = { capId: app.id, files, personName: (id) => people.get(id), viewerId: null };
+      // The company rules with a part here, listed read-only (Bike 1's M14: changed in Ontology › Company rules).
+      const { rules } = await companyRules(d.sql, co.address, w.person);
+      const tctx: TextCtx = { capId: app.id, files, personName: (id) => people.get(id), viewerId: null, company: rules };
       const by = app.by ? (people.get(app.by)?.split(" ")[0] ?? null) : null;
       const line = preview && !preview.problems.length ? versionLine({ version: preview.version, at: d.now(), by: null }, d.now(), co.timeZone, "preview") : versionLine({ version: app.version, at: new Date(app.at), by }, d.now(), co.timeZone);
       const base = `/a/${key}`;
@@ -275,7 +297,7 @@ export const customizeRoutes: RouteDef[] = [
           </TopBar>
           <div class="flex min-h-0 flex-1">
             <Chat appName={app.file.name} messages={messages} plans={plans} previews={previews} base={base} typed={c.req.query("say") ?? ""} chips={await suggestionsFor(d.sql, co.address, w.person, app.id)} />
-            <HowItWorks appName={app.file.name} versionLine={line} text={renderCapabilityText(file, tctx)} picture={renderCapabilityPicture(file, tctx, preview && !preview.problems.length ? app.file : null)} preview={!!(preview && !preview.problems.length)} />
+            <HowItWorks appName={app.file.name} versionLine={line} text={renderCapabilityText(file, tctx)} picture={renderCapabilityPicture(file, tctx, preview && !preview.problems.length ? app.file : null)} preview={!!(preview && !preview.problems.length)} highlight={guideSection(messages)} />
           </div>
         </Shell>,
       );
@@ -320,6 +342,13 @@ export const customizeRoutes: RouteDef[] = [
     },
   },
 ];
+
+// The text on the right points at the part the latest answer explains (C2), until the chat moves on.
+function guideSection(messages: Message[]): string | null {
+  const last = messages.at(-1);
+  const guide = last?.from === "bike" ? last.parts.find((p) => p.kind === "guide") : undefined;
+  return guide?.kind === "guide" ? guide.section : null;
+}
 
 // The chat a waiting preview is in (the Apply form names only the preview).
 async function plansOfPlan(d: Deps, w: { company: string; person: string }, planId: string): Promise<string | null> {
@@ -378,7 +407,12 @@ function AnswerPart({ part, base }: { part: Part; base: string }) {
               ))}
             </div>
           ))}
-          {part.start ? <p class="m-0">{part.start}</p> : null}
+          {part.start ? (
+            <p class="m-0 border-t border-line pt-3">
+              <b class="font-semibold">Where to start: </b>
+              {part.start}
+            </p>
+          ) : null}
         </div>
       );
     default:

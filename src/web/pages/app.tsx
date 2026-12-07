@@ -6,7 +6,7 @@ import type { Column } from "../../appfile/file.ts";
 import { KernelError } from "../../kernel/company.ts";
 import { asPerson } from "../../kernel/reads.ts";
 import { undo, write, type Ctx as WriteCtx, type Op } from "../../kernel/write.ts";
-import { dayIn, displayValue, formatMoney, US } from "../../lib/format.ts";
+import { dayIn, displayValue, formatMoney, US, type Formats } from "../../lib/format.ts";
 import { inputText, parseInput } from "../../lib/parse.ts";
 import { Icon } from "../icons.tsx";
 import { Button, cn, Shell, TopBar } from "../kit.tsx";
@@ -17,6 +17,12 @@ import { COLUMN_ICONS, hasTile, numeric } from "../table/look.ts";
 import { shellFor } from "./frame.tsx";
 import { editChoicesFor, FieldEditor, HistoryList, readRecord, RecordPanel, RelatedTable, type RowRecord } from "./record.tsx";
 import { exportApp } from "../../kernel/export.ts";
+import { deletePreview, type DeletePreview } from "../../kernel/delete-preview.ts";
+import { saveUpload } from "../../kernel/uploads.ts";
+import { appsFor } from "../../kernel/reads.ts";
+import { FileField } from "../record/file-question.tsx";
+import { deleteApp, deleteImpact } from "../../kernel/delete-app.ts";
+import { AppMenu, DeleteAppDialog } from "./app-menu.tsx";
 import { rowHistory } from "../../kernel/history.ts";
 import { addNote } from "../../kernel/notes.ts";
 import { addedFilters, hasAdded, queryFrom, queryString } from "./sheet-state.ts";
@@ -80,7 +86,12 @@ function CellText({ cell }: { cell: Cell }) {
   if (c.type === "step") return null;
   if (!cell.text) return <span class="text-[#90A1B9]">—</span>;
   if (c.type === "person") return <PersonChip name={cell.text} />;
-  if (c.type === "file") return <Icon name="file" size={15} color="#62748E" label={cell.text} />;
+  if (c.type === "file" && typeof cell.value === "string")
+    return (
+      <a href={`/files/${cell.value}`} target="_blank" rel="noreferrer" class="inline-flex">
+        <Icon name="file" size={15} color="#62748E" label={cell.text} />
+      </a>
+    );
   if (c.type === "date" || c.type === "datetime") return <span class="text-nav">{cell.text}</span>;
   return <>{cell.text}</>;
 }
@@ -130,14 +141,15 @@ function GroupRows({ v, g, base, state }: { v: SheetView; g: RowGroup; base: str
       <tr class="h-9 border-b border-line text-[14px] text-muted">
         <td class={CHECK} />
         {v.columns.map((c, i) => (
-          <td class={cn(numeric(c) && "text-right tabular-nums")}>{i === 0 ? `Count ${g.count}` : c.type === "money" && c.id in g.sums ? `Sum ${formatMoney(g.sums[c.id]!, US)}` : ""}</td>
+          <td class={cn(numeric(c) && "text-right tabular-nums")}>{i === 0 ? `Count ${g.count}` : c.type === "money" && c.id in g.sums ? `Sum ${formatMoney(g.sums[c.id]!, v.formats)}` : ""}</td>
         ))}
       </tr>
     </>
   );
 }
 
-// The board (Options › Layout): a column per step, a card per row; drag a card to move it (board.js).
+// The board (Options › Layout): a column per step, sharing the width (at least 180 px each, as Bike 1's), a card per
+// row; drag a card to move it (board.js).
 function Board({ v, base, state }: { v: SheetView; base: string; state: string }) {
   const lanes = v.sheet.steps ?? [];
   const extra = v.columns.filter((c) => c.id !== v.sheet.titleColumn && c.type !== "step").slice(0, 3);
@@ -146,13 +158,13 @@ function Board({ v, base, state }: { v: SheetView; base: string; state: string }
       {lanes.map((s) => {
         const cards = v.rows.filter((r) => r.step?.id === s.id);
         return (
-          <section class="flex w-72 shrink-0 flex-col gap-2 rounded-[8px] border border-line p-2 transition-colors" data-lane={s.id} aria-label={s.name}>
+          <section class="flex min-w-[180px] flex-1 basis-0 flex-col gap-2 rounded-[8px] border border-line p-2 transition-colors" data-lane={s.id} aria-label={s.name}>
             <h3 class="flex h-7 items-center gap-2 px-1 text-[14.5px]">
               <Pill tone={stepTone(s)}>{s.name}</Pill>
               <span class="text-muted">{cards.length}</span>
             </h3>
             {cards.map((r) => (
-              <article draggable="true" data-card={r.id} class="cursor-grab rounded-[6px] border border-line bg-white p-2.5 text-[14.5px] hover:border-primary-border active:cursor-grabbing">
+              <article draggable="true" data-card={r.id} aria-label={r.title || "New row"} class="cursor-grab rounded-[6px] border border-line bg-white p-2.5 text-[14.5px] hover:border-primary-border active:cursor-grabbing">
                 <a href={`${base}?${state}&row=${r.id}`} class="block font-medium" hx-get={`${base}/row?${state}&row=${r.id}`} hx-target="#panel" hx-swap="outerHTML" hx-push-url={`${base}?${state}&row=${r.id}`}>
                   {r.title || "New row"}
                 </a>
@@ -181,7 +193,9 @@ export function SheetTable({ v, base, open }: { v: SheetView; base: string; open
     const dir = v.sort?.column === col.id && v.sort.dir === "asc" ? "desc" : "asc";
     return `${base}?${stateOf({ ...v, sort: { column: col.id, dir } })}`;
   };
-  const refresh = { "hx-get": `${base}/table?${state}`, "hx-trigger": "bike:changed from:body, bike:table from:body", "hx-swap": "outerHTML" };
+  // Another person's change doesn't redraw the table while a new row is being typed (it would wipe it); adding the row
+  // or putting it away redraws it anyway.
+  const refresh = { "hx-get": `${base}/table?${state}`, "hx-trigger": "bike:changed[!document.querySelector('#new-row input, #new-row select')] from:body, bike:table from:body", "hx-swap": "outerHTML" };
   if (v.layout === "board")
     return (
       <div id="table" {...refresh}>
@@ -218,13 +232,19 @@ export function SheetTable({ v, base, open }: { v: SheetView; base: string; open
           <tr class={FOOT}>
             <td class={CHECK} />
             {v.columns.map((c, i) => (
-              <td class={cn(numeric(c) && "text-right")}>{i === 0 ? `Count ${v.count}` : c.type === "money" && c.id in v.sums ? `Sum ${formatMoney(v.sums[c.id]!, US)}` : ""}</td>
+              <td class={cn(numeric(c) && "text-right")}>{i === 0 ? countText(v) : c.type === "money" && c.id in v.sums ? `Sum ${formatMoney(v.sums[c.id]!, v.formats)}` : ""}</td>
             ))}
           </tr>
         </tfoot>
       </Grid>
     </div>
   );
+}
+
+// "Count 12", and "Count 12 · showing 4" while a filter or a search hides rows (Bike 1's footer, Oct 27).
+function countText(v: SheetView) {
+  const all = v.tabs.find((t) => t.id === v.sheet.id)?.count ?? v.count;
+  return v.filters.length || v.search ? `Count ${all} · showing ${v.count}` : `Count ${v.count}`;
 }
 
 // open: the form opens as soon as the table is drawn (the Do it yourself link, ?new=1).
@@ -243,7 +263,8 @@ function AddRowButton({ v, base, state, open }: { v: SheetView; base: string; st
 }
 
 // An input for one value: a list for choices, people and links, text for the rest (typed as the table reads it).
-function ValueInput({ column, value, choices, attrs }: { column: Column; value: unknown; choices: { id: string; name: string }[] | null; attrs?: Record<string, unknown> }) {
+// typed: what was typed before a refusal, shown as it was (a stored value is read as the table reads it).
+function ValueInput({ column, value, choices, attrs, typed, f = US }: { column: Column; value: unknown; choices: { id: string; name: string }[] | null; attrs?: Record<string, unknown>; typed?: string; f?: Formats }) {
   if (choices)
     return (
       <select name={`v.${column.id}`} aria-label={column.name} class={CELL_INPUT} {...attrs}>
@@ -255,7 +276,7 @@ function ValueInput({ column, value, choices, attrs }: { column: Column; value: 
         ))}
       </select>
     );
-  return <input name={`v.${column.id}`} aria-label={column.name} value={inputText(column.type, value, US)} autocomplete="off" class={CELL_INPUT} {...attrs} />;
+  return <input name={`v.${column.id}`} aria-label={column.name} value={typed ?? inputText(column.type, value, f)} autocomplete="off" class={CELL_INPUT} {...attrs} />;
 }
 
 function Problem({ text, colspan }: { text: string; colspan?: number }) {
@@ -291,14 +312,14 @@ function UndoBar({ text, changeSet, base, state }: { text: string; changeSet?: s
 function SheetToolbar({ v, base, views, words }: { v: SheetView; base: string; views: SavedView[]; words?: { said: string[]; model: boolean } | undefined }) {
   return (
     <div class={TOOLBAR}>
-      <span class="inline-flex w-10 shrink-0" />
       <ViewPicker v={v} base={base} views={views} canShare={v.canShare} />
       {v.tabs.length > 1
         ? v.tabs
             .filter((t) => t.id !== v.sheet.id)
             .map((t) => (
-              <a href={`${base}?sheet=${t.id}`} class={QUIET}>
+              <a href={`${base}?sheet=${t.id}`} class={cn(QUIET, "gap-1.5")}>
                 {t.name}
+                <span>{t.count}</span>
               </a>
             ))
         : null}
@@ -353,6 +374,7 @@ function DataPage({ v, base, color, open, panel, views, words }: { v: SheetView;
             {v.sheet.addAction ?? `New ${v.rowOne}`}
           </button>
         ) : null}
+        {v.admin ? <AppMenu base={base} name={v.app.file.name} sheetCount={v.tabs.length} /> : null}
       </TopBar>
       <div class="relative min-h-0 flex-1 overflow-auto" x-data="{ picked: [] }" {...{ "@keydown.window.slash": "if (!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)) { $event.preventDefault(); document.getElementById('search').focus() }" }}>
         <SheetToolbar v={v} base={base} views={views} words={words} />
@@ -398,16 +420,16 @@ async function written(c: Ctx, d: Deps, ops: (v: SheetView) => Op[] | Promise<Op
 }
 
 // The typed values of a form, by column, read as the table reads them; the first problem, if any.
-function valuesFrom(form: Record<string, unknown>, columns: Column[]): { values: Record<string, unknown> } | { problem: string } {
+function valuesFrom(form: Record<string, unknown>, columns: Column[], f: Formats = US): { values: Record<string, unknown> } | { problem: string } {
   const values: Record<string, unknown> = {};
   for (const col of columns) {
     const raw = form[`v.${col.id}`];
     if (typeof raw !== "string") continue;
-    if (col.type === "choice" || col.type === "person" || col.type === "link") {
+    if (col.type === "choice" || col.type === "person" || col.type === "link" || col.type === "file") {
       values[col.id] = raw || null;
       continue;
     }
-    const p = parseInput(col.type, raw, col.name, US);
+    const p = parseInput(col.type, raw, col.name, f);
     if (!p.ok) return { problem: p.error };
     values[col.id] = p.value;
   }
@@ -465,7 +487,7 @@ const dataRoutes: RouteDef[] = [
         if (!cell) throw new KernelError("You can't change that here.");
         return { v, cell, choices: await choicesFor(call, v.app, cell.column) };
       });
-      return c.html(<CellEditor base={base} state={stateOf(out.v)} rowId={rowId!} cell={out.cell} choices={out.choices} />);
+      return c.html(<CellEditor base={base} state={stateOf(out.v)} rowId={rowId!} cell={out.cell} choices={out.choices} f={out.v.formats} />);
     },
   },
   {
@@ -485,7 +507,7 @@ const dataRoutes: RouteDef[] = [
           const r = rowOf(v, rowId);
           const cell = r.cells.find((x) => x.column.id === col && x.editable);
           if (!cell) throw new KernelError("You can't change that here.");
-          const got = valuesFrom(form, [cell.column]);
+          const got = valuesFrom(form, [cell.column], v.formats);
           if ("problem" in got) throw new KernelError((problem = got.problem));
           return [{ kind: "change", app: v.app.key, sheet: v.sheet.id, row: r.id, values: got.values }];
         },
@@ -499,7 +521,7 @@ const dataRoutes: RouteDef[] = [
           const typed = form[`v.${col}`];
           c.header("HX-Retarget", `#cell-${rowId}-${col}`);
           c.header("HX-Reswap", "innerHTML");
-          return c.html(<CellEditor base={base} state={stateOf(v)} rowId={rowId!} cell={cell} choices={choices} typed={typeof typed === "string" && !choices ? typed : undefined} problem={problem ?? text} />);
+          return c.html(<CellEditor base={base} state={stateOf(v)} rowId={rowId!} cell={cell} choices={choices} typed={typeof typed === "string" && !choices ? typed : undefined} problem={problem ?? text} f={v.formats} />);
         },
       );
     },
@@ -555,17 +577,17 @@ const dataRoutes: RouteDef[] = [
         c,
         d,
         (v) => {
-          const got = valuesFrom(form, v.quick);
+          const got = valuesFrom(form, v.quick, v.formats);
           if ("problem" in got) throw new KernelError(got.problem);
           values = got.values;
           return [{ kind: "add", app: v.app.key, sheet: v.sheet.id, values }];
         },
         async (v) => {
-          const got = valuesFrom(form, v.quick);
+          const got = valuesFrom(form, v.quick, v.formats);
           const title = v.sheet.columns.find((x) => x.id === v.sheet.titleColumn);
           if (!title || "problem" in got) return `Added a ${v.rowOne}`;
           const names = await read(c, d, async (call) => (await namesFor(call, v.app, v.sheet)).names);
-          return `Added ${displayValue(title, got.values[title.id], names, US) || `a ${v.rowOne}`}`;
+          return `Added ${displayValue(title, got.values[title.id], names, v.formats) || `a ${v.rowOne}`}`;
         },
         async (text, v) => {
           const choices = await read(c, d, async (call) => {
@@ -587,7 +609,9 @@ const dataRoutes: RouteDef[] = [
     access: "person",
     partOf: PAGE,
     handle: async (c, d) => {
-      const out = await read(c, d, (call) => exportApp(call, c.req.param("app")!));
+      // An app that isn't there, or that this person can't see, is not found (as its page is), not an error.
+      const out = await read(c, d, (call) => exportApp(call, c.req.param("app")!)).catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
+      if (!out) return c.notFound();
       return c.body(out.body as Uint8Array<ArrayBuffer>, 200, { "Content-Type": out.mime, "Content-Disposition": `attachment; filename="${out.name}"` });
     },
   },
@@ -602,7 +626,16 @@ const dataRoutes: RouteDef[] = [
       const picked = (Array.isArray(ids) ? ids : ids ? [ids] : []).map(String);
       const v = await viewOf(c, d, queryOf(c));
       const rows = v.rows.filter((r) => picked.includes(r.id));
-      return c.html(<DeleteDialog v={v} rows={rows} base={`/a/${c.req.param("app")}`} />);
+      // What goes with them and what stays with a pick emptied, or why they can't go (Bike 1's 7e).
+      let preview: DeletePreview | null = null;
+      let refused: string | null = null;
+      try {
+        preview = await deletePreview(d.sql, writeCtx(c, d), rows.map((r) => r.id));
+      } catch (e) {
+        if (!(e instanceof KernelError)) throw e;
+        refused = e.errors.join(" ");
+      }
+      return c.html(<DeleteDialog v={v} rows={rows} base={`/a/${c.req.param("app")}`} preview={preview} refused={refused} />);
     },
   },
   {
@@ -782,7 +815,76 @@ const cellOf = (rec: RowRecord, col: string | undefined) => {
   return cell;
 };
 
+// The file question a form's upload is for: a file column of a sheet in an app the person can see.
+async function fileColumn(c: Ctx, d: Deps): Promise<Column> {
+  return read(c, d, async (call) => {
+    const app = (await appsFor(call)).find((a) => a.key === c.req.param("app"));
+    const col = app?.file.sheets.find((s) => s.id === c.req.query("sheet"))?.columns.find((x) => x.id === c.req.query("col") && x.type === "file");
+    if (!col) throw new KernelError("You can't change that here.");
+    return col;
+  });
+}
+
+// One uploaded file from a form's body, kept (checked by kind and, with a scanner, for viruses); its id and name.
+async function uploaded(c: Ctx, d: Deps, body: Record<string, unknown>): Promise<{ id: string; name: string }> {
+  const f = body.file;
+  if (!(f instanceof File) || !f.name) throw new KernelError("Pick a file to attach.");
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  return d.sql.begin((tx) => saveUpload(tx, whoOf(c, d), { name: f.name, body: bytes }));
+}
+
 const panelRoutes: RouteDef[] = [
+  {
+    // A form's file question (7b, a new row): the file is kept and comes back as the question's value, written when
+    // the form is saved. A refusal keeps the value it had.
+    method: "post",
+    path: `${PAGE}/upload`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const column = await fileColumn(c, d);
+      const action = `/a/${c.req.param("app")}/upload?sheet=${encodeURIComponent(c.req.query("sheet") ?? "")}&col=${column.id}`;
+      const body = await c.req.parseBody();
+      try {
+        const up = await uploaded(c, d, body);
+        return c.html(<FileField column={column} value={up.id} name={up.name} action={action} flat />);
+      } catch (e) {
+        if (!(e instanceof KernelError)) throw e;
+        const was = body[`v.${column.id}`];
+        return c.html(<FileField column={column} value={typeof was === "string" && was ? was : null} name={null} action={action} problem={e.message} flat />);
+      }
+    },
+  },
+  {
+    // A file question in the record's Details: Choose a file or Replace keeps the file and puts it in the row, Remove
+    // empties it; each one change, with its Undo.
+    method: "post",
+    path: `${PAGE}/file`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const col = c.req.query("col");
+      let upload: string | null = null;
+      if (c.req.query("remove") !== "1") {
+        try {
+          upload = (await uploaded(c, d, await c.req.parseBody())).id;
+        } catch (e) {
+          if (!(e instanceof KernelError)) throw e;
+          return c.html(<RecordPanel rec={await recordOf(c, d)} base={`/a/${c.req.param("app")}`} state={stateQ(c)} problem={e.message} />);
+        }
+      }
+      return panelWritten(
+        c,
+        d,
+        (rec) => {
+          const cell = cellOf(rec, col);
+          if (cell.column.type !== "file") throw new KernelError("You can't change that here.");
+          return [{ kind: "change", app: rec.app.key, sheet: rec.sheet.id, row: rec.row.id, values: { [cell.column.id]: upload } }];
+        },
+        (rec) => `Changed ${cellOf(rec, col).column.name} on ${rec.row.title}`,
+      );
+    },
+  },
   {
     method: "get",
     path: `${PAGE}/row`,
@@ -914,14 +1016,14 @@ const panelRoutes: RouteDef[] = [
   },
 ];
 
-function CellEditor({ base, state, rowId, cell, choices, typed, problem }: { base: string; state: string; rowId: string; cell: Cell; choices: { id: string; name: string }[] | null; typed?: string; problem?: string }) {
+function CellEditor({ base, state, rowId, cell, choices, typed, problem, f = US }: { base: string; state: string; rowId: string; cell: Cell; choices: { id: string; name: string }[] | null; typed?: string; problem?: string; f?: Formats }) {
   const save = { "hx-post": `${base}/cell?${state}&row=${rowId}&col=${cell.column.id}`, "hx-target": "#table", "hx-swap": "outerHTML", "hx-include": "this" };
   return (
     <div hx-get={`${base}/table?${state}`} hx-trigger="keydown[key=='Escape']" hx-target="#table" hx-swap="outerHTML">
       {choices ? (
         <ValueInput column={cell.column} value={cell.value} choices={choices} attrs={{ ...save, "hx-trigger": "change, keydown[key=='Enter']", autofocus: true }} />
       ) : (
-        <input name={`v.${cell.column.id}`} aria-label={cell.column.name} value={typed ?? inputText(cell.column.type, cell.value, US)} autocomplete="off" autofocus class={CELL_INPUT} {...save} hx-trigger="keydown[key=='Enter']" />
+        <input name={`v.${cell.column.id}`} aria-label={cell.column.name} value={typed ?? inputText(cell.column.type, cell.value, f)} autocomplete="off" autofocus class={CELL_INPUT} {...save} hx-trigger="keydown[key=='Enter']" />
       )}
       {problem ? <Problem text={problem} /> : null}
     </div>
@@ -937,8 +1039,10 @@ function NewRow({ v, base, choices, typed, problem }: { v: SheetView; base: stri
       <td class={CHECK} />
       {v.columns.map((col, i) => (
         <td class="!py-1" {...(i === 0 ? { "hx-get": `${base}/table?${state}`, "hx-trigger": "keydown[key=='Escape'] from:closest tr", "hx-target": "#table", "hx-swap": "outerHTML" } : {})}>
-          {asked.has(col.id) ? (
-            <ValueInput column={col} value={typed ? typed[`v.${col.id}`] : undefined} choices={choices[col.id] ?? null} attrs={i === 0 ? { autofocus: true } : {}} />
+          {asked.has(col.id) && col.type === "file" ? (
+            <FileField column={col} value={typeof typed?.[`v.${col.id}`] === "string" && typed[`v.${col.id}`] ? String(typed[`v.${col.id}`]) : null} name={null} action={`${base}/upload?sheet=${v.sheet.id}&col=${col.id}`} flat />
+          ) : asked.has(col.id) ? (
+            <ValueInput column={col} value={typed ? typed[`v.${col.id}`] : undefined} {...(typed && typeof typed[`v.${col.id}`] === "string" ? { typed: typed[`v.${col.id}`] as string } : {})} choices={choices[col.id] ?? null} attrs={i === 0 ? { autofocus: true } : {}} f={v.formats} />
           ) : col.type === "step" && start ? (
             <Pill tone={stepTone(start)}>{start.name}</Pill>
           ) : null}
@@ -959,10 +1063,14 @@ function ProblemCell({ text }: { text: string }) {
   );
 }
 
-function DeleteDialog({ v, rows, base }: { v: SheetView; rows: ViewRow[]; base: string }) {
+function DeleteDialog({ v, rows, base, preview, refused }: { v: SheetView; rows: ViewRow[]; base: string; preview?: DeletePreview | null; refused?: string | null }) {
   const n = rows.length;
   const words = n === 1 ? v.rowOne : (v.sheet.row?.many ?? "rows");
   const amount = v.columns.findIndex((c) => c.type === "money");
+  const also = preview?.alsoDeleted.map((a) => `${a.count} ${a.count === 1 ? a.one : a.many}`).join(" and ");
+  const alsoCount = preview?.alsoDeleted.reduce((s, a) => s + a.count, 0) ?? 0;
+  // A pick from a list (G1): "3 expenses stay, with Cost centre left empty."
+  const kept = preview?.alsoEmptied.map((e) => `${e.count} ${e.count === 1 ? e.one : e.many} ${e.count === 1 ? "stays" : "stay"}, with ${e.column} left empty. `).join("") ?? "";
   return (
     <div x-data="{ open: true }" x-show="open" class="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(15,23,43,.32)]" {...{ "@keydown.escape.window": "open = false" }}>
       <div role="dialog" aria-modal="true" aria-labelledby="delete-title" class="flex w-[440px] flex-col gap-3.5 rounded-[12px] bg-white p-5 shadow-[0_24px_48px_rgba(15,23,43,.2)]">
@@ -977,13 +1085,19 @@ function DeleteDialog({ v, rows, base }: { v: SheetView; rows: ViewRow[]; base: 
             </div>
           ))}
         </div>
-        <p class="m-0 text-[15px] leading-[1.55] text-nav">The deletion is recorded in the Audit log, and can be undone.</p>
+        {also || kept ? (
+          <p class="m-0 text-[15px] leading-[1.55] text-nav">
+            {also ? `${n === 1 ? "Its" : "Their"} ${also} ${alsoCount === 1 ? "is" : "are"} deleted with ${n === 1 ? "it" : "them"}. ` : ""}
+            {kept.trim()}
+          </p>
+        ) : null}
+        {refused ? <p class="m-0 text-[15px] leading-[1.55] text-danger">{refused}</p> : <p class="m-0 text-[15px] leading-[1.55] text-nav">The deletion is recorded in the Audit log, and can be undone.</p>}
         <form class="flex justify-end gap-2" hx-post={`${base}/delete?${stateOf(v)}`} hx-target="#table" hx-swap="outerHTML" {...{ "@htmx:after-request": "open = false" }}>
           {rows.map((r) => (
             <input type="hidden" name="row" value={r.id} />
           ))}
           <Button {...{ "@click": "open = false" }}>Cancel</Button>
-          <button type="submit" class="inline-flex h-9 cursor-pointer items-center rounded-[6px] bg-danger px-3 text-[15px] font-medium text-white hover:bg-[#B91C1C]">
+          <button type="submit" disabled={!!refused} class="inline-flex h-9 cursor-pointer items-center rounded-[6px] bg-danger px-3 text-[15px] font-medium text-white hover:bg-[#B91C1C] disabled:cursor-default disabled:opacity-50">
             Delete {n} {words}
           </button>
         </form>
@@ -992,4 +1106,43 @@ function DeleteDialog({ v, rows, base }: { v: SheetView; rows: ViewRow[]; base: 
   );
 }
 
-export const appRoutes: RouteDef[] = [...dataRoutes, ...panelRoutes];
+// Deleting the app (9d, X7): what goes, then Delete once its name is typed. The kernel checks that the person is an
+// admin, and everything again on Delete; afterwards Home.
+const deleteAppRoutes: RouteDef[] = [
+  {
+    method: "post",
+    path: `${PAGE}/delete-app/ask`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const base = `/a/${c.req.param("app")}`;
+      try {
+        const impact = await read(c, d, (call) => deleteImpact(call, c.req.param("app")!));
+        return c.html(<DeleteAppDialog impact={impact} base={base} />);
+      } catch (e) {
+        if (!(e instanceof KernelError)) throw e;
+        return c.html(<UndoBar text={e.message} base={base} state="" />);
+      }
+    },
+  },
+  {
+    method: "post",
+    path: `${PAGE}/delete-app`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const key = c.req.param("app")!;
+      const typed = String((await c.req.parseBody()).typed ?? "");
+      try {
+        await deleteApp(d.sql, writeCtx(c, d), key, typed);
+      } catch (e) {
+        if (!(e instanceof KernelError)) throw e;
+        const impact = await read(c, d, (call) => deleteImpact(call, key));
+        return c.html(<DeleteAppDialog impact={impact} base={`/a/${key}`} typed={typed} error={e.message} />);
+      }
+      return goTo(c, "/home");
+    },
+  },
+];
+
+export const appRoutes: RouteDef[] = [...dataRoutes, ...panelRoutes, ...deleteAppRoutes];

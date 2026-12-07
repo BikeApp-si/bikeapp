@@ -65,7 +65,7 @@ export async function saveCompanyRulesIn(tx: postgres.TransactionSql, company: s
     if (opts.basedOn !== undefined && (await current(tx, schema)).version !== opts.basedOn) throw new KernelError(MOVED_PAST);
     const parsed = companyRulesSchema.safeParse(raw);
     if (!parsed.success) throw new KernelError(`The company rules aren't valid: ${parsed.error.issues[0]?.message}`, parsed.error.issues.map((i) => i.message));
-    const apps = await tx.unsafe<{ id: string; file: CapabilityFile }[]>(`select a.id, v.file from ${q(schema)}.apps a join ${q(schema)}.app_versions v on v.app = a.id and v.version = a.version order by a.position`);
+    const apps = await tx.unsafe<{ id: string; file: CapabilityFile }[]>(`select a.id, v.file from ${q(schema)}.apps a join ${q(schema)}.app_versions v on v.app = a.id and v.version = a.version where a.removed_at is null order by a.position`);
     const people = new Set((await tx.unsafe<{ id: string }[]>(`select id from ${q(schema)}.people`)).map((p) => p.id));
     const files = new Map(apps.map((a) => [a.id, a.file]));
     const problems = problemsOf(files, people, parsed.data);

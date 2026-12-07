@@ -106,10 +106,15 @@ async function entriesOf(call: Call, limit: number): Promise<AuditEntry[]> {
   const chats = new Set((await call.tx.unsafe<{ id: string }[]>(`select id from ${s}.chats where author = $1`, [call.ctx.person])).map((c) => c.id));
   const agents = new Map((await call.tx.unsafe<{ id: string; name: string }[]>(`select id::text, name from ${s}.agents`)).map((a) => [a.id, a.name]));
   const email = (id: string | null) => (id ? (call.setup.people.get(id)?.email ?? "Someone") : "Bike");
-  // A change names its app by key, a rule run and an event by id.
-  const appBy = (ref: string | null) => (ref ? call.setup.apps.find((a) => a.id === ref || a.key === ref) : undefined);
+  // A change names its app by key, a rule run and an event by id. A deleted app is no longer in the kernel's apps; its
+  // entries stay, read with its last version.
+  const deleted = await call.tx.unsafe<LoadedApp[]>(
+    `select a.id, a.key, a.version, v.file from ${s}.apps a join ${s}.app_versions v on v.app = a.id and v.version = a.version where a.removed_at is not null`,
+  );
+  const appBy = (ref: string | null) => (ref ? [...call.setup.apps, ...deleted].find((a) => a.id === ref || a.key === ref) : undefined);
   const appName = (ref: string | null) => (ref ? (appBy(ref)?.file.name ?? ref) : null);
-  const via = (agent: string | null) => (agent ? { via: `via ${agents.get(agent) ?? "an agent"}` } : {});
+  // A change set and an event keep the agent's name (the write's ctx.agent); an id is read as its name.
+  const via = (agent: string | null) => (agent ? { via: `via ${agents.get(agent) ?? agent}` } : {});
 
   type Placed = AuditEntry & { order: [number, number] }; // time, then the record's own order
   const out: Placed[] = [];

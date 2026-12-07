@@ -1,8 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { seedFernwood } from "../../test/fernwood-seeded.ts";
-import { recordedOrStandIn } from "../../test/recorded.ts";
 import type { CapabilityFile } from "../appfile/file.ts";
-import { useProvider } from "../ai/gateway.ts";
 import { connect } from "../db.ts";
 import { readChat } from "../kernel/chats.ts";
 import { plansOf } from "../kernel/customize/propose.ts";
@@ -13,8 +11,7 @@ import { q } from "../tables/ddl.ts";
 import { applyFromChat, sendCustomize, type CustomizeDraft } from "./customize.ts";
 
 // From Bike 1's server/chat/repeats.replay.test.ts. Rows that repeat (M32): Customize on Spend writes "every month on
-// the 1st, add the office rent", on the seeded Fernwood, from Bike 1's recorded answers (test/recorded.ts says when a
-// stand-in gives them). Behaviour, not wording: the preview reads the schedule and the row and adds nothing; Apply
+// the 1st, add the office rent", on the seeded Fernwood, from Bike 1's recorded answers. Behaviour, not wording: the preview reads the schedule and the row and adds nothing; Apply
 // saves a repeating rule; the daily run then adds the rent once on the 1st, for Wade, and Maya never sees it.
 
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
@@ -22,7 +19,6 @@ const C = "t-repeats-replay";
 const S = q(schemaFor(C));
 const NOW = new Date("2026-10-27T15:00:00Z");
 const MESSAGE = "Every month on the 1st, add the office rent to Expenses: $2,400, Office, paid with the company card, for Wade.";
-const provider = recordedOrStandIn({ "customize-router@3": ["7c18a737720c5dd6"], "customize-planner@16": ["070890cb035063a2"], "logic-writer@9": ["50fe1446ab0a5b8b"] }, { suggestions: [] });
 
 let ids: Map<string, string>;
 let spend: string;
@@ -34,11 +30,8 @@ beforeAll(async () => {
   vi.stubEnv("AI_MODEL_SMALL", "claude-haiku-5-5");
   ({ ids } = await seedFernwood(sql, C));
   spend = (await sql.unsafe<{ id: string; file: CapabilityFile }[]>(`select a.id, v.file from ${S}.apps a join ${S}.app_versions v on v.app = a.id and v.version = a.version`)).find((a) => a.file.name === "Spend")!.id;
-  useProvider(provider);
 }, 120_000);
 afterAll(async () => {
-  console.info(`Repeats replay: Bike 1's recorded answer given by a stand-in for ${[...provider.standIns].join(", ") || "none"}.`);
-  useProvider(null);
   vi.unstubAllEnvs();
   await sql.end();
 });

@@ -128,6 +128,11 @@ export function kernelSql(schema: string): string[] {
     // F16 plans and chat: files a person attached to a chat message, kept for that chat's work (src/chat/files.ts); only
     // the person who attached one opens it.
     `create table if not exists ${s}.chat_files (id uuid primary key default gen_random_uuid(), person uuid not null references ${s}.people (id), name text not null, mime text not null, bytes bytea not null, created_at timestamptz not null)`,
+    // F18 · uploads: every uploaded file, a chat's or a row's file question's: its name, kind and who uploaded it; the
+    // bytes are in storage (files/storage.ts) under key. chat_files above is no longer written (kernel/uploads.ts).
+    `create table if not exists ${s}.uploads (id uuid primary key default gen_random_uuid(), person uuid not null references ${s}.people (id), name text not null, mime text not null, size integer not null, key text not null, created_at timestamptz not null)`,
+    // F18 · deleting an app (9d, X7): it stays in the record, with its rows, marked; the change set that removed it.
+    `alter table ${s}.apps add column if not exists removed_at timestamptz, add column if not exists removed_by uuid`,
     // F16 · Customize: the three suggestion chips for an app's version (6b, 6g), written once after it is saved
     // (src/chat/customize-suggestions.ts).
     `create table if not exists ${s}.customize_suggestions (app text not null references ${s}.apps (id) on delete cascade, version integer not null, items jsonb not null, created_at timestamptz not null, primary key (app, version))`,
@@ -195,7 +200,7 @@ export async function installAppsIn(tx: postgres.TransactionSql, company: string
   const schema = schemaFor(company);
   {
     const current = await tx.unsafe<{ id: string; key: string; version: number; file: CapabilityFile }[]>(
-      `select a.id, a.key, a.version, v.file from ${q(schema)}.apps a join ${q(schema)}.app_versions v on v.app = a.id and v.version = a.version order by a.position`,
+      `select a.id, a.key, a.version, v.file from ${q(schema)}.apps a join ${q(schema)}.app_versions v on v.app = a.id and v.version = a.version where a.removed_at is null order by a.position`,
     );
     const people = new Set((await tx.unsafe<{ id: string }[]>(`select id from ${q(schema)}.people`)).map((p) => p.id));
     const newIds = new Set(given.map((a) => a.id));

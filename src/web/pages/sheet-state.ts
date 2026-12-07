@@ -29,7 +29,9 @@ export function queryFrom(q: Query): SheetQuery {
   const dir = one(q.dir) === "desc" ? "desc" : "asc";
   const sort = one(q.sort);
   const group = one(q.group);
-  const out: SheetQuery = { filters: filtersOf(one(q.f)), layout: one(q.layout) === "board" ? "board" : "table" };
+  // A layout the address names; none, and a saved view's own (else the table) is shown.
+  const layout = one(q.layout);
+  const out: SheetQuery = { filters: filtersOf(one(q.f)), ...(layout === "board" || layout === "table" ? { layout } : {}) };
   if (one(q.sheet)) out.sheet = one(q.sheet)!;
   if (one(q.q)) out.search = one(q.q)!;
   if (sort) out.sort = { column: sort, dir } satisfies Sort;
@@ -45,7 +47,8 @@ export function queryString(v: { sheet: { id: string } | string; search?: string
   if (v.search) p.set("q", v.search);
   if (v.sort) (p.set("sort", v.sort.column), p.set("dir", v.sort.dir));
   if (v.filters?.length) p.set("f", JSON.stringify(v.filters));
-  if (v.layout === "board") p.set("layout", "board");
+  // The table is said only over a saved view, whose own layout may be the board.
+  if (v.layout === "board" || (v.layout === "table" && v.view)) p.set("layout", v.layout);
   if (v.group) (p.set("group", v.group.column), v.group.by ? p.set("by", v.group.by) : null);
   for (const [k, x] of Object.entries(extra)) p.set(k, x);
   return p.toString();

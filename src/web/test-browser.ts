@@ -14,12 +14,12 @@ export class Browser {
     private app: Hono<Env>,
     private ip = "10.20.0.1",
   ) {}
-  async go(host: string, path: string, form?: Record<string, string> | URLSearchParams, headers: Record<string, string> = {}) {
+  async go(host: string, path: string, form?: Record<string, string> | URLSearchParams | FormData, headers: Record<string, string> = {}) {
     const cookies = [...(this.jar.get(host) ?? new Map())].map(([k, v]) => `${k}=${v}`).join("; ");
     const res = await this.app.request(path, {
       method: form ? "POST" : "GET",
       headers: { host, "x-forwarded-for": this.ip, "user-agent": "Mozilla/5.0 (Macintosh) Chrome/130.0", ...(cookies ? { cookie: cookies } : {}), ...headers },
-      ...(form ? { body: form instanceof URLSearchParams ? form : new URLSearchParams(form) } : {}),
+      ...(form ? { body: form instanceof URLSearchParams || form instanceof FormData ? form : new URLSearchParams(form) } : {}),
     });
     const set = res.headers.getSetCookie();
     const mine = this.jar.get(host) ?? new Map<string, string>();
@@ -33,7 +33,7 @@ export class Browser {
     return { res, status: res.status, location: res.headers.get("location"), html: await res.text() };
   }
   // A part, as HTMX asks for it: a GET, or a POST from the page's own address.
-  part(address: string, path: string, form?: Record<string, string> | URLSearchParams) {
+  part(address: string, path: string, form?: Record<string, string> | URLSearchParams | FormData) {
     const host = hostOf(address);
     return this.go(host, path, form ?? (undefined as never), { "hx-request": "true", ...(form ? { origin: `http://${host}` } : {}) });
   }

@@ -7,19 +7,20 @@ import { readChat } from "../../kernel/chats.ts";
 // F16 plans and chat: Bike answers in a chat (src/chat/).
 import { ChatMessages } from "../../chat/chat-view.tsx";
 import { saveFile } from "../../chat/files.ts";
-import { reportsForChat } from "../../chat/report-view.tsx";
+import { ReportPanelSlot, reportsForChat } from "../../chat/report-view.tsx";
 import { answerBuild, startBuild } from "../../chat/build.ts";
 import { addChoicesNow, create, importNow, send } from "../../chat/send.ts";
 import { chatView, type ChatView as ChatViewData } from "../../chat/view.ts";
 import { KernelError } from "../../kernel/company.ts";
 import { doItYourself } from "../../kernel/do-it-yourself.ts";
+import { setupDone } from "../../kernel/setup/state.ts";
 import { asPerson } from "../../kernel/reads.ts";
 import { dayIn } from "../../lib/format.ts";
 import { dailyHeading, firstName, partOfDay } from "../../lib/greeting.ts";
 import { Icon, SystemIcon } from "../icons.tsx";
 import { cn, Shell, TopBar, type ShellApp } from "../kit.tsx";
 import { company, person, type Ctx, type Deps, type RouteDef } from "../routes.ts";
-import { Grid, ROW, TOOLBAR } from "../table/grid.tsx";
+import { Grid, Head, ROW, TOOLBAR } from "../table/grid.tsx";
 import { shellFor } from "./frame.tsx";
 import { building } from "../../tenancy.ts";
 
@@ -38,25 +39,41 @@ async function actionsFor(c: Ctx, d: Deps, apps: ShellApp[]): Promise<Action[]> 
   );
 }
 
+// A file chosen to send is named above the box, with a way to take it off again (Bike 1's chips).
+const REMOVE_FILE = "const dt = new DataTransfer(); [...$refs.files.files].filter((_, j) => j !== i).forEach((f) => dt.items.add(f)); $refs.files.files = dt.files; files = files.filter((_, j) => j !== i)";
+
 // The message box: Enter sends, Shift+Enter is a new line; it grows with what is typed.
-function MessageBox({ chat, autofocus }: { chat?: string; autofocus?: boolean }) {
+// typed: a request filled in and not sent (Customize's advice links to Home with ?ask=…, C3).
+function MessageBox({ chat, autofocus, placeholder = "Ask about your data, or describe what you need…", typed = "" }: { chat?: string; autofocus?: boolean; placeholder?: string; typed?: string }) {
   return (
-    <form method="post" action="/home/chat" enctype="multipart/form-data" class="flex w-full flex-col gap-2 rounded-[12px] border border-line bg-white p-3 shadow-[0_2px_8px_rgba(15,23,43,.06)] focus-within:border-primary-border">
+    <form method="post" action="/home/chat" enctype="multipart/form-data" class="flex w-full flex-col gap-2 rounded-[12px] border border-line bg-white p-3 shadow-[0_2px_8px_rgba(15,23,43,.06)] focus-within:border-primary-border" x-data="{ files: [] }">
+      <div x-show="files.length" x-cloak class="flex flex-wrap gap-1.5">
+        <template x-for="(name, i) in files" {...{ ":key": "name" }}>
+          <span class="inline-flex h-7 items-center gap-1.5 rounded-[6px] bg-fill px-2 text-[14px] text-ink">
+            <Icon name="paperclip" size={13} />
+            <span x-text="name" />
+            <button type="button" class="inline-flex cursor-pointer text-muted hover:text-ink" {...{ ":aria-label": "'Remove ' + name", "@click": REMOVE_FILE }}>
+              <Icon name="x" size={13} strokeWidth={2} />
+            </button>
+          </span>
+        </template>
+      </div>
       {chat ? <input type="hidden" name="chat" value={chat} /> : null}
       <textarea
         name="text"
         rows={2}
         aria-label="Message to Bike"
-        placeholder="Ask about your data, or describe what you need…"
+        placeholder={placeholder}
         autofocus={autofocus}
         class="field-sizing-content max-h-60 min-h-12 w-full resize-none bg-transparent px-1 text-base outline-none placeholder:text-muted"
-        {...{ "@keydown.enter": "if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); $el.value.trim() && $el.form.requestSubmit() }" }}
-        x-data
-      />
+        {...{ "@keydown.enter": "if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); ($el.value.trim() || files.length) && $el.form.requestSubmit() }" }}
+      >
+        {typed}
+      </textarea>
       <div class="flex items-center justify-between">
         <label class="inline-flex size-8 cursor-pointer items-center justify-center rounded-[8px] text-muted hover:bg-page" aria-label="Attach files">
           <Icon name="paperclip" size={16} />
-          <input type="file" name="files" multiple class="hidden" accept=".pdf,.docx,.md,.csv,.xlsx,.zip,.png,.jpg,.jpeg" />
+          <input type="file" name="files" multiple class="hidden" accept=".pdf,.docx,.md,.csv,.xlsx,.zip,.png,.jpg,.jpeg" x-ref="files" {...{ "@change": "files = [...$el.files].map((f) => f.name)" }} />
         </label>
         <button type="submit" aria-label="Send" class="inline-flex size-8 cursor-pointer items-center justify-center rounded-[8px] bg-primary text-white hover:bg-primary-hover">
           <Icon name="arrow-right" size={16} />
@@ -117,16 +134,27 @@ function RecentChats({ chats }: { chats: ChatRow[] }) {
   );
 }
 
-function ChatView({ view }: { view: ChatViewData }) {
+// What the box under a chat asks for, by what the chat is doing (Bike 1's chat-view).
+function placeholderOf(view: ChatViewData): string {
+  const creating = view.messages.some((m) => m.status === "working" && m.parts.some((p) => p.kind === "status" && p.head === "Part"));
+  if (creating) return "You can keep chatting while this finishes…";
+  if (view.kind === "build" || Object.values(view.plans).some((p) => p.status === "waiting")) return "Reply to change the plan…";
+  if (view.kind === "report" && !view.working) return "Ask about your data, or change this report…";
+  return view.working ? "You can type while I work…" : "Ask about your data, or describe what you need…";
+}
+
+// The report panel opens in its slot, over the chat (?report= opens one as the page loads).
+function ChatView({ view, report }: { view: ChatViewData; report?: string | null }) {
   return (
-    <div class="flex min-h-0 flex-1 flex-col">
+    <div class="relative flex min-h-0 flex-1 flex-col">
+      <ReportPanelSlot open={report ?? null} />
       <div class="min-h-0 flex-1 overflow-y-auto">
         <div class="mx-auto flex w-[720px] max-w-full flex-col gap-4 px-6 py-8">
           <ChatMessages view={view} />
         </div>
       </div>
       <div class="mx-auto w-[720px] max-w-full px-6 pb-6">
-        <MessageBox chat={view.id} autofocus />
+        <MessageBox chat={view.id} autofocus placeholder={placeholderOf(view)} />
       </div>
     </div>
   );
@@ -147,10 +175,11 @@ function ChatsTable({ chats }: { chats: (ChatRow | FoundChat)[] }) {
         <thead>
           <tr>
             <th class="w-10 !border-r-0 !px-0" />
-            <th>Chat</th>
-            <th>What it did</th>
-            <th>Apps</th>
-            <th>Last message</th>
+            {/* Each header with its icon, as T1's tables have them. */}
+            <Head icon="message-circle">Chat</Head>
+            <Head icon="sparkles">What it did</Head>
+            <Head icon="layout-grid">Apps</Head>
+            <Head icon="clock">Last message</Head>
           </tr>
         </thead>
         <tbody>
@@ -186,6 +215,8 @@ export const homeRoutes: RouteDef[] = [
     handle: async (c, d) => {
       const co = company(c);
       const me = person(c);
+      // Until setup is done, an admin's Home is setup (2b–2e), as in Bike 1.
+      if (me.admin && !(await setupDone(d.sql, co.address))) return c.redirect("/setup", 303);
       const shell = await shellFor(c, d);
       const chatId = c.req.query("chat");
       if (chatId) {
@@ -196,19 +227,20 @@ export const homeRoutes: RouteDef[] = [
         return c.html(
           <Shell shell={shell} title={title}>
             <TopBar title={title} icon={<SystemIcon page="chats" />} parent={{ label: "Chats", href: "/chats" }} />
-            <ChatView view={view} />
+            <ChatView view={view} report={c.req.query("report") ?? null} />
           </Shell>,
         );
       }
       const [actions, chats] = await Promise.all([actionsFor(c, d, shell.apps), d.sql.begin((tx) => listChats(tx, who(c, d), { limit: 5, timeZone: co.timeZone }))]);
-      const heading = me.admin ? dailyHeading(me.id, dayIn(d.now(), co.timeZone), firstName(me.name), co.shortName) : `Good ${partOfDay(d.now(), co.timeZone)}, ${firstName(me.name)}`;
+      // An admin with no apps yet is asked what to run first (developer notes §3), as in Bike 1.
+      const heading = me.admin && !shell.apps.length ? `What should Bike run for you next, ${firstName(me.name)}?` : me.admin ? dailyHeading(me.id, dayIn(d.now(), co.timeZone), firstName(me.name), co.shortName) : `Good ${partOfDay(d.now(), co.timeZone)}, ${firstName(me.name)}`;
       return c.html(
         <Shell shell={shell} title="Home">
           <TopBar title="Home" icon={<SystemIcon page="home" />} />
           <div class="min-h-0 flex-1 overflow-y-auto">
             <section class={cn("mx-auto flex w-[720px] max-w-full flex-col items-center gap-6 px-6 pb-10", chats.length || actions.length > 4 ? "mt-[8vh]" : "mt-[18vh]")}>
               <h2 class="m-0 text-center text-[28px] font-semibold tracking-[-0.02em]">{heading}</h2>
-              <MessageBox autofocus />
+              <MessageBox autofocus typed={c.req.query("ask") ?? ""} />
               <DoItYourself actions={actions} />
               <RecentChats chats={chats} />
             </section>
@@ -330,18 +362,24 @@ export const homeRoutes: RouteDef[] = [
     handle: async (c, d) => {
       const co = company(c);
       const shell = await shellFor(c, d);
-      const chats = await d.sql.begin((tx) => listChats(tx, who(c, d), { timeZone: co.timeZone }));
+      // ?q= opens with the search done (m33-f), as the search leaves it in the address.
+      const q = (c.req.query("q") ?? "").trim();
+      const all = await d.sql.begin((tx) => listChats(tx, who(c, d), { timeZone: co.timeZone }));
+      const chats = q ? await d.sql.begin((tx) => searchChats(tx, who(c, d), q, { timeZone: co.timeZone })) : all;
       return c.html(
         <Shell shell={shell} title="Chats">
           <TopBar title="Chats" icon={<SystemIcon page="chats" />} />
           <div class="min-h-0 flex-1 overflow-auto">
             <div class={TOOLBAR}>
-              <label class="inline-flex h-7 w-64 shrink-0 items-center gap-3 rounded-[6px] px-2 text-[14.5px] text-muted hover:bg-active-nav focus-within:text-ink focus-within:ring-1 focus-within:ring-line">
+              <label class="inline-flex h-7 w-64 shrink-0 items-center gap-3 rounded-[6px] px-2 text-[14.5px] text-muted hover:bg-active-nav focus-within:text-ink focus-within:ring-1 focus-within:ring-line" x-data={`{ q: ${JSON.stringify(q)} }`}>
                 <Icon name="search" size={16} />
-                <input type="search" name="q" aria-label="Search chats" placeholder="Search" autocomplete="off" class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted" hx-get="/chats/search" hx-trigger="input changed delay:250ms, search" hx-target="#chats" hx-swap="outerHTML" />
+                <input type="search" name="q" value={q} x-model="q" x-ref="q" aria-label="Search chats" placeholder="Search" autocomplete="off" class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted" hx-get="/chats/search" hx-trigger="input changed delay:250ms, search" hx-target="#chats" hx-swap="outerHTML" />
+                <button type="button" aria-label="Clear the search" x-show="q" x-cloak class="inline-flex cursor-pointer text-muted hover:text-ink" {...{ "@click": "q = ''; $nextTick(() => htmx.trigger($refs.q, 'search'))" }}>
+                  <Icon name="x" size={14} strokeWidth={2} />
+                </button>
               </label>
               <span class="ml-2 text-[14.5px] text-muted">
-                Your {chats.length} {chats.length === 1 ? "conversation" : "conversations"} with Bike. Only you see them.
+                Your {all.length} {all.length === 1 ? "conversation" : "conversations"} with Bike. Only you see them.
               </span>
             </div>
             <ChatsTable chats={chats} />
@@ -359,6 +397,8 @@ export const homeRoutes: RouteDef[] = [
       const co = company(c);
       const q = c.req.query("q") ?? "";
       const chats = await d.sql.begin((tx) => (q.trim() ? searchChats(tx, who(c, d), q, { timeZone: co.timeZone }) : listChats(tx, who(c, d), { timeZone: co.timeZone })));
+      // The address keeps the search, so it can be shared and opened again (m33-f).
+      c.header("HX-Replace-Url", q.trim() ? `/chats?q=${encodeURIComponent(q.trim())}` : "/chats");
       return c.html(<ChatsTable chats={chats} />);
     },
   },

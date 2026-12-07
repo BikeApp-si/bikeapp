@@ -14,18 +14,22 @@ const rank = (heading: string) => (ORDER.includes(heading) ? ORDER.indexOf(headi
 
 // Where storage is blocked the choice lasts until the page reloads.
 const STATE = `{ view: (() => { try { return localStorage.getItem('${KEPT}') === 'text' ? 'text' : 'picture' } catch { return 'picture' } })() }`;
-const SAVE = `try { localStorage.setItem('${KEPT}', view) } catch {}`;
+// Alpine runs an expression, not a statement, so the try sits in a function called at once.
+const SAVE = `(() => { try { localStorage.setItem('${KEPT}', view) } catch {} })()`;
 
 // Alpine's :class adds to the fixed classes and takes back only what it added, so which one is on is all bound.
 const SWITCH = "cursor-pointer rounded-[5px] px-2.5 py-0.5";
 const ON = "bg-white text-ink shadow-[0_1px_2px_rgba(15,23,43,.08)]";
 const OFF = "text-muted hover:text-ink";
 
-export function HowItWorks({ appName, versionLine, text, picture, preview }: { appName: string; versionLine: string; text: TextSection[]; picture: Picture; preview: boolean }) {
+// highlight: the section a guide answer is about (C2), lit and scrolled into view; nothing else opens.
+export function HowItWorks({ appName, versionLine, text, picture, preview, highlight = null }: { appName: string; versionLine: string; text: TextSection[]; picture: Picture; preview: boolean; highlight?: string | null }) {
   const many = picture.flows.length > 1;
+  const lit = (heading: string) =>
+    heading === highlight ? { "aria-current": "true", class: "-mx-3 rounded-[8px] bg-primary-light px-3 pb-2", "x-init": "$nextTick(() => $el.offsetParent && $el.scrollIntoView({ block: 'nearest' }))" } : {};
   const { added, changed } = picture.marks;
   const section = (s: TextSection, pictured: boolean) => (
-    <section>
+    <section {...lit(s.heading)}>
       <div class="pt-3 font-semibold text-ink">{s.heading}</div>
       {s.lines
         // Pictured, a sheet's own "Steps: …" line is its flow.
@@ -71,13 +75,15 @@ export function HowItWorks({ appName, versionLine, text, picture, preview }: { a
             .sort((x, y) => rank(x.heading) - rank(y.heading))
             .map((s) =>
               s.heading === "Steps" ? (
-                <section>
+                <section {...lit(s.heading)}>
                   {picture.flows.map((f) => (
                     <StepsFlow flow={f} title="Steps" />
                   ))}
                 </section>
               ) : s.heading === "Who can see and do what" ? (
-                <AccessGrid grid={picture.grid} />
+                <section {...lit(s.heading)}>
+                  <AccessGrid grid={picture.grid} />
+                </section>
               ) : (
                 <div>
                   {section(s, true)}

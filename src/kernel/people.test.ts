@@ -54,7 +54,7 @@ describe("checkTeamCsv (developer notes §4)", () => {
 // The template from developer notes §4, without its Team column.
 const NOTES_CSV = `Full name,Work email,Job title,Manager email,Start date
 Wade Wilson,wade@fernwood.dev,Founder,,2024-01-15
-Priya Rao,priya@fernwood.dev,Engineering lead,wade@fernwood.dev,2024-03-01
+Priya Nair,priya@fernwood.dev,Engineering lead,wade@fernwood.dev,2024-03-01
 Maya Chen,maya@fernwood.dev,Backend engineer,priya@fernwood.dev,2024-06-10
 Dev Kumar,dev@fernwood.dev,Growth lead,wade@fernwood.dev,2024-04-08
 Rita Gomez,rita@fernwood.dev,Account manager,dev@fernwood.dev,2025-01-13
@@ -75,7 +75,7 @@ describe("teams", () => {
     expect(r.teamsDerived).toBe(true);
     expect(Object.fromEntries(r.rows.map((p) => [p.name, p.team]))).toEqual({
       "Wade Wilson": "Leadership",
-      "Priya Rao": "Engineering",
+      "Priya Nair": "Engineering",
       "Maya Chen": "Engineering",
       "Dev Kumar": "Growth",
       "Rita Gomez": "Growth",

@@ -1,9 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { seedFernwood } from "../../test/fernwood-db.ts";
-import { recordedOrStandIn } from "../../test/recorded.ts";
 import { isInForce, walk } from "../appfile/expr.ts";
 import type { CapabilityFile, Sheet } from "../appfile/file.ts";
-import { useProvider } from "../ai/gateway.ts";
 import { connect } from "../db.ts";
 import { runQueued } from "../jobs/run.ts";
 import { addMessage, getPlan, readChat, startChat, type Who } from "../kernel/chats.ts";
@@ -18,12 +16,12 @@ import type { PlanDraft } from "./types.ts";
 
 // From Bike 1's server/chat/{dated,ledger,tree}.replay.test.ts: prompt 2 plans a sheet kept by date, a ledger and a
 // tree from Home's chat, on a Fernwood without Customer contracts, and Create makes each. Behaviour, not wording.
-// The designer's answers are Bike 1's recordings of the same messages (test/recorded.ts says when a stand-in gives
-// them: Freewheel's request differs slightly).
+// The designer's answers are Bike 1's recordings of the same requests.
 
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
-const C = "t-kinds-replay";
-const S = `"${schemaFor(C)}"`;
+// Each kind on its own seeded Fernwood, as Bike 1's three tests had, so each request is the one Bike 1 recorded.
+let C = "";
+let S = "";
 // The seed's today: a price from Nov 1 is still to come.
 const NOW = new Date("2026-10-27T15:00:00Z");
 const MESSAGES = {
@@ -31,8 +29,6 @@ const MESSAGES = {
   ledger: "Track office equipment: items, and moves in and out. Stock can't go below zero.",
   tree: "We want to keep our product categories, from the broad ones down to the narrow ones, each under the one above it. Dev looks after them with me.",
 };
-const standIns = new Set<string>();
-const DESIGNS: Record<string, string> = { [MESSAGES.dated]: "45975fb675de5c8e", [MESSAGES.ledger]: "e60afa66423384dd", [MESSAGES.tree]: "d929832792f6357a" };
 
 let ids: Map<string, string>;
 const wade = (): Who => ({ company: C, person: ids.get("wade")!, now: NOW });
@@ -43,22 +39,22 @@ const ctx = () => ({ company: C, person: ids.get("wade")!, way: "screen" as cons
 beforeAll(async () => {
   vi.stubEnv("AI_MODEL_LARGE", "claude-sonnet-5-5");
   vi.stubEnv("AI_MODEL_SMALL", "claude-haiku-5-5");
-  ids = (await seedFernwood(sql, C, { contracts: false })).ids;
   registerChatJobs(sql);
 
 }, 120_000);
 afterAll(async () => {
-  console.info(`Kinds replay: Bike 1's recorded answer given by a stand-in for ${[...standIns].join(", ") || "none"}.`);
-  useProvider(null);
   vi.unstubAllEnvs();
   await sql.end();
 });
 
+async function freshFernwood(kind: string) {
+  C = `t-kinds-replay-${kind}`;
+  S = `"${schemaFor(C)}"`;
+  ids = (await seedFernwood(sql, C, { contracts: false })).ids;
+}
+
 // A new chat's message, planned by prompt 2 and created: the plan's draft and the app's file.
 async function planAndCreate(text: string) {
-  // Each message's own recording when a stand-in is needed.
-  const provider = recordedOrStandIn({ "capability-designer@11": [DESIGNS[text]!] });
-  useProvider(provider);
   const chat = (await as((tx, w) => startChat(tx, w, "capability", { text }))).chatId;
   const replyId = await as((tx, w) => addMessage(tx, w, chat, { from: "bike", text: "", status: "working" }));
   const job = { company: C, person: ids.get("wade")!, chatId: chat, now: NOW.toISOString() };
@@ -70,7 +66,6 @@ async function planAndCreate(text: string) {
   const created = await as((tx, w) => addMessage(tx, w, chat, { from: "bike", text: "", status: "working" }));
   await runCreate(sql, { ...job, replyId: created, planId, withImport: false, withoutRestructure: false });
   await runQueued(sql, C);
-  for (const p of provider.standIns) standIns.add(p);
   const app = (await as((tx, w) => getPlan(tx, w, planId))).app!;
   return { draft, app, file: await appFile(app) };
 }
@@ -88,6 +83,7 @@ const add = async (app: string, sheet: Sheet, given: Record<string, unknown>, te
 const rowOf = async (app: string, sheet: string, id: string) => (await asPerson(sql, C, ids.get("wade")!, NOW, (call) => listRows(call, app, sheet))).find((r) => r.id === id)!;
 
 describe("a price list from Home's chat", () => {
+  beforeAll(() => freshFernwood("dated"), 120_000);
   it("plans prices kept by date, and quotes show the price in force on their date", async () => {
     const { draft, app, file } = await planAndCreate(MESSAGES.dated);
     expect(draft.design.capability!.sheets.some((s) => s.kind === "dated")).toBe(true);
@@ -114,6 +110,7 @@ describe("a price list from Home's chat", () => {
 });
 
 describe("a ledger from Home's chat", () => {
+  beforeAll(() => freshFernwood("ledger"), 120_000);
   it("plans stock moves as a ledger that can't go below zero, and Create makes one", async () => {
     const { draft, app, file } = await planAndCreate(MESSAGES.ledger);
     const ledger = draft.design.capability!.sheets.find((s) => s.kind === "ledger")!;
@@ -141,6 +138,7 @@ describe("a ledger from Home's chat", () => {
 });
 
 describe("a tree from Home's chat", () => {
+  beforeAll(() => freshFernwood("tree"), 120_000);
   it("plans categories as a tree, and Create makes one", async () => {
     const { draft, file } = await planAndCreate(MESSAGES.tree);
     const tree = draft.design.capability!.sheets.find((s) => s.kind === "tree")!;

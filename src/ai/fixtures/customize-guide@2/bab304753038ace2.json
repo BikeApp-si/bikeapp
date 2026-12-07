@@ -1,0 +1,16 @@
+{
+  "message": "How it reads now:\nLeads sheet\nCompany (text, required), Contact (text), Email (email), Source (Referral, Inbound, Outbound or Event), Expected value a year (money), Owner (person, whoever adds it), Next follow-up (date), Notes (long text).\n\nCompanies sheet\nName (text, required), Owner (person, required, whoever adds it).\n\nSteps\nNew → Contacted → Qualified → Proposal → Won or Lost\n\nWho can see and do what\nWade Wilson and Dev Kumar see every lead, add, edit and move them, and change how it works.\nLead owners see their own leads and companies and can add, edit and move them.\nEveryone else sees nothing.\n\nConnections\nPeople fills Owner.\nPeople fills Owner.\n\nLater\nA Contacts sheet for several people at one company\nA reminder to the owner when a follow-up date arrives\n\nComing soon\nConnections to other software\n\nThe chat so far:\nAdmin: How can I add a company sheet? Tell me the steps.\nBike: 1. Open Customize for Sales leads.\n\n2. In the chat, ask: \"Add a Companies sheet with a Name and an Owner.\"\n\n3. Check the preview on the right. It should show a new Companies sheet with Name and Owner columns, filled with whoever adds each company.\n\n4. Click Apply.\n\n5. To connect leads to companies, ask for a Company link on Leads. Then pick companies from the list instead of typing them. Bike will match each typed name and show any it can't match before you apply.\n\nThe Owner column means Lead owners can see the companies they add. Sales managers see every company.\nAdmin: Add a Companies sheet with an Owner\nBike: (sent a preview)\nAdmin: Apply\nBike: Applying the change to Sales leads. This takes a few seconds.\n\nLatest message:\nWhy can't lead owners see companies?",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"answer\":\"Lead owners can already see companies. The Companies sheet has an Owner column, and Lead owners see the companies where they are the Owner. A company added by someone else, with a different Owner, stays hidden from them. Sales managers, Wade and Dev, see every company. If you want lead owners to see all companies, not just their own, that can be changed. Apply won't move any data.\",\"table\":null,\"section\":\"Who can see and do what\",\"suggestions\":[{\"label\":\"Let lead owners see every company\",\"changes\":[{\"kind\":\"set_sheet_access\",\"sheet\":\"Companies\",\"new_sheet\":null,\"column\":null,\"step\":null,\"after\":null,\"rename\":null,\"movers\":null,\"role\":\"Lead owners\",\"person\":null,\"rule\":null,\"view\":null,\"labels\":null,\"hint\":null,\"sort\":null,\"check\":null,\"form\":null,\"show_when\":null,\"access\":{\"sees\":\"all\",\"column\":null,\"via\":null},\"link\":null,\"formula\":null,\"choices\":null,\"required\":null,\"unique\":null,\"remove\":null,\"retype\":null,\"rule_on_off\":null,\"explain\":\"Lead owners see every company, not only the ones they own.\",\"part\":null}]}],\"cant\":false}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 609,
+      "tokensOut": 1029,
+      "cacheRead": 0,
+      "cacheWrite": 18700
+    },
+    "ms": 5053
+  }
+}

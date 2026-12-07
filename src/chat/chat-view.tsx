@@ -36,6 +36,9 @@ export function Status({ part }: { part: Extract<Part, { kind: "status" }> }) {
 function PlanCard({ plan, chatId }: { plan: PlanView; chatId: string }) {
   const waiting = plan.status === "waiting";
   const blocked = plan.restructures.length > 0;
+  // As Bike 1 names it: "Create Supplier bills and the 3 changes" when what exists changes too.
+  const n = plan.alsoChanges.length;
+  const createLabel = n ? `Create ${plan.name} and the ${n === 1 ? "change" : `${n} changes`}` : `Create ${plan.name}`;
   return (
     <div class="flex flex-col gap-3">
       <p class="m-0">{bold(plan.lead)}</p>
@@ -57,17 +60,22 @@ function PlanCard({ plan, chatId }: { plan: PlanView; chatId: string }) {
       </div>
       {plan.alsoChanges.length ? (
         <div class="text-[14.5px]">
-          <div class="font-medium">Also changes</div>
+          <div>
+            <b class="font-semibold">Also changes.</b> To work, it needs {n} {n === 1 ? "change" : "changes"} in what you already have:
+          </div>
           {plan.alsoChanges.map((a) => (
             <div>
-              {a.capability}: {a.change} <span class="text-muted">{a.reason}</span>
+              {a.capability}: {bold(a.change)} <span class="text-muted">{a.reason}</span>
             </div>
           ))}
         </div>
       ) : null}
+      {plan.moves.map((m) => (
+        <MoveBlock move={m} />
+      ))}
       {plan.restructures.map((r) => (
         <div class="rounded-[10px] border border-line bg-page px-3 py-2 text-[14.5px]">
-          {r.capability}: {r.change} <span class="text-muted">{r.reason}</span>
+          {r.capability}: {bold(r.change)} <span class="text-muted">{r.reason}</span>
         </div>
       ))}
       {plan.rules.length ? (
@@ -94,7 +102,7 @@ function PlanCard({ plan, chatId }: { plan: PlanView; chatId: string }) {
               Create and import {plural(plan.import.rows, plan.rows.one, plan.rows.many)}
             </button>
           ) : (
-            <button type="submit" name="label" value={`Create ${plan.name}`} class={PRIMARY}>Create</button>
+            <button type="submit" name="label" value={createLabel} class={PRIMARY}>{createLabel}</button>
           )}
         </form>
       ) : null}
@@ -102,29 +110,68 @@ function PlanCard({ plan, chatId }: { plan: PlanView; chatId: string }) {
   );
 }
 
-// 5g: the file checked against the planned sheet: where each column goes, and the rows that need a check.
-function ImportCard({ file }: { file: NonNullable<PlanView["import"]> }) {
+// 5l (M27): what a data move does to today's rows, from the kernel: the callout, then the rows (Bike 1's move-block).
+function MoveBlock({ move }: { move: PlanView["moves"][number] }) {
   return (
-    <div class="rounded-[10px] border border-line bg-white text-[14.5px]">
-      <div class="border-b border-line px-3 py-2 font-medium">
-        {file.fileName} · {plural(file.rows, "row", "rows")} into {file.sheet}
+    <>
+      <div class={cn("rounded-[10px] border px-3.5 py-3 text-[15.5px] leading-[1.55]", move.ok ? "border-[#BFDBFE] bg-[#EFF6FF]" : "border-[#FDE68A] bg-[#FFFBEB]")}>{bold(move.lead)}</div>
+      <table class="w-full border-collapse text-[14.5px]">
+        <thead>
+          <tr>
+            {move.head.map((h) => (
+              <th class="border-b border-line py-1.5 pr-3 text-left font-semibold">{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {move.rows.map((r) => (
+            <tr>
+              {r.map((c) => (
+                <td class="border-b border-line py-1.5 pr-3 align-top">{c}</td>
+              ))}
+            </tr>
+          ))}
+          {move.more ? (
+            <tr>
+              <td class="py-1.5 pr-3 text-muted" colspan={move.head.length}>
+                {move.more}
+              </td>
+            </tr>
+          ) : null}
+        </tbody>
+      </table>
+      {move.after ? <div>{move.after}</div> : null}
+    </>
+  );
+}
+
+// 5g: the file checked against the planned sheet: where each column goes, and the rows that need a check.
+// lead: the line above it in a plan's reply (Bike 1's import-reply), "I checked contracts.csv. When you create …".
+function ImportCard({ file, lead }: { file: NonNullable<PlanView["import"]>; lead?: string }) {
+  return (
+    <>
+      {lead ? <div>{lead}</div> : null}
+      <div class="rounded-[10px] border border-line bg-white text-[14.5px]">
+        <div class="border-b border-line px-3 py-2 font-medium">
+          {file.fileName} · {plural(file.rows, "row", "rows")} into {file.sheet}
+        </div>
+        {file.mapping.map((m) => (
+          <div class="flex gap-2 border-b border-line px-3 py-1.5">
+            <span class="w-1/3 truncate">{m.from}</span>
+            <span class="w-1/3 truncate text-nav">{m.to}</span>
+            <span class="w-1/3 truncate text-muted">{m.example}</span>
+          </div>
+        ))}
+        {file.unmapped.length ? <div class="border-b border-line px-3 py-1.5 text-muted">Not imported: {file.unmapped.join(", ")}</div> : null}
+        {file.checks.map((c) => (
+          <div class="flex gap-2 border-b border-line px-3 py-1.5 last:border-b-0">
+            <span class="w-1/4 truncate font-medium">{c.row}</span>
+            <span class="flex-1">{c.issue}</span>
+            <span class="text-nav">{c.action}</span>
+          </div>
+        ))}
       </div>
-      {file.mapping.map((m) => (
-        <div class="flex gap-2 border-b border-line px-3 py-1.5">
-          <span class="w-1/3 truncate">{m.from}</span>
-          <span class="w-1/3 truncate text-nav">{m.to}</span>
-          <span class="w-1/3 truncate text-muted">{m.example}</span>
-        </div>
-      ))}
-      {file.unmapped.length ? <div class="border-b border-line px-3 py-1.5 text-muted">Not imported: {file.unmapped.join(", ")}</div> : null}
-      {file.checks.map((c) => (
-        <div class="flex gap-2 border-b border-line px-3 py-1.5 last:border-b-0">
-          <span class="w-1/4 truncate font-medium">{c.row}</span>
-          <span class="flex-1">{c.issue}</span>
-          <span class="text-nav">{c.action}</span>
-        </div>
-      ))}
-    </div>
+    </>
   );
 }
 
@@ -139,7 +186,7 @@ function Parts({ parts, view, messageId }: { parts: Part[]; view: ChatView; mess
             return view.plans[p.planId] ? <PlanCard plan={view.plans[p.planId]!} chatId={view.id} /> : null;
           case "import": {
             const plan = Object.values(view.plans).find((x) => x.id === p.planId);
-            return plan?.import ? <ImportCard file={plan.import} /> : null;
+            return plan?.import ? <ImportCard file={plan.import} lead={`I checked ${plan.import.fileName}. When you create ${plan.name}, I’ll import its ${plural(plan.import.rows, "row", "rows")} like this:`} /> : null;
           }
           case "import_rows":
             return (

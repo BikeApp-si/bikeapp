@@ -202,7 +202,12 @@ export function DocumentEditor(props: {
           {purchases && look.withholding ? (
             <>
               <Field label={`${look.withholding.name} section`}>
-                <select name="withholdingSection" class={inputClass}>
+                {/* Picking another supplier brings its own section, as Bike 1's editor did; a section picked after stays. */}
+                <select
+                  name="withholdingSection"
+                  class={inputClass}
+                  x-init={`$watch('party', (p) => { $el.value = (${JSON.stringify(Object.fromEntries(parties.map((p) => [p.id, p.withholdingSection])))})[p] ?? ''; $el.dispatchEvent(new Event('change', { bubbles: true })) })`}
+                >
                   <option value="">No {look.withholding.name}</option>
                   {look.withholding.sections.map((t) => (
                     <option value={t.id} selected={t.id === section}>

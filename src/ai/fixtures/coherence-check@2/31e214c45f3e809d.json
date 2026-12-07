@@ -1,0 +1,16 @@
+{
+  "message": "Check how these apps fit together.",
+  "retry": null,
+  "response": {
+    "model": "claude-sonnet-5-5",
+    "text": "{\"items\":[{\"text\":\"In Hiring, Wade approves offers above the salary band, but the Offer approval field only holds Approved or Declined and no step or rule handles a Declined offer. A declined offer has no next step and the candidate stays stuck at Offer.\",\"capabilities\":[\"Hiring\"]},{\"text\":\"Hiring starts a plan in Onboarding when a candidate is Hired, but Hiring has no Buddy or IT person to pass over. Onboarding Plans have Buddy and IT fields that will stay empty, so nobody is named for them.\",\"capabilities\":[\"Hiring\",\"Onboarding\"]},{\"text\":\"In Time off, requests go to the person's manager, but nothing in the app says who that manager is or where it comes from. The Approved step only blocks the requester, so a request could wait on no one.\",\"capabilities\":[\"Time off\"]}]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 14,
+      "tokensOut": 284,
+      "cacheRead": 3355,
+      "cacheWrite": 0
+    },
+    "ms": 3521
+  }
+}

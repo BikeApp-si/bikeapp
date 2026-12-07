@@ -9,7 +9,7 @@ import { dayIn, formatUtc } from "../../lib/format.ts";
 import { Icon, SystemIcon } from "../icons.tsx";
 import { cn, Shell, TopBar } from "../kit.tsx";
 import { company, person, type Ctx, type Deps, type RouteDef } from "../routes.ts";
-import { CHECK, Grid, QUIET, ROW, TOOLBAR, UNDER_TOOLBAR } from "../table/grid.tsx";
+import { CHECK, Grid, Head, QUIET, ROW, TOOLBAR, UNDER_TOOLBAR } from "../table/grid.tsx";
 import { shellFor } from "./frame.tsx";
 
 const PAGE = 100;
@@ -26,11 +26,12 @@ function Entries({ entries }: { entries: AuditEntry[] }) {
       <thead>
         <tr>
           <th class={CHECK} />
-          <th>Time (UTC)</th>
-          <th>Who</th>
-          <th>App</th>
-          <th>Event</th>
-          <th>Details</th>
+          {/* Each header with its icon, as T1's tables have them. */}
+          <Head icon="clock">Time (UTC)</Head>
+          <Head icon="user">Who</Head>
+          <Head icon="layout-grid">App</Head>
+          <Head icon="zap">Event</Head>
+          <Head icon="align-left">Details</Head>
           <th />
         </tr>
       </thead>
@@ -46,7 +47,7 @@ function Entries({ entries }: { entries: AuditEntry[] }) {
               {e.text}
               {e.chat ? (
                 <a href={`/home?chat=${e.chat}`} class="ml-2 text-primary-text hover:underline">
-                  Chat
+                  View chat
                 </a>
               ) : null}
             </td>

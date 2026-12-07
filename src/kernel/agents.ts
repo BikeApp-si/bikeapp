@@ -45,7 +45,7 @@ export async function makeAgent(sql: postgres.Sql, company: string, by: string, 
     const [p] = await tx.unsafe(`select 1 from ${s}.people where id = $1`, [person]);
     if (!p) throw new KernelError("An agent works for someone in People.");
     if (opts.apps) {
-      const known = new Set((await tx.unsafe<{ id: string }[]>(`select id from ${s}.apps`)).map((a) => a.id));
+      const known = new Set((await tx.unsafe<{ id: string }[]>(`select id from ${s}.apps where removed_at is null`)).map((a) => a.id));
       if (opts.apps.some((a) => !known.has(a))) throw new KernelError("That app doesn't exist.");
     }
     const key = `bike_${randomBytes(32).toString("base64url")}`;

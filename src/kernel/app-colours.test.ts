@@ -6,10 +6,11 @@ import { schemaFor } from "../tables/apply.ts";
 import { q } from "../tables/ddl.ts";
 import { appColours } from "./app-colours.ts";
 import { installApp, setupCompany } from "./company.ts";
+import { deleteApp } from "./delete-app.ts";
 
 // Bike 1's server/kernel/capability-colours.test.ts: each app keeps the colour it got when it was added, the next in
 // the cycle after the one added before it; a rename or a new version never changes it, and each company counts its
-// own. Freewheel never removes an app, so the removal half of the second case has nothing to shift.
+// own; a deleted app keeps its place in the cycle, so the next one added comes after it.
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 afterAll(() => sql.end());
 
@@ -20,7 +21,7 @@ async function company() {
   const ada = randomUUID();
   await setupCompany(sql, co, [{ id: ada, name: "Ada Admin", email: "ada@k.example", admin: true }]);
   const create = async (name: string, id = randomUUID()) => (await installApp(sql, co, { key: `k${id.slice(0, 8)}`, id, file: { ...contractsFile([ada]), name } }), id);
-  return { co, create };
+  return { co, ada, create };
 }
 
 describe("capability colours", () => {
@@ -35,12 +36,13 @@ describe("capability colours", () => {
   it("survive a rename and a new version, and a removal shifts no one", async () => {
     const k = await company();
     const a = await k.create("Contracts");
-    await k.create("Renewals");
+    const b = await k.create("Renewals");
     await k.create("Customer contracts", a); // its version 2, renamed
+    await deleteApp(sql, { company: k.co, person: k.ada, way: "screen", today: "2026-08-12" }, b, "Renewals");
     const c3 = await k.create("Leads");
     const colours = await appColours(sql, k.co);
     expect(colours.get(a)).toBe("violet");
-    expect(colours.get(c3)).toBe("green");
+    expect(colours.get(c3)).toBe("green"); // after Renewals' sky, though Renewals is gone
   });
 
   it("each workspace counts its own", async () => {

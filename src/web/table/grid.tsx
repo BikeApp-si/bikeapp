@@ -38,7 +38,7 @@ export const QUIET = "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1
 
 // A header cell: the column type's grey icon, then its name; the sorted column in ink with its arrow. href: the
 // address that sorts by it.
-export function Head({ icon, sorted, right, href, children }: { icon?: string | null; sorted?: "asc" | "desc" | null; right?: boolean; href?: string; children?: Child }) {
+export function Head({ icon, sorted, right, href, children, class: extra }: { icon?: string | null; sorted?: "asc" | "desc" | null; right?: boolean; href?: string; children?: Child; class?: string }) {
   const inner = (
     <span class={cn("flex items-center gap-1.5", right && "justify-end")}>
       {icon ? <Icon name={icon} size={14} color={sorted ? "#45556C" : "#90A1B9"} /> : null}
@@ -47,7 +47,7 @@ export function Head({ icon, sorted, right, href, children }: { icon?: string | 
     </span>
   );
   return (
-    <th class={cn(sorted && "!text-ink")} {...(sorted ? { "aria-sort": sorted === "asc" ? "ascending" : "descending" } : {})}>
+    <th class={cn(sorted && "!text-ink", extra)} {...(sorted ? { "aria-sort": sorted === "asc" ? "ascending" : "descending" } : {})}>
       {href ? (
         <a href={href} class="block hover:text-ink" hx-boost="true">
           {inner}

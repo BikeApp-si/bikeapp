@@ -21,13 +21,13 @@ export async function shellFor(c: Ctx, d: Deps): Promise<ShellProps> {
   const counts = await waitingCounts(d.sql, co.address, me.id);
   const [n] = await d.sql.unsafe<{ n: number }[]>(`select count(*)::int as n from ${q(schemaFor(co.address))}.people`);
   const colours = await appColours(d.sql, co.address);
-  const [books] = await d.sql.unsafe<{ books_role: string | null }[]>(`select books_role from ${q(schemaFor(co.address))}.people where id = $1`, [me.id]);
+  const [books] = await d.sql.unsafe<{ books_role: string | null; title: string | null }[]>(`select books_role, title from ${q(schemaFor(co.address))}.people where id = $1`, [me.id]);
   // A6: drafts rules raised wait on everyone who may post them.
   const drafts = me.admin || books?.books_role === "accountant" ? (await inBooks(d.sql, { company: co.address, person: me.id }, draftsToPost)).length : 0;
   return {
     company: co.name,
     peopleCount: n?.n ?? 0,
-    person: { name: me.name, email: me.email, admin: me.admin },
+    person: { name: me.name, email: me.email, admin: me.admin, title: books?.title ?? null },
     apps: apps.map((a) => ({ id: a.key, name: a.file.name, icon: a.file.icon, color: CAP_COLORS[colours.get(a.id) ?? "violet"], waiting: counts[a.id] ?? counts[a.key] ?? 0 })),
     toDo: Object.values(counts).reduce((s, x) => s + x, drafts),
     path: new URL(c.req.url).pathname,

@@ -106,10 +106,11 @@ export async function weekSummary(call: Call, weekOf: string, now: Date): Promis
   }
   const appOf = (ref: string | null) => apps.find((a) => a.id === ref || a.key === ref);
 
-  // Rows added and moved; an undo or a Customize change isn't counted as work done.
+  // Rows added and moved by people; an undo or a Customize change isn't counted as work done, and what rules did is
+  // counted under Rules ran (as Bike 1 counted its row.created and row.step entries).
   const changes = await call.tx.unsafe<ChangeRow[]>(
     `select cs.way, c.app, c.sheet, c.op, c.before, c.after from ${s}.changes c join ${s}.change_sets cs on cs.id = c.change_set
-     where ${inWeek("cs.at")} and cs.undoes is null and not exists (select 1 from ${s}.app_changes a where a.change_set = cs.id) order by cs.seq, c.n`,
+     where ${inWeek("cs.at")} and cs.undoes is null and not c.by_rule and not exists (select 1 from ${s}.app_changes a where a.change_set = cs.id) order by cs.seq, c.n`,
     week,
   );
   const runs = await call.tx.unsafe<RunRow[]>(

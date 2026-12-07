@@ -89,7 +89,7 @@ const capFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 type App = { id: string; key: string; version: number; file: CapabilityFile };
 async function appsOf(sql: postgres.Sql | postgres.TransactionSql, company: string): Promise<App[]> {
-  return [...(await sql.unsafe<App[]>(`select a.id, a.key, a.version, v.file from ${S(company)}.apps a join ${S(company)}.app_versions v on v.app = a.id and v.version = a.version order by a.position`))];
+  return [...(await sql.unsafe<App[]>(`select a.id, a.key, a.version, v.file from ${S(company)}.apps a join ${S(company)}.app_versions v on v.app = a.id and v.version = a.version where a.removed_at is null order by a.position`))];
 }
 
 async function mustBeAdmin(sql: postgres.Sql | postgres.TransactionSql, w: W) {

@@ -3,7 +3,7 @@ export const TEAM_TEMPLATE_NAME = "bike-team-template.csv";
 
 export const TEAM_TEMPLATE = `Full name,Work email,Job title,Team,Manager email,Start date
 Wade Wilson,wade@fernwood.dev,Founder,Leadership,,2024-01-15
-Priya Rao,priya@fernwood.dev,Engineering lead,Engineering,wade@fernwood.dev,2024-03-01
+Priya Nair,priya@fernwood.dev,Engineering lead,Engineering,wade@fernwood.dev,2024-03-01
 Maya Chen,maya@fernwood.dev,Backend engineer,Engineering,priya@fernwood.dev,2024-06-10
 Omar Ali,omar@fernwood.dev,Frontend engineer,Engineering,priya@fernwood.dev,2024-09-02
 Kim Tran,kim@fernwood.dev,Platform engineer,Engineering,priya@fernwood.dev,2025-10-20

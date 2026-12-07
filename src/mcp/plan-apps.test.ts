@@ -1,9 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { bike1Recordings, HAS_BIKE1 } from "../../test/bike1-recordings.ts";
 import { STEP4 } from "../../test/step4.ts";
-import { useProvider } from "../ai/gateway.ts";
 import { runBuildRead, type BuildReadJob } from "../chat/build-read.ts";
 import { handBuildsTo, runDesign, type DesignJob } from "../chat/design.ts";
 import { connect } from "../db.ts";
@@ -18,9 +16,8 @@ import { PLAN_WAIT, type Session } from "./tools.ts";
 
 // Bike 1's server/mcp/plan-apps.test.ts. plan_apps (plan §9g): Step 4's synthetic pack sent by an admin's AI, replayed
 // from the answers Step 4 records, on a Fernwood with only its founder. Bike answers with the plan in words and the
-// Home chat's link; nothing is made until the admin clicks Build all in Bike. The recordings name someone with a
-// private surname, so they are read from Bike 1 in place (test/bike1-recordings.ts) and the first two cases are skipped
-// where Bike 1 isn't beside Freewheel. The worker runs here as the tool waits for the plan.
+// Home chat's link; nothing is made until the admin clicks Build all in Bike. The worker runs here as the tool waits
+// for the plan.
 
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 const C = "t-plan-apps";
@@ -40,11 +37,9 @@ beforeAll(async () => {
   register<DesignJob>("design", (p) => runDesign(sql, p));
   register<BuildReadJob>("build-read", (p) => runBuildRead(sql, p));
   handBuildsTo(runBuildRead);
-  useProvider(bike1Recordings());
   PLAN_WAIT.every = 20;
 }, 30_000);
 afterAll(async () => {
-  useProvider(null);
   vi.unstubAllEnvs();
   PLAN_WAIT.every = 3_000;
   await sql.end();
@@ -65,7 +60,7 @@ const files = STEP4.files.map((f) => ({ name: path.basename(f), base64: readFile
 describe("plan_apps", () => {
   let chatId: string;
 
-  it.skipIf(!HAS_BIKE1)("plans People and the company's apps from the write-up and files, and makes nothing", async () => {
+  it("plans People and the company's apps from the write-up and files, and makes nothing", async () => {
     const out = await call({ writeup: STEP4.message, files });
     expect(out.isError).toBeFalsy();
     const text = out.content[0]!.text;
@@ -78,7 +73,7 @@ describe("plan_apps", () => {
     expect(await sql.unsafe(`select id from ${S}.apps`)).toEqual([]);
   }, 120_000);
 
-  it.skipIf(!HAS_BIKE1)("reads the plan again by its chat_id, without sending anything", async () => {
+  it("reads the plan again by its chat_id, without sending anything", async () => {
     const out = await call({ writeup: "", chat_id: chatId });
     expect(out.content[0]!.text).toContain("App · What it runs · Data it brings in");
   });

@@ -1,7 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { fernwoodFiles, fernwoodNames, fernwoodPerson } from "../../test/fernwood.ts";
-import { withProvider } from "../ai/gateway.ts";
-import type { Provider } from "../ai/providers/types.ts";
 import { connect } from "../db.ts";
 import { installApps, setupCompany, type Person } from "../kernel/company.ts";
 import { filterWordsInput } from "../kernel/filter-words.ts";
@@ -16,8 +14,6 @@ import { wordsToFilters } from "./words.ts";
 // each request on Fernwood, as Wade on Oct 27, 2026, becomes the right filters on the sheet's columns, and the rows
 // they show are the right ones. Fernwood's people (in the order Bike 1's seed adds them, with their teams) and apps
 // are as Bike 1 has them, so each request is the one it recorded; the rows are added here, as few as each test needs.
-// “expenses from Engineering this quarter” is answered by a stand-in giving Bike 1's recorded answer, since that
-// recording names a person by a name kept out of the open files.
 
 const FILTER_WORDS = [
   { sheet: "contracts", text: "renewing next month over $20,000" },
@@ -54,23 +50,6 @@ const id = (first: string) => fernwoodPerson(fullName(first));
 const WADE = id("Wade");
 const ctx = (who: string, now = NOW): Ctx => ({ company: C, person: who, way: "screen", today: now.toISOString().slice(0, 10), now });
 const asWade = <T>(fn: (call: Call) => Promise<T>) => asPerson(sql, C, WADE, NOW, fn);
-
-// Bike 1's recorded answer to “expenses from Engineering this quarter” (filter-words@1/ffef423c2ca9d825).
-const engineering: Provider = {
-  call: async () => ({
-    model: "claude-haiku-5-5",
-    text: JSON.stringify({
-      filters: [
-        { column: "Who", op: "in", values: ["Priya", "Maya", "Omar", "Kim", "Ana"].map(fullName), text: null, from: null, to: null },
-        { column: "Date", op: "between", values: null, text: null, from: "2026-10-01", to: "2026-12-31" },
-      ],
-      could_not: [],
-    }),
-    stop: "done",
-    usage: { tokensIn: 1, tokensOut: 1, cacheRead: 0, cacheWrite: 0 },
-    ms: 1,
-  }),
-};
 
 const words = async (i: number) => {
   const w = FILTER_WORDS[i]!;
@@ -131,7 +110,7 @@ describe("filters in plain words", () => {
   });
 
   it("“expenses from Engineering this quarter”: Engineering's people, Oct 1 – Dec 31", async () => {
-    const out = await withProvider(engineering, () => words(2));
+    const out = await words(2);
     expect(out.filters[1]).toEqual({ column: "date", op: "between", from: "2026-10-01", to: "2026-12-31" });
     const totals = await asWade((call) => sheetTotals(call, out.capId, out.sheet, { filters: out.filters }));
     expect(totals.count).toBeGreaterThan(0);

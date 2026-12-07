@@ -29,6 +29,7 @@ import { asThePerson } from "./asking.ts";
 import { building } from "../tenancy.ts";
 import { appOf, fromColumns, loadSetup, sheetOf, tableOf, toColumns, type LoadedApp, type Setup } from "./setup.ts";
 import { checkValue, checkValues, isEmptyValue, readsOtherRowsDefault, shown } from "./values.ts";
+import { mayOpen } from "./uploads.ts";
 
 export type { Ctx, Way, Change } from "./call.ts";
 export type Written = { changeSet: string; rows: string[]; changes: Change[] };
@@ -377,7 +378,7 @@ async function fillLinkedDefaults(call: Call, app: LoadedApp, sheet: Sheet, data
   }
 }
 
-// What a row points at must be there: a person in People, a linked row the person can see (in the sheet the link
+// What a row points at must be there: a person in People, a file the person may open, a linked row the person can see (in the sheet the link
 // names), and a unique question's value not on another row (case and the spaces around it aside).
 async function checkRefs(call: Call, app: LoadedApp, sheet: Sheet, data: Record<string, unknown>, changed: string[], self: string | null) {
   const errors: string[] = [];
@@ -390,6 +391,8 @@ async function checkRefs(call: Call, app: LoadedApp, sheet: Sheet, data: Record<
       if (twin.length) errors.push(`${c.name} must be unique: another ${sheet.row?.one ?? "row"} already has “${v.trim()}”.`);
     }
     if (c.type === "person" && !call.setup.people.has(v)) errors.push(`${c.name} must be someone in People.`);
+    // A file must be an upload the person may open: their own, or one a row they can see holds. A rule acts as above.
+    if (c.type === "file" && !call.asRule && !(await mayOpen(call, v))) errors.push(`${c.name} must be a file you can open.`);
     if (c.type === "link" && c.link) {
       const targetApp = c.link.capability ? call.setup.apps.find((a) => a.id === c.link!.capability || `@app:${a.key}` === c.link!.capability) : app;
       const targetSheet = targetApp?.file.sheets.find((s) => s.id === c.link!.sheet);
@@ -520,6 +523,9 @@ export async function undo(sql: postgres.Sql, ctx: Ctx, changeSet: string): Prom
     if (set.who !== ctx.person && !setup.people.get(ctx.person)?.admin) throw new KernelError("Only the person who made a change, or an admin, can undo it.");
     const [done] = await tx.unsafe(`select 1 from ${s}.change_sets where undoes = $1`, [changeSet]);
     if (done) throw new KernelError("That change has already been undone.");
+    // Deleting an app can't be undone (delete-app.ts; its dialog says so).
+    const [gone] = await tx.unsafe(`select 1 from ${s}.apps where removed_by = $1`, [changeSet]);
+    if (gone) throw new KernelError("Deleting an app can't be undone.");
     const changes = await tx.unsafe<{ app: string; sheet: string; row_id: string; parent: string | null; op: Change["op"]; before: Record<string, unknown> | null; after: Record<string, unknown> | null }[]>(
       `select app, sheet, row_id, parent, op, before, after from ${s}.changes where change_set = $1 order by n desc`,
       [changeSet],

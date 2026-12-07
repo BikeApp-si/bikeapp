@@ -1,7 +1,4 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { useProvider } from "../ai/gateway.ts";
 import { connect } from "../db.ts";
 import { register, runQueued } from "../jobs/run.ts";
 import { addMessage, readChat, startChat } from "../kernel/chats.ts";
@@ -15,13 +12,11 @@ import { reportsForChat } from "./report-view.tsx";
 // on 11a–11g asked Oct 26 at 10:02 give the screens' numbers, which the kernel works out, whatever the model named the
 // columns. Run again on a report chat, on Oct 27, gives 12d's. Maya gets no report.
 //
-// Freewheel's request text isn't Bike 1's (its Fernwood has only the apps these reports read), so the recorded files
-// can't be matched by their key: a stand-in gives back Bike 1's recorded answer for the same question (the writer) and
-// for the same rows read and day (the sentence), from test/report-recorded.json. Re-record with a real key later.
+// Freewheel's request text isn't Bike 1's (its Fernwood has only the apps these reports read), so these are
+// Freewheel's own recordings of the same questions.
 
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 const C = "t-report-replay";
-const RECORDED = JSON.parse(readFileSync(path.join(import.meta.dirname, "../../test/report-recorded.json"), "utf8")) as { writer: Record<string, string>; sentence: Record<string, string> };
 let now = REPORT_ASKED;
 const wade = () => ({ company: C, person: ID.wade, now });
 
@@ -41,28 +36,12 @@ async function ask(chatId: string | null, text: string) {
 const numbers = (r: ReportView) => r.csv.rows.map((row) => row.filter((c): c is number => typeof c === "number"));
 
 beforeAll(async () => {
-  vi.stubEnv("AI_MODEL_LARGE", "claude-opus-5-5");
+  vi.stubEnv("AI_MODEL_LARGE", "claude-sonnet-5-5");
   vi.stubEnv("AI_MODEL_SMALL", "claude-haiku-5-5");
   await seedReportHistory(sql, C);
   register("report", reportJob(sql, () => now));
-  useProvider({
-    call: async (req) => {
-      let text: string | undefined;
-      if (req.prompt === "report-writer@3") {
-        const latest = req.message.slice(req.message.lastIndexOf(":\n") + 2);
-        const which = Object.entries(STEP11).find(([, q]) => q === latest)?.[0];
-        text = which ? RECORDED.writer[which] : undefined;
-      } else if (req.prompt === "report-sentence@1") {
-        const m = JSON.parse(req.message) as { today: string; rows_read: string };
-        text = RECORDED.sentence[`${m.rows_read}|${m.today}`];
-      }
-      if (!text) throw new Error(`No recorded answer for ${req.prompt}: ${req.message.slice(-200)}`);
-      return { model: "claude-opus-5-5", text, stop: "done", usage: { tokensIn: 1, tokensOut: 1, cacheRead: 0, cacheWrite: 0 }, ms: 1 };
-    },
-  });
 }, 120_000);
 afterAll(async () => {
-  useProvider(null);
   vi.unstubAllEnvs();
   await sql.end();
 });

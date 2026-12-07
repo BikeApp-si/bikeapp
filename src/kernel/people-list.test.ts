@@ -28,7 +28,7 @@ beforeAll(async () => {
   await sql.unsafe(`drop schema if exists ${schemaFor(COMPANY)} cascade`);
   await setupCompany(sql, COMPANY, [
     { id: id.ada, name: "Ada Admin", email: "ada@example.dev", admin: true },
-    { id: id.priya, name: "Priya Rao", email: "priya@example.dev", manager: id.ada },
+    { id: id.priya, name: "Priya Nair", email: "priya@example.dev", manager: id.ada },
     { id: id.rita, name: "Rita Gomez", email: "rita@example.dev", manager: id.ada },
     { id: id.maya, name: "Maya Chen", email: "maya@example.dev", manager: id.priya },
     { id: id.omar, name: "Omar Ali", email: "omar@example.dev", manager: id.priya },
@@ -62,8 +62,8 @@ describe("People", () => {
   it("lists everyone with their manager, and searches and filters by team", async () => {
     await sql.unsafe(`update ${schemaFor(COMPANY)}.people set team = 'Engineering' where id = $1`, [id.maya]);
     const all = await as("maya", (c) => listPeople(c));
-    expect(all.map((p) => p.name)).toEqual(["Ada Admin", "Priya Rao", "Rita Gomez", "Maya Chen", "Omar Ali"]);
-    expect(all.find((p) => p.name === "Maya Chen")?.manager?.name).toBe("Priya Rao");
+    expect(all.map((p) => p.name)).toEqual(["Ada Admin", "Priya Nair", "Rita Gomez", "Maya Chen", "Omar Ali"]);
+    expect(all.find((p) => p.name === "Maya Chen")?.manager?.name).toBe("Priya Nair");
     expect((await as("maya", (c) => listPeople(c, { search: "GOMEZ" }))).map((p) => p.name)).toEqual(["Rita Gomez"]);
     expect((await as("maya", (c) => listPeople(c, { team: "Engineering" }))).map((p) => p.name)).toEqual(["Maya Chen"]);
   });

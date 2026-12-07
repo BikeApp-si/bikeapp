@@ -55,10 +55,14 @@ export function ViewPicker({ v, base, views, canShare }: { v: SheetView; base: s
   const all = `All ${v.sheet.name.toLowerCase()}`;
   return (
     <span class="relative inline-flex" x-data="{ open: false, saving: false }" {...{ "@keydown.escape": "open = false", "@click.outside": "open = false" }}>
-      <button type="button" aria-haspopup="menu" class={cn(QUIET, "font-medium text-ink")} {...{ "@click": "open = !open" }}>
-        {current?.name ?? all}
-        <span class="font-normal text-muted">· {v.count}</span>
-        <Icon name="chevron-down" size={14} />
+      {/* The list icon on the icon line (20 px in), the view's name on the content line (40 px in), as T1 has them. */}
+      <button type="button" aria-haspopup="menu" aria-label="Views" class="inline-flex h-7 shrink-0 cursor-pointer items-center gap-3 rounded-[6px] px-2 text-[14.5px] font-medium text-ink hover:bg-active-nav" {...{ "@click": "open = !open" }}>
+        <Icon name="list" size={16} class="shrink-0 text-icon" />
+        <span class="inline-flex items-center gap-1.5">
+          {current?.name ?? all}
+          <span class="font-normal text-muted">· {v.count}</span>
+          <Icon name="chevron-down" size={14} class="text-muted" />
+        </span>
       </button>
       <div x-cloak x-show="open" role="menu" class={cn(MENU, "left-0 min-w-64")}>
         <a href={`${base}?sheet=${v.sheet.id}`} class={cn(ITEM, !current && "font-medium")}>

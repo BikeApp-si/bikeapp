@@ -38,7 +38,12 @@ export async function withProvider<T>(p: Provider, fn: () => Promise<T>): Promis
 }
 
 function provider(): Provider {
-  if (override) return override;
+  return override ?? envProvider();
+}
+
+// The provider the environment names, for a test's own provider that passes most requests on (and so records them
+// under AI_PROVIDER=record).
+export function envProvider(): Provider {
   switch (providerName()) {
     case "fixtures":
       return fixturesProvider();

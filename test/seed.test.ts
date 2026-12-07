@@ -2,7 +2,6 @@
 // the seed's recorded writes), then its 18 AI steps answered from Bike 1's recordings. The versions, rows, waits and
 // screens the Step 6–8 screens show, and safe to run twice.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { useProvider } from "../src/ai/gateway.ts";
 import { runAiStep } from "../src/ai-step/run.ts";
 import type { CapabilityFile } from "../src/appfile/file.ts";
 import { validateFile } from "../src/appfile/validate.ts";
@@ -20,7 +19,6 @@ import { reasonFor, waitingCounts, waitingFor, waitingRowIds } from "../src/kern
 import { itemLine, morningEmail } from "../src/mail/templates/morning.ts";
 import { schemaFor } from "../src/tables/apply.ts";
 import { q } from "../src/tables/ddl.ts";
-import { bike1Recordings, HAS_BIKE1 } from "./bike1-recordings.ts";
 import { seedFernwood as fernwoodBeforeStep5 } from "./fernwood-db.ts";
 import { seedFernwood } from "./fernwood-seeded.ts";
 
@@ -34,18 +32,16 @@ const caps = new Map<string, string>();
 // The seed, then its queued AI steps (8h's suggested categories) answered as Bike 1's recordings answered them.
 async function seed() {
   ({ ids } = await seedFernwood(sql, C));
-  if (HAS_BIKE1) for (const s of await sql.unsafe<{ id: string }[]>(`select id from ${S}.ai_steps where status = 'queued'`)) await runAiStep(sql, C, s.id, () => at);
+  for (const s of await sql.unsafe<{ id: string }[]>(`select id from ${S}.ai_steps where status = 'queued'`)) await runAiStep(sql, C, s.id, () => at);
 }
 
 beforeAll(async () => {
   vi.stubEnv("AI_MODEL_LARGE", "claude-sonnet-5-5");
   vi.stubEnv("AI_MODEL_SMALL", "claude-haiku-5-5");
-  useProvider(bike1Recordings(["ai-step"]));
   await seed();
   for (const a of await sql.unsafe<{ id: string; name: string }[]>(`select a.id, v.file->>'name' as name from ${S}.apps a join ${S}.app_versions v on v.app = a.id and v.version = a.version`)) caps.set(a.name, a.id);
 }, 120_000);
 afterAll(async () => {
-  useProvider(null);
   vi.unstubAllEnvs();
   await sql.end();
 });
@@ -85,7 +81,7 @@ describe("the Fernwood seed", () => {
     expect(v1!.created_at.toISOString().slice(0, 10)).toBe("2026-08-12");
   });
 
-  it.skipIf(!HAS_BIKE1)("has 8h's 18 suggested categories waiting on Lena, from the recorded AI step answers", async () => {
+  it("has 8h's 18 suggested categories waiting on Lena, from the recorded AI step answers", async () => {
     const found = await proposalsFor(sql, ctx("lena"), caps.get("Spend")!);
     expect(found).toHaveLength(18);
     expect(found.every((p) => p.column === "Category" && p.reason.length > 0)).toBe(true);

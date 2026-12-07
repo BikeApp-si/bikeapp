@@ -57,8 +57,9 @@ async function titleFor(call: Call, app: LoadedApp, sheet: Sheet, data: Data): P
   return titleOf(call, app, sheet, data);
 }
 
+// A change keeps its app by key, a wait by id: either finds it.
 const sheetIn = (call: Call, app: string, sheet: string) => {
-  const a = call.setup.apps.find((x) => x.id === app);
+  const a = call.setup.apps.find((x) => x.id === app || x.key === app);
   const s = a?.file.sheets.find((x) => x.id === sheet);
   return a && s ? { app: a, sheet: s } : null;
 };

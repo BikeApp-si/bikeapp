@@ -1,5 +1,5 @@
 {
-  "message": "(Bike 1's request; left out here because it names a private person)",
+  "message": "How it reads now:\nPlans sheet\nName (text, required), Start date (date), Manager (person), Buddy (person), IT (person).\n\nTasks sheet\nPlan (one row from Plans, required), Task (text, required), Owner (person), Due (date).\n\nSteps\nTo do → Doing → Done\n\nWho can see and do what\nPriya Nair, Wade Wilson and Aisha Khan see every plan, add, edit and move them, and change how it works.\nManagers see their own plans and can add, edit and move them.\nBuddies see their own plans and can move them.\nTask owners see their own tasks and can move them.\nEveryone else sees nothing.\n\nConnections\nPeople fills Manager.\nPeople fills Buddy.\nPeople fills IT.\nPeople fills Owner.\n\nComing soon\nConnections to other software\n\nLatest message from Wade Wilson:\nAdd an Equipment sheet for each new hire's laptop and accounts. Managers should see their own hires' equipment.",
   "retry": null,
   "response": {
     "model": "claude-sonnet-5-5",

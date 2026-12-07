@@ -60,7 +60,7 @@ export async function mustBeAdmin(tx: Db, w: Who) {
 // The app a report's first source is in, by name, for its events.
 export async function appNamed(tx: Db, w: Who, name: string | undefined): Promise<string | null> {
   if (!name) return null;
-  const [a] = await tx.unsafe<{ id: string }[]>(`select a.id from ${S(w)}.apps a join ${S(w)}.app_versions v on v.app = a.id and v.version = a.version where v.file ->> 'name' = $1`, [name]);
+  const [a] = await tx.unsafe<{ id: string }[]>(`select a.id from ${S(w)}.apps a join ${S(w)}.app_versions v on v.app = a.id and v.version = a.version where a.removed_at is null and v.file ->> 'name' = $1`, [name]);
   return a?.id ?? null;
 }
 

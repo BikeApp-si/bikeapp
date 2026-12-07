@@ -61,13 +61,13 @@ describe("the toolbar", () => {
     expect(shown.html).toContain("Owner: Krishna");
     expect(shown.html).toContain("Northwind");
     expect(shown.html).not.toContain("Acme Health");
-    expect(shown.html).toContain("Count 2");
+    expect(shown.html).toContain("· showing 2");
     expect(shown.html).toContain('aria-label="Remove Owner: Krishna"');
 
     const words = await page(b, `/a/contracts?sheet=contracts&add.has.customer=health`);
     const health = await page(b, words.location!);
     expect(health.html).toContain("Customer contains health");
-    expect(health.html).toContain("Count 2");
+    expect(health.html).toContain("· showing 2");
     expect(health.html).not.toContain("Northwind");
 
     const range = await page(b, `/a/contracts?sheet=contracts&add.from.value=20%2C000`);

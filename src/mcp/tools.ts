@@ -114,7 +114,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const rowId = z.string().regex(UUID, "That isn't a row id. get_row and add_row give each row's id.").describe("The row's id");
 const app = z.string().describe("The app's name, as list_apps gives it");
 const sheet = z.string().optional().describe("The sheet's name; the app's first sheet when left out");
-const values = z.record(z.string(), z.unknown()).describe('Answers by question name, e.g. {"Customer": "Northwind", "Value a year": 41000, "Owner": "Priya Rao"}. Amounts in the company\'s currency, dates as YYYY-MM-DD, people by name or work email, choices by name, links by the linked row\'s title or id.');
+const values = z.record(z.string(), z.unknown()).describe('Answers by question name, e.g. {"Customer": "Northwind", "Value a year": 41000, "Owner": "Priya Nair"}. Amounts in the company\'s currency, dates as YYYY-MM-DD, people by name or work email, choices by name, links by the linked row\'s title or id.');
 const requestId = z.string().min(1).max(100).optional().describe("Any id of your own for this change: sent again with the same id, Bike gives the first answer again and changes nothing");
 const raw = z.boolean().optional().describe("true: dates as YYYY-MM-DD and numbers and amounts as numbers; left out, as Bike shows them");
 

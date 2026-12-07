@@ -4,18 +4,29 @@
 import type { Child } from "hono/jsx";
 import { SIDEBAR_ACTIVE, SIDEBAR_BG, SIDEBAR_HOVER, TOP_BAR_BG } from "../lib/chrome.ts";
 import { Icon, SystemIcon } from "./icons.tsx";
+import { siteLinks } from "./site-links.ts";
 
 export const cn = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
 // The whole document. scripts: the feature scripts this page needs (from /assets).
-export function Document({ title, children, scripts = [] }: { title: string; children?: Child; scripts?: string[] }) {
+// icon: the browser tab's icon, when it isn't Bike's B (a company's logo on its sign-in pages).
+export function Document({ title, children, scripts = [], icon }: { title: string; children?: Child; scripts?: string[]; icon?: string }) {
   return (
     <html lang="en">
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{title}</title>
-        <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+        {icon ? (
+          <link rel="icon" href={icon} />
+        ) : (
+          <>
+            {/* Bike's B as the tab and bookmark icon, on every address (web/brand-routes.ts). */}
+            <link rel="icon" href="/favicon.ico" sizes="any" />
+            <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+          </>
+        )}
+        <link rel="apple-touch-icon" href="/apple-icon.png" />
         <link rel="stylesheet" href="/assets/app.css" />
         <script src="/assets/htmx.min.js" defer></script>
         <script src="/assets/alpine.min.js" defer></script>
@@ -107,14 +118,23 @@ export function AuthPage({ width, children }: { width: 380 | 400 | 420 | 520; ch
       <section style={`width:${width}px`} class="flex max-w-full flex-col gap-4 rounded-[12px] border border-line bg-white p-8">
         {children}
       </section>
+      {/* The edition's links below the card (hosted: Security, Privacy, Terms on the root address). */}
+      {siteLinks().authFooter().length ? (
+        <footer class="flex gap-4 pt-6 text-[15px] text-muted">
+          {siteLinks().authFooter().map((l) => (
+            <a href={l.href}>{l.label}</a>
+          ))}
+        </footer>
+      ) : null}
     </main>
   );
 }
 
-export function AuthHeading({ title, children }: { title: string; children?: Child }) {
+// logo: the company's own logo in place of Bike's B, once an admin has uploaded one.
+export function AuthHeading({ title, children, logo }: { title: string; children?: Child; logo?: { src: string; alt: string } }) {
   return (
     <div class="flex flex-col items-center gap-3 text-center">
-      <BikeMark size={40} />
+      {logo ? <img src={logo.src} alt={logo.alt} class="h-10 max-w-[160px] object-contain" /> : <BikeMark size={40} />}
       <h1 class="m-0 text-[28px] font-semibold tracking-[-0.02em]">{title}</h1>
       {children ? <p class="m-0 text-base leading-normal text-muted">{children}</p> : null}
     </div>
@@ -176,7 +196,7 @@ export function CodeBoxes({ wrong }: { wrong?: boolean }) {
 
 // ---- The frame of every signed-in page: the sidebar and the top bar (T1). ----
 
-export type ShellPerson = { name: string; email: string; admin: boolean };
+export type ShellPerson = { name: string; email: string; admin: boolean; title?: string | null };
 export type ShellApp = { id: string; name: string; icon: string; color: string; waiting: number };
 // books: the person may see Accounts (an admin, an accountant or a viewer).
 export type ShellProps = { company: string; peopleCount: number; person: ShellPerson; apps: ShellApp[]; toDo: number; path: string; books?: boolean };
@@ -232,6 +252,16 @@ export function Sidebar({ company, peopleCount, person, apps, toDo, path, books 
             <NavItem href="/settings" path={path} icon={<SystemIcon page="settings" />} label="Settings" />
           </>
         ) : null}
+        {/* Bike's docs, for everyone, in a new tab (e1-c). */}
+        {siteLinks().docs() ? (
+          <a href={siteLinks().docs()!} target="_blank" rel="noopener" class={cn("flex h-9 items-center gap-2 rounded-[8px] px-2.5 text-[14.5px] text-nav", SIDEBAR_HOVER)}>
+            <span class="inline-flex text-icon">
+              <Icon name="book-open" />
+            </span>
+            <span class="flex-1">Docs</span>
+            <Icon name="external-link" size={13} class="text-muted" />
+          </a>
+        ) : null}
       </nav>
       {/* The name opens a menu above it: email, then Log out (developer notes §1). */}
       <div aria-hidden="true" class="-mx-2.5 mt-2 shrink-0 border-t border-line" />
@@ -240,7 +270,7 @@ export function Sidebar({ company, peopleCount, person, apps, toDo, path, books 
           <span class="inline-flex size-8 items-center justify-center rounded-[8px] bg-line text-[15px] font-medium text-ink">{person.name.trim().charAt(0).toUpperCase()}</span>
           <span class="flex min-w-0 flex-1 flex-col">
             <span class="truncate text-[14.5px] font-medium text-ink">{person.name}</span>
-            <span class="truncate text-[12.5px] text-muted">{admin ? "Admin" : ""}</span>
+            <span class="truncate text-[12.5px] text-muted">{[person.title, admin ? "Admin" : null].filter(Boolean).join(" · ")}</span>
           </span>
         </button>
         <div x-cloak x-show="open" role="menu" class="absolute bottom-full left-0 mb-1 w-full rounded-[8px] border border-line bg-white p-1 shadow-[0_4px_16px_rgba(15,23,43,.08)]">
@@ -284,7 +314,8 @@ export function Shell({ shell, title, children, live = true, scripts = [] }: { s
     <Document title={`${title} · ${shell.company}`} scripts={[...(live ? ["live.js"] : []), "commands.js", ...scripts]}>
       <div class="flex h-screen overflow-hidden bg-white" {...(live ? { "data-live": "/events" } : {})}>
         <Sidebar {...shell} />
-        <main class="flex min-w-0 flex-1 flex-col overflow-hidden">{children}</main>
+        {/* The straight line beside the sidebar runs the window's full height (ui.md). */}
+        <main class="flex min-w-0 flex-1 flex-col overflow-hidden border-l border-line">{children}</main>
       </div>
       <CommandBar />
     </Document>

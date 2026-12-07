@@ -4,6 +4,7 @@ import type { Sheet } from "../appfile/file.ts";
 import { linkTarget, titleOf, tryLoad, may, type Call } from "./call.ts";
 import type { Row } from "./reads.ts";
 import type { LoadedApp } from "./setup.ts";
+import { uploadNames } from "./uploads.ts";
 
 export async function namesFor(call: Call, app: LoadedApp, sheet: Sheet) {
   const linked = new Map<string, string>();
@@ -28,8 +29,7 @@ export async function namesFor(call: Call, app: LoadedApp, sheet: Sheet) {
         }
       }
       const ids = [...new Set(rows.flatMap((r) => sheet.columns.filter((c) => c.type === "file").map((c) => r.data[c.id])).filter((v): v is string => typeof v === "string"))];
-      if (ids.length)
-        for (const f of await call.tx.unsafe<{ id: string; name: string }[]>(`select id::text, name from "${call.setup.schema}".chat_files where id::text = any($1::text[])`, [ids])) files.set(f.id, f.name);
+      for (const [id, name] of await uploadNames(call.tx, call.setup.company, ids)) files.set(id, name);
     },
   };
 }

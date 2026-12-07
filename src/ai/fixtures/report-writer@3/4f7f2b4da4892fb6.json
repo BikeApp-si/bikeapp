@@ -1,0 +1,16 @@
+{
+  "message": "Today is 2026-10-26. Rows and dates in each sheet:\n[{\"capability\":\"Customer contracts\",\"sheet\":\"Contracts\",\"rows\":2,\"dates\":{\"Start\":[\"2025-02-03\",\"2025-11-15\"],\"Renews on\":[\"2026-02-03\",\"2026-11-15\"]}},{\"capability\":\"Spend\",\"sheet\":\"Purchases\",\"rows\":226,\"dates\":{\"Date\":[\"2026-07-05\",\"2026-10-26\"]}},{\"capability\":\"Spend\",\"sheet\":\"Expenses\",\"rows\":16,\"dates\":{\"Date\":[\"2026-07-03\",\"2026-10-24\"]}},{\"capability\":\"Tools and budgets\",\"sheet\":\"Budgets\",\"rows\":10,\"dates\":{}},{\"capability\":\"Onboarding\",\"sheet\":\"Plans\",\"rows\":3,\"dates\":{\"Start date\":[\"2026-11-02\",\"2026-11-16\"]}},{\"capability\":\"Onboarding\",\"sheet\":\"Tasks\",\"rows\":12,\"dates\":{}}]\n\nLatest message from Wade Wilson:\nHow much did we spend on cloud in 2025?",
+  "retry": null,
+  "response": {
+    "model": "claude-sonnet-5-5",
+    "text": "{\"title\":\"Cloud spend since Jul 2026\",\"query\":{\"from\":[{\"capability\":\"Spend\",\"sheet\":\"Expenses\"}],\"join\":[],\"where\":\"{\\\"op\\\":\\\"and\\\",\\\"args\\\":[{\\\"op\\\":\\\"eq\\\",\\\"args\\\":[{\\\"col\\\":\\\"Expenses.Category\\\"},\\\"Cloud\\\"]},{\\\"op\\\":\\\"in\\\",\\\"args\\\":[{\\\"col\\\":\\\"Expenses.Status\\\"},\\\"Approved\\\",\\\"Paid\\\"]},{\\\"op\\\":\\\"between\\\",\\\"args\\\":[{\\\"col\\\":\\\"Expenses.Date\\\"},\\\"2026-07-03\\\",{\\\"ref\\\":\\\"today\\\"}]}]}\",\"group_by\":[{\"column\":\"Expenses.Date\",\"by\":\"month\"}],\"measures\":[{\"fn\":\"sum\",\"source\":\"Expenses\",\"column\":\"Expenses.Amount\",\"where\":null,\"as\":\"Cloud spend\",\"hidden\":false}],\"computed\":[],\"order_by\":[{\"column\":\"Expenses.Date\",\"dir\":\"asc\"}],\"limit\":null},\"chart\":{\"kind\":\"bar\",\"series\":[{\"column\":\"Cloud spend\",\"role\":\"measure\"}]},\"how\":[\"Cloud spend: expenses in Spend with category Cloud, at Approved or Paid, dated Jul 3 to Oct 26, 2026, added up by month.\"],\"missing\":\"Spend only has expenses from Jul 3, 2026, so 2025 can't be answered. This shows cloud spend from the first expense to today instead.\"}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 365,
+      "tokensOut": 507,
+      "cacheRead": 4183,
+      "cacheWrite": 0
+    },
+    "ms": 3323
+  }
+}

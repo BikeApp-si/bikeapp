@@ -33,7 +33,7 @@ const fromTemplate = () => draftFromFile(checkTeamCsv(TEAM_TEMPLATE), "team.csv"
 describe("setup roles", () => {
   it("gives the 14 their roles by the fixed rules, title before reporting line", () => {
     const roles = Object.fromEntries(fromTemplate().people.map((p) => [p.name, p.role]));
-    expect(roles).toMatchObject({ "Wade Wilson": "Founder", "Priya Rao": "Team lead", "Dev Kumar": "Team lead", Krishna: "Ops", "Jon Bell": "Ops", "Lena Ortiz": "Finance", "Maya Chen": "Member", "Aisha Khan": "Member" });
+    expect(roles).toMatchObject({ "Wade Wilson": "Founder", "Priya Nair": "Team lead", "Dev Kumar": "Team lead", Krishna: "Ops", "Jon Bell": "Ops", "Lena Ortiz": "Finance", "Maya Chen": "Member", "Aisha Khan": "Member" });
     expect(new Set(Object.values(roles)).size).toBe(5);
   });
 
@@ -51,7 +51,7 @@ describe("2e's leads", () => {
     const t = leadsTable(fromTemplate());
     expect(t.leads.map((l) => [l.name, l.title, l.reports, l.role])).toEqual([
       ["Wade Wilson", "Founder", 0, "Founder"],
-      ["Priya Rao", "Engineering lead", 4, "Team lead"],
+      ["Priya Nair", "Engineering lead", 4, "Team lead"],
       ["Dev Kumar", "Growth lead", 3, "Team lead"],
       ["Krishna", "Operations", 2, "Ops"],
       ["Lena Ortiz", "Accountant, part time", 0, "Finance"],

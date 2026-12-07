@@ -20,10 +20,13 @@ export async function resetAuth(sql: postgres.Sql, prefix: string): Promise<void
 }
 
 let n = 0;
-export async function freshCompany(sql: postgres.Sql, prefix: string, adminEmail?: string) {
+// Setup is done, as Bike 1's seed leaves its companies (Home sends an admin to setup until it is); `setup: false` keeps
+// it to do.
+export async function freshCompany(sql: postgres.Sql, prefix: string, adminEmail?: string, opts: { setup?: boolean } = {}) {
   const address = `${prefix}${n++}`;
   const email = adminEmail ?? `admin@${address}.dev`;
   const created = await createCompany(sql, { address, name: `${address} Labs`, timeZone: "America/Chicago", admin: { name: "Ada Admin", email } });
+  if (opts.setup !== false) await sql.unsafe(`update "${schemaFor(address)}".company set setup_done_at = now()`);
   return { ...created, co: (await companyAt(sql, address))!, email };
 }
 

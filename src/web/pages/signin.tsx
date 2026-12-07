@@ -3,6 +3,7 @@
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { checkSignInCode, requestSignInCode } from "../../auth/signin.ts";
 import { endSession, redeemHandoff, SESSION_COOKIE, SESSION_TTL_MS } from "../../auth/session.ts";
+import { companyLogo } from "../../kernel/settings.ts";
 import { mailRelay, orUnsent } from "../../mail/send.ts";
 import { AuthHeading, AuthPage, CodeBoxes, Document, ErrorText, Field, inputClass, LinkButton, Muted, Note, PrimaryButton } from "../kit.tsx";
 import { requestMeta, secureCookies } from "../request.ts";
@@ -21,6 +22,12 @@ export function sessionCookie(c: Ctx, d: Deps, token: string) {
   setCookie(c, SESSION_COOKIE, token, { httpOnly: true, sameSite: "Lax", secure: secureCookies(d), path: "/", maxAge: SESSION_TTL_MS / 1000 });
 }
 
+// The logo's address for the sign-in page, its version in it so a new logo isn't served from the cache.
+async function logoOf(d: Deps, c: Ctx): Promise<{ logo?: string }> {
+  const logo = await companyLogo(d.sql, company(c).address);
+  return logo ? { logo: `/logo?v=${logo.updatedAt.getTime()}` } : {};
+}
+
 type Pending = { email: string; sentAt: number };
 function pending(c: Ctx): Pending | null {
   try {
@@ -33,11 +40,12 @@ function pending(c: Ctx): Pending | null {
 const setPending = (c: Ctx, d: Deps, p: Pending) => setCookie(c, LOGIN_COOKIE, JSON.stringify(p), { httpOnly: true, sameSite: "Lax", secure: secureCookies(d), path: "/", maxAge: 15 * 60 });
 
 // 1a Log in on the company's own address.
-export function LoginPage({ company: name, email = "", error }: { company: string; email?: string; error?: string }) {
+// logo: the company's logo's address (/logo?v=…), when an admin has uploaded one; it replaces Bike's B and the tab's icon.
+export function LoginPage({ company: name, email = "", error, logo }: { company: string; email?: string; error?: string; logo?: string }) {
   return (
-    <Document title={`Sign in · ${name}`}>
+    <Document title={`Sign in · ${name}`} {...(logo ? { icon: logo } : {})}>
       <AuthPage width={380}>
-        <AuthHeading title="Welcome back">Sign in to your company’s Bike</AuthHeading>
+        <AuthHeading title="Welcome back" {...(logo ? { logo: { src: logo, alt: name } } : {})}>Sign in to your company’s Bike</AuthHeading>
         <form method="post" action="/login" class="flex flex-col gap-4">
           <Field label="Work email">
             <input name="email" type="email" autocomplete="email" required autofocus value={email} class={inputClass} />
@@ -129,7 +137,18 @@ export const signInRoutes: RouteDef[] = [
     method: "get",
     path: "/login",
     access: "company",
-    handle: (c) => c.html(<LoginPage company={company(c).name} />),
+    handle: async (c, d) => c.html(<LoginPage company={company(c).name} {...await logoOf(d, c)} />),
+  },
+  {
+    // The company's logo, for anyone at its address, signed in or not: only that image.
+    method: "get",
+    path: "/logo",
+    access: "company",
+    handle: async (c, d) => {
+      const logo = await companyLogo(d.sql, company(c).address);
+      if (!logo) return c.notFound();
+      return c.body(logo.bytes as Uint8Array<ArrayBuffer>, 200, { "Content-Type": logo.mime, "Cache-Control": "public, max-age=300" });
+    },
   },
   {
     method: "post",
@@ -139,11 +158,11 @@ export const signInRoutes: RouteDef[] = [
       const co = company(c);
       const form = await c.req.formData();
       const email = String(form.get("email") ?? "").trim().toLowerCase();
-      if (!EMAIL.test(email)) return c.html(<LoginPage company={co.name} email={email} error="Please enter your work email." />, 400);
+      if (!EMAIL.test(email)) return c.html(<LoginPage company={co.name} email={email} error="Please enter your work email." {...await logoOf(d, c)} />, 400);
       const now = d.now();
       const sent = await orUnsent(() => requestSignInCode(d.sql, co, email, requestMeta(c), now), () => null);
-      if (!sent) return c.html(<LoginPage company={co.name} email={email} error={UNSENT} />, 503);
-      if (!sent.ok) return c.html(<LoginPage company={co.name} email={email} error={tooMany(sent.retryInMinutes)} />, 429);
+      if (!sent) return c.html(<LoginPage company={co.name} email={email} error={UNSENT} {...await logoOf(d, c)} />, 503);
+      if (!sent.ok) return c.html(<LoginPage company={co.name} email={email} error={tooMany(sent.retryInMinutes)} {...await logoOf(d, c)} />, 429);
       setPending(c, d, { email, sentAt: now.getTime() });
       return c.redirect("/code", 303);
     },

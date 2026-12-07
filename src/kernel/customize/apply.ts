@@ -37,7 +37,7 @@ const count = async (tx: Tx, text: string, params: string[] = []) => Number((awa
 const plural = (n: number, s: Sheet) => `${n} ${n === 1 ? (s.row?.one ?? "row") : (s.row?.many ?? "rows")}`;
 
 async function appsOf(tx: Tx, company: string): Promise<App[]> {
-  return tx.unsafe<App[]>(`select a.id, a.key, a.version, v.file from ${S(company)}.apps a join ${S(company)}.app_versions v on v.app = a.id and v.version = a.version order by a.position`);
+  return tx.unsafe<App[]>(`select a.id, a.key, a.version, v.file from ${S(company)}.apps a join ${S(company)}.app_versions v on v.app = a.id and v.version = a.version where a.removed_at is null order by a.position`);
 }
 
 async function mustBeAdmin(tx: Tx, ctx: Ctx) {
@@ -189,7 +189,7 @@ async function run(tx: Tx, ctx: Ctx, mainId: string, edits: Edits, apps: App[], 
   });
   const setup = await loadSetup(tx, ctx.company, ctx.today);
   const call: Call = { tx, setup, ctx, changes: [], roles: new Map(), deleting: new Set(), going: new Set(), ...notRunning() };
-  await applyMoves(call, world, movesIn(edits) as Move[]);
+  const moved = await applyMoves(call, world, movesIn(edits) as Move[]);
   await fillNewComputed(call, edits);
   const changeSet = await record(call, null);
   const versions = new Map<string, number>();
@@ -201,6 +201,14 @@ async function run(tx: Tx, ctx: Ctx, mainId: string, edits: Edits, apps: App[], 
     const e = edits.get(id)!;
     for (const change of ruleChanges(e.before, e.after))
       await logEvent(tx, ctx.company, { at, who: ctx.person, agent: ctx.agent ?? null, app: id, event: "rule.saved", details: { version: numbers[i], ...change }, chat });
+  }
+  // Each data move its own entry, as Bike 1's changeset.moved: what became what, and how many rows.
+  for (const p of moved) {
+    const details =
+      p.as === "text"
+        ? { sheet: p.sheet, change: `${p.kept} → ${p.column}, as plain text`, written: p.linked.length, ...(p.empty ? { "left empty": p.empty } : {}) }
+        : { sheet: p.sheet, change: `${p.kept} → ${p.column}, linked to ${p.target}`, linked: p.linked.length, ...(p.created.length ? { added: p.created.length } : {}), ...(p.empty ? { "left empty": p.empty } : {}) };
+    await logEvent(tx, ctx.company, { at, who: ctx.person, agent: ctx.agent ?? null, app: p.capabilityId, event: "changeset.moved", details, chat });
   }
   return { changeSet, versions };
 }

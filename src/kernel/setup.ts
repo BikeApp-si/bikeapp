@@ -26,7 +26,7 @@ export async function loadSetup(tx: postgres.TransactionSql, company: string, to
   const schema = schemaFor(company);
   await asking(tx, company);
   const apps = await tx.unsafe<LoadedApp[]>(
-    `select a.id, a.key, a.version, v.file from ${q(schema)}.apps a join ${q(schema)}.app_versions v on v.app = a.id and v.version = a.version order by a.position`,
+    `select a.id, a.key, a.version, v.file from ${q(schema)}.apps a join ${q(schema)}.app_versions v on v.app = a.id and v.version = a.version where a.removed_at is null order by a.position`,
   );
   const people = await tx.unsafe<{ id: string; name: string; email: string; manager: string | null; admin: boolean }[]>(`select id, name, email, manager, admin from ${q(schema)}.people`);
   const [saved] = await tx.unsafe<{ version: number; rules: CompanyRule[] }[]>(`select version, rules from ${q(schema)}.company_rules order by version desc limit 1`);

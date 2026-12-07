@@ -1,21 +1,23 @@
 import { strFromU8, unzipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CapabilityFile } from "../appfile/file.ts";
-import { saveFile } from "../chat/files.ts";
 import { connect } from "../db.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { sheetView } from "../web/pages/sheet.ts";
 import { installApp, setupCompany } from "./company.ts";
+import { deleteApp, deleteImpact } from "./delete-app.ts";
 import { deletePreview } from "./delete-preview.ts";
 import { eventsOf } from "./events.ts";
 import { exportApp } from "./export.ts";
 import { namesFor } from "./names.ts";
-import { asPerson, listRows } from "./reads.ts";
-import { write, type Ctx } from "./write.ts";
+import { appsFor, asPerson, findRow, listRows } from "./reads.ts";
+import { saveUpload } from "./uploads.ts";
+import { undo, write, type Ctx } from "./write.ts";
 
 // An app's Data tab, its export and what deleting rows takes with them, from Bike 1's server/kernel/manage.test.ts.
 // Contracts with contacts; managers see all, owners their own contracts. In Freewheel the app's sheets and counts
-// are the Data tab's (sheetView), and deleting a whole app isn't built (see the report).
+// are the Data tab's (sheetView). A deleted app is gone from the kernel's apps, so reading its rows by its key is
+// refused as an app that no longer exists (Bike 1 answered with no rows).
 
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 afterAll(() => sql.end());
@@ -87,7 +89,8 @@ beforeAll(async () => {
     { id: ID.maya, name: "Maya Chen", email: "maya@example.com" },
   ]);
   await installApp(sql, C, { key: "contracts", id: "contracts", file: file(ID.ada) });
-  const signed = await sql.begin((tx) => saveFile(tx, { company: C, person: ID.ada, now: NOW }, { name: "Kova-MSA-2026.pdf", body: new TextEncoder().encode("%PDF-1.7") }));
+  await installApp(sql, C, { key: "other", id: "other", file: { ...file(ID.ada), name: "Other" } });
+  const signed = await sql.begin((tx) => saveUpload(tx, { company: C, person: ID.ada, now: NOW }, { name: "Kova-MSA-2026.pdf", body: new TextEncoder().encode("%PDF-1.7") }));
   const add = async (values: Record<string, unknown>, sheet = "contracts") => (await write(sql, ctx("ada"), [{ kind: "add", app: "contracts", sheet, values }])).rows[0]!;
   const kova = await add({ customer: "Kova", value: 1_080_000, owner: ID.rita, signed: signed.id });
   const north = await add({ customer: "Northwind, Inc", value: 3_840_000, owner: ID.priya });
@@ -157,5 +160,34 @@ describe("before deleting rows (7e)", () => {
     expect(preview.alsoDeleted).toEqual([{ one: "contact", many: "contacts", count: 2 }]);
     expect((await read("ada", (call) => listRows(call, "contracts", "contracts"))).length).toBe(2); // nothing kept
     await expect(deletePreview(sql, ctx("rita"), [contracts[0]!.id])).rejects.toThrow(/can't do that/);
+  });
+});
+
+describe("delete a capability", () => {
+  it("says what goes: rows per sheet, files and who loses access", async () => {
+    const impact = await read("ada", (call) => deleteImpact(call, "contracts"));
+    expect(impact).toMatchObject({
+      name: "Customer contracts",
+      sheets: [{ name: "Contracts", count: 2 }, { name: "Contacts", count: 2 }],
+      files: 1,
+      connections: [{ direction: "into", app: "People", text: "People fills Owner" }],
+      refused: null,
+    });
+    expect([...(impact.loseAccess as string[])].sort()).toEqual(["Priya Shah", "Rita Gomez"]);
+    await expect(read("maya", (call) => deleteImpact(call, "contracts"))).rejects.toThrow(/Only admins/);
+  });
+
+  it("needs the name typed, then makes it and its rows invisible", async () => {
+    const [kova] = await read("ada", (call) => listRows(call, "contracts", "contracts"));
+    await expect(deleteApp(sql, ctx("ada"), "contracts", "customer contracts")).rejects.toThrow(/Type Customer contracts to confirm/);
+    await deleteApp(sql, ctx("ada"), "contracts", " Customer contracts ");
+    expect((await read("ada", (call) => appsFor(call))).map((x) => x.id)).toEqual(["other"]);
+    await expect(read("ada", (call) => listRows(call, "contracts", "contracts"))).rejects.toThrow(/no longer exists/);
+    await expect(read("ada", (call) => findRow(call, kova!.id, call.setup.apps))).rejects.toThrow(/can't see it/);
+    // On record, with its rows and files counted; not undone.
+    const [e] = await eventsOf(sql, C, { event: ["capability.deleted"] });
+    expect(e).toMatchObject({ who: ID.ada, app: "contracts", details: { name: "Customer contracts", contracts: 2, contacts: 2, files: 1 } });
+    const [set] = await sql.unsafe<{ removed_by: string }[]>(`select removed_by::text from "${schemaFor(C)}".apps where id = 'contracts'`);
+    await expect(undo(sql, ctx("ada"), set!.removed_by)).rejects.toThrow("Deleting an app can't be undone.");
   });
 });

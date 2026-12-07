@@ -2,6 +2,7 @@
 // one list of sections; a longer one keeps the tabs it was given.
 import { columnsUsed } from "../../appfile/expr.ts";
 import type { Sheet } from "../../appfile/file.ts";
+import { tabsOf } from "../../kernel/form.ts";
 
 export const SECTIONS_UP_TO = 12;
 
@@ -9,8 +10,9 @@ type Section = { name: string | null; columns: string[] };
 type Tab = { name: string; sections: Section[] };
 export type LayoutSheet = { tabs: Tab[]; columns: Sheet["columns"] };
 
-// A sheet's tabs: its form's, or one tab with every column.
-export const layoutOf = (sheet: Sheet): LayoutSheet => ({ tabs: sheet.form?.tabs ?? [{ name: "Details", sections: [{ name: null, columns: sheet.columns.map((c) => c.id) }] }], columns: sheet.columns });
+// A sheet's tabs: its form's (a question the tabs leave out, such as a column kept from before a data move, goes in
+// the last one, as the kernel's tabsOf says), or one tab with every column.
+export const layoutOf = (sheet: Sheet): LayoutSheet => ({ tabs: sheet.form ? tabsOf(sheet) : [{ name: "Details", sections: [{ name: null, columns: sheet.columns.map((c) => c.id) }] }], columns: sheet.columns });
 
 export const questionCount = (sheet: Pick<LayoutSheet, "tabs">) => sheet.tabs.flatMap((t) => t.sections.flatMap((s) => s.columns)).length;
 

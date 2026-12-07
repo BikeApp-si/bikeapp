@@ -52,9 +52,10 @@ export async function rowHistory(call: Call, rowId: string, opts: { timeZone?: s
      where c.row_id = $1 order by cs.seq desc, c.n desc limit ${AT_MOST}`,
     [rowId],
   );
-  const runs = admin
-    ? await call.tx.unsafe<{ change_set: string; rule: string; did: string }[]>(`select change_set, rule, did from ${s}.rule_runs where row_id = $1 and app = $2`, [rowId, app.id])
-    : [];
+  const runs = await call.tx.unsafe<{ change_set: string; rule: string; did: string; on_date: string | null }[]>(
+    `select change_set, rule, did, on_date::text from ${s}.rule_runs where row_id = $1 and app = $2`,
+    [rowId, app.id],
+  );
   const ruleText = (id: string) => app.file.rules.find((r) => r.id === id)?.text ?? "A rule";
   const items: HistoryItem[] = [];
   const told = new Set<string>();
@@ -62,11 +63,14 @@ export async function rowHistory(call: Call, rowId: string, opts: { timeZone?: s
     const person = c.who ? (call.setup.people.get(c.who)?.name ?? "Someone") : "Bike";
     const who = c.by_rule ? "A rule" : c.agent ? `${person}'s agent` : person;
     let texts: string[] = [];
-    if (c.by_rule && admin) {
+    // A repeating rule added this row on a date of its schedule (Bike 1's M32, m32-b).
+    const repeat = c.by_rule && c.op === "add" ? runs.find((r) => r.change_set === c.change_set && r.on_date) : undefined;
+    if (repeat) texts = [admin ? `Added: “${ruleText(repeat.rule).replace(/\.$/, "")}”` : "Added by a rule"];
+    else if (c.by_rule && admin) {
       // An admin reads the rule's own words once per change set, with what it did.
       if (told.has(c.change_set)) continue;
       told.add(c.change_set);
-      texts = runs.filter((r) => r.change_set === c.change_set && !r.did.startsWith("nothing")).map((r) => `“${ruleText(r.rule)}”: ${r.did}`);
+      texts = runs.filter((r) => r.change_set === c.change_set && !r.did.startsWith("nothing") && r !== runs.find((x) => x.change_set === c.change_set && x.on_date)).map((r) => `“${ruleText(r.rule)}”: ${r.did}`);
     } else if (c.op === "add") texts = ["Created"];
     else if (c.op === "delete") texts = ["Deleted"];
     else {

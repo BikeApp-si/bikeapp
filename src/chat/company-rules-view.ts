@@ -51,7 +51,7 @@ export async function companyRulesView(sql: postgres.Sql, w: Who): Promise<Compa
   }
   const open = Object.values(drafts).find((d) => d.state === "waiting" || d.state === "applying");
 
-  const apps = await sql.unsafe<{ id: string; file: CapabilityFile }[]>(`select a.id, v.file from ${s}.apps a join ${s}.app_versions v on v.app = a.id and v.version = a.version`);
+  const apps = await sql.unsafe<{ id: string; file: CapabilityFile }[]>(`select a.id, v.file from ${s}.apps a join ${s}.app_versions v on v.app = a.id and v.version = a.version where a.removed_at is null`);
   const files = new Map(apps.map((a) => [a.id, a.file] as const));
   const shown = (rules: CompanyRule[], marked: string | null): PanelRule[] =>
     rules.map((r) => ({ id: r.id, text: r.text, appliesTo: r.applications.map((a) => placeOf(files, a.capabilityId, a.trigger.sheet)).join(", "), marked: r.id === marked }));

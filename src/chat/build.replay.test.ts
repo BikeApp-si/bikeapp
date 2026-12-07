@@ -1,9 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { bike1Recordings, HAS_BIKE1 } from "../../test/bike1-recordings.ts";
 import { STEP4 } from "../../test/step4.ts";
-import { useProvider } from "../ai/gateway.ts";
 import type { CapabilityFile } from "../appfile/file.ts";
 import { connect } from "../db.ts";
 import { register, runQueued } from "../jobs/run.ts";
@@ -25,10 +23,8 @@ import { send } from "./send.ts";
 // with the model's answers, never their wording: every table in the sheet it belongs to, People filled, the flagged
 // page recorded.
 //
-// Its recordings name someone with a private surname, so they are read from Bike 1 in place (test/bike1-recordings.ts)
-// rather than copied, and the test is skipped where Bike 1 isn't beside Freewheel. Every request is Bike 1's but the
-// Ontology's: Freewheel counts teams down the manager chain (4 here) where Bike 1 counted the Team column (5), so its
-// answer is Bike 1's recording with the same message (a stand-in; re-record with a real key later).
+// Every request is Bike 1's, replayed from its recordings, but the Ontology's: Freewheel counts teams down the manager
+// chain (4 here) where Bike 1 counted the Team column (5), so its answer is Freewheel's own recording.
 
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 const COMPANY = "t-build-replay";
@@ -49,10 +45,8 @@ beforeAll(async () => {
   register<BuildReadJob>("build-read", (p) => runBuildRead(sql, p));
   register<BuildJob>("build", (p) => runBuild(sql, p));
   handBuildsTo(runBuildRead);
-  useProvider(bike1Recordings(["ontology-writer@2"]));
 }, 30_000);
 afterAll(async () => {
-  useProvider(null);
   vi.unstubAllEnvs();
   await sql.end();
 });
@@ -61,7 +55,7 @@ const last = async () => (await as((tx, w) => readChat(tx, w, chatId))).messages
 const appNamed = async (name: string) => (await sql.unsafe<{ id: string; file: CapabilityFile }[]>(`select a.id, v.file from ${S}.apps a join ${S}.app_versions v on v.app = a.id and v.version = a.version`)).find((a) => a.file.name === name)!;
 const countRows = (app: string, sheet: string) => asPerson(sql, COMPANY, WADE, new Date(), async (call) => (await sheetTotals(call, app, sheet)).count);
 
-describe.skipIf(!HAS_BIKE1)("a build from the synthetic pack, replayed", () => {
+describe("a build from the synthetic pack, replayed", () => {
   it("plans People and 6 capabilities", async () => {
     const ids: string[] = [];
     for (const f of STEP4.files) ids.push((await as((tx, w) => saveFile(tx, w, { name: path.basename(f), body: new Uint8Array(readFileSync(f)) }))).id);

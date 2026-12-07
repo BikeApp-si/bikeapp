@@ -5,10 +5,12 @@ import type { Column, Sheet, Step } from "../../appfile/file.ts";
 import { keptByKernel } from "../../appfile/file.ts";
 import { canAtAll, linkTarget, may, titleOf, tryLoad, type Call } from "../../kernel/call.ts";
 import { KernelError } from "../../kernel/company.ts";
+import { quickOf } from "../../kernel/form.ts";
 import type { Filter, GroupBy, Sort } from "../../kernel/query.ts";
 import { appsFor, listRows, movesFor, sheetTotals, type Row } from "../../kernel/reads.ts";
 import type { LoadedApp } from "../../kernel/setup.ts";
 import { shown } from "../../kernel/values.ts";
+import { companyFormats } from "../../kernel/settings.ts";
 import { displayValue, formatMonth, US, type Formats } from "../../lib/format.ts";
 
 export const NO_APP = "That app doesn't exist, or you can't see it.";
@@ -41,6 +43,7 @@ export type SheetView = {
   people: { id: string; name: string }[];
   canShare: boolean;
   admin: boolean; // a company admin: Customize and the + after the last column
+  formats: Formats; // the company's money, numbers and dates (Settings › Money and dates)
 };
 
 // What the table shows: the sheet, search, sort and filters (in the database), the layout and grouping, the columns
@@ -53,11 +56,15 @@ const tabbed = (s: Sheet) => !s.parentSheet;
 // The columns the table shows: a worked-out value shown beside another column is read there, not as its own.
 export const tableColumns = (sheet: Sheet) => sheet.columns.filter((c) => !c.hintFor);
 
-// The questions a new row asks in the table: its name, what is required, and what its form adds. Columns the kernel
-// fills, or kept from before, are never asked. (The form's full rule, with what checks and rules read, comes with the
-// record in F10; the kernel refuses a row that misses one, with the reason.)
-export function quickColumns(sheet: Sheet): Column[] {
-  const ask = new Set([sheet.titleColumn, ...(sheet.form?.quick ?? []), ...sheet.columns.filter((c) => c.required).map((c) => c.id)]);
+// The questions a new row asks in the table: its name, what is required, and what its form adds; given the app, the
+// form's full rule too (Bike 1's quickOf: what the sheet's checks and its rules for a new row read). Columns the
+// kernel fills, or kept from before, are never asked.
+export function quickColumns(sheet: Sheet, app?: { id: string; file: LoadedApp["file"]; others: LoadedApp[] }): Column[] {
+  const ask = new Set(
+    app
+      ? quickOf(app.file, app.id, sheet, new Map(app.others.map((a) => [a.id, a.file] as const)))
+      : [sheet.titleColumn, ...(sheet.form?.quick ?? []), ...sheet.columns.filter((c) => c.required).map((c) => c.id)],
+  );
   return sheet.columns.filter((c) => ask.has(c.id) && c.type !== "computed" && c.type !== "step" && !c.hintFor && !c.replacedBy && !keptByKernel(sheet, c.id));
 }
 
@@ -84,7 +91,8 @@ export async function viewRow(call: Call, app: LoadedApp, sheet: Sheet, row: Row
 }
 
 // One app's sheet as the Data tab shows it; refused as not there when the person can't see it.
-export async function sheetView(call: Call, appKey: string, qy: SheetQuery = {}, f: Formats = US): Promise<SheetView> {
+export async function sheetView(call: Call, appKey: string, qy: SheetQuery = {}, given?: Formats): Promise<SheetView> {
+  const f = given ?? (await companyFormats(call.tx, call.ctx.company));
   const app = (await appsFor(call)).find((a) => a.key === appKey);
   if (!app) throw new KernelError(NO_APP);
   const visible: Sheet[] = [];
@@ -100,7 +108,7 @@ export async function sheetView(call: Call, appKey: string, qy: SheetQuery = {},
       )
     : [];
   const [prefs] = await call.tx.unsafe<{ columns: { hidden: string[] } }[]>(`select columns from ${S}.table_prefs where person = $1 and app = $2 and sheet = $3`, [call.ctx.person, app.id, sheet.id]);
-  if (saved) qy = { ...qy, filters: qy.filters?.length ? qy.filters : saved.filters, sort: qy.sort ?? saved.sort, layout: qy.layout === "board" ? "board" : saved.layout === "board" ? "board" : "table", group: qy.group ?? saved.group_by };
+  if (saved) qy = { ...qy, filters: qy.filters?.length ? qy.filters : saved.filters, sort: qy.sort ?? saved.sort, layout: qy.layout ?? (saved.layout === "board" ? "board" : "table"), group: qy.group ?? saved.group_by };
   qy = { ...qy, hidden: qy.hidden ?? saved?.columns?.hidden ?? prefs?.columns.hidden ?? [] };
   const sort = qy.sort && sheet.columns.some((c) => c.id === qy.sort!.column) ? qy.sort : null;
   const search = qy.search?.trim() ?? "";
@@ -128,7 +136,7 @@ export async function sheetView(call: Call, appKey: string, qy: SheetQuery = {},
     sums: totals.sums,
     canAdd: await canAtAll(call, app, sheet, "add"),
     canDelete: await canAtAll(call, app, sheet, "delete"),
-    quick: quickColumns(sheet),
+    quick: quickColumns(sheet, { id: app.id, file: app.file, others: call.setup.apps }),
     rowOne: sheet.row?.one ?? "row",
     sort,
     search,
@@ -141,6 +149,7 @@ export async function sheetView(call: Call, appKey: string, qy: SheetQuery = {},
     people: [...call.setup.people].map(([id, p]) => ({ id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
     canShare: await canAtAll(call, app, sheet, "customize"),
     admin: !!call.setup.people.get(call.ctx.person)?.admin,
+    formats: f,
   };
 }
 

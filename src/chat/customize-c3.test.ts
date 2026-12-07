@@ -5,9 +5,6 @@ import { seedFernwood } from "../../test/fernwood-seeded.ts";
 import { salesLeadsFile } from "../../test/fixtures.ts";
 import type { CapabilityFile } from "../appfile/file.ts";
 import { connect } from "../db.ts";
-import { useProvider } from "../ai/gateway.ts";
-import { fixturesProvider } from "../ai/providers/fixtures.ts";
-import type { ProviderResponse } from "../ai/providers/types.ts";
 import { readChat, type Message, type Part } from "../kernel/chats.ts";
 import { installApp } from "../kernel/company.ts";
 import { applyCustomizeIn } from "../kernel/customize/apply.ts";
@@ -15,7 +12,6 @@ import { plansOf } from "../kernel/customize/propose.ts";
 import { write } from "../kernel/write.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { q } from "../tables/ddl.ts";
-import hiringAdvice from "../../test/customize-c3-hiring.json" with { type: "json" };
 import { sendCustomize, type CustomizeDraft, type Via } from "./customize.ts";
 
 // From Bike 1's server/chat/customize-c3.test.ts.
@@ -160,15 +156,10 @@ describe("advice elsewhere", () => {
     expect(adviceOf(reply).groups.flatMap((g) => g.items).length).toBeGreaterThanOrEqual(3);
   });
 
-  // A stand-in: Bike 1's Hiring had candidates' CVs uploaded, and Freewheel keeps no uploads, so the counts the
-  // advisor reads differ and its request can't match. It answers with Bike 1's two recorded answers (the first, then
-  // the retry's); every other request is still replayed from the recordings.
+  // Bike 1's Hiring had candidates' CVs uploaded, and Freewheel keeps no uploads, so the counts the advisor reads
+  // differ from Bike 1's: its answer is Freewheel's own recording.
   it("Hiring, at its 6 sheets: no new sheet is offered here", async () => {
-    const recorded = [...(hiringAdvice as ProviderResponse[])];
-    const fixtures = fixturesProvider();
-    useProvider({ call: async (req, key) => (req.prompt === "customize-advisor@2" ? recorded.shift()! : fixtures.call(req, key)) });
-    const { reply } = await say("Hiring", C3.hiring).finally(() => useProvider(null));
-    expect(recorded).toEqual([]);
+    const { reply } = await say("Hiring", C3.hiring);
     expect(adviceOf(reply).groups.flatMap((g) => g.items).length).toBeGreaterThanOrEqual(3);
     expect(buttons(reply).some((b) => /\bsheet\b/i.test(b.label))).toBe(false);
   });

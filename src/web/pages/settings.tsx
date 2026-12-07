@@ -84,7 +84,7 @@ function CompanyTab({ s }: { s: Settings }) {
       <div class={LABEL}>Company</div>
       <form class={ROW} method="post" action="/settings/logo" enctype="multipart/form-data" x-data {...{ "@change": "$el.submit()" }}>
         <span class="inline-flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line bg-white">
-          {s.logo ? <img src="/settings/logo.img" alt="" class="size-full object-contain" /> : <span class="text-[20px] font-semibold text-ink">{s.name.trim().charAt(0).toUpperCase()}</span>}
+          {s.logo ? <img src="/settings/logo.img" alt="Logo" class="size-full object-contain" /> : <span class="text-[20px] font-semibold text-ink">{s.name.trim().charAt(0).toUpperCase()}</span>}
         </span>
         <span class="flex-1 text-base font-medium">Logo</span>
         <label class={cn(OUTLINED, "text-ink")}>

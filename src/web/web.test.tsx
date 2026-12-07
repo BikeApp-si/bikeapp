@@ -41,7 +41,7 @@ const signIn = async (b: Browser, address: string, email: string) => {
 describe("every page and part is declared with its access", () => {
   it("serves only the routes in the lists, besides the health check, the files, MCP, email replies and the server-sent events", () => {
     const declared = new Set([...openRoutes, boom, adminOnly, adminPart].map((r) => `${r.method.toUpperCase()} ${r.path}`));
-    const infra = new Set(["GET /healthz", "GET /assets/:file", "POST /mcp", "GET /mcp", "DELETE /mcp", "POST /email/inbound"]);
+    const infra = new Set(["GET /healthz", "GET /healthz/full", "GET /assets/:file", "POST /mcp", "GET /mcp", "DELETE /mcp", "POST /email/inbound"]);
     const served = app.routes.filter((r) => r.method !== "ALL").map((r) => `${r.method} ${r.path}`);
     expect(served.filter((r) => !declared.has(r) && !infra.has(r))).toEqual([]);
   });

@@ -10,7 +10,7 @@ import { formatDate, tenure } from "../../lib/format.ts";
 import { Icon, SystemIcon } from "../icons.tsx";
 import { cn, inputClass, Segmented, Shell, TopBar } from "../kit.tsx";
 import { company, person, type Ctx, type Deps, type RouteDef } from "../routes.ts";
-import { CHECK, Grid, Pill, PersonChip, QUIET, ROW, TitleTile, TOOLBAR, UNDER_TOOLBAR } from "../table/grid.tsx";
+import { CHECK, Grid, Head, Pill, PersonChip, QUIET, ROW, TitleTile, TOOLBAR, UNDER_TOOLBAR } from "../table/grid.tsx";
 import { shellFor } from "./frame.tsx";
 
 const OUTLINED = "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-line bg-white px-3 text-[14.5px] font-medium whitespace-nowrap text-ink hover:bg-page";
@@ -98,9 +98,10 @@ function OrgChart({ people, href, open }: { people: PersonRow[]; href: (id: stri
   );
 }
 
-function Side({ label, close, children }: { label: string; close: string; children?: Child }) {
+// name: what the panel is read out as, when it isn't its heading (a person's panel is named for the person).
+function Side({ label, name, close, children }: { label: string; name?: string; close: string; children?: Child }) {
   return (
-    <aside role="dialog" aria-label={label} class="absolute inset-y-0 right-0 z-20 flex w-[560px] flex-col border-l border-line bg-white">
+    <aside role="dialog" aria-label={name ?? label} class="absolute inset-y-0 right-0 z-20 flex w-[560px] flex-col border-l border-line bg-white">
       <div class="flex h-14 shrink-0 items-center gap-1 border-b border-line pr-3 pl-6">
         <span class="flex-1 text-[15px] font-medium text-ink">{label}</span>
         <a href={close} aria-label="Close" class="inline-flex size-8 items-center justify-center rounded-[6px] text-icon hover:bg-fill">
@@ -121,7 +122,7 @@ const Row = ({ label, children }: { label: string; children?: Child }) => (
 
 function PersonPanel({ p, roles, today, close }: { p: PersonRow; roles: string[]; today: string; close: string }) {
   return (
-    <Side label="People" close={close}>
+    <Side label="People" name={p.name} close={close}>
       <div class="flex flex-col gap-1 overflow-auto px-6 py-5">
         <div class="mb-3 flex items-center gap-3">
           <span class="inline-flex size-12 items-center justify-center rounded-[10px] bg-line text-[18px] font-medium text-ink">{p.name.trim().charAt(0).toUpperCase()}</span>
@@ -278,12 +279,13 @@ async function peoplePage(c: Ctx, d: Deps, panel?: { add?: { typed: Record<strin
               <thead>
                 <tr>
                   <th class={CHECK} />
-                  <th>Name</th>
-                  <th>Job title</th>
-                  <th class="w-[120px]">Team</th>
-                  <th class="w-40">Manager</th>
-                  <th>Email</th>
-                  <th class="w-[120px]">Start date</th>
+                  {/* Each header with its type's icon, as T1's tables have them. */}
+                  <Head icon="user">Name</Head>
+                  <Head icon="type">Job title</Head>
+                  <Head icon="tag" class="w-[120px]">Team</Head>
+                  <Head icon="user" class="w-40">Manager</Head>
+                  <Head icon="mail">Email</Head>
+                  <Head icon="calendar" class="w-[120px]">Start date</Head>
                 </tr>
               </thead>
               <tbody>

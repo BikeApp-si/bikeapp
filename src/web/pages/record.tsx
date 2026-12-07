@@ -2,17 +2,20 @@
 // Its header names the app and sheet with Edit, Delete and Close; its title block has the step and the moves the person
 // may make; then Details (the questions as 36 px rows, in sections that fold, each changed in place), History, and
 // the rows of other sheets that point at it. Everything is read and written through the kernel as this person.
-import type { Column, Sheet, Step } from "../../appfile/file.ts";
+import { keptByKernel, type Column, type Sheet, type Step } from "../../appfile/file.ts";
 import { canAtAll, linkTarget, may, type Call } from "../../kernel/call.ts";
 import { withOtherRows } from "../../kernel/env.ts";
 import { rowHistory } from "../../kernel/history.ts";
 import { appsFor, findRow, listRows, type Row } from "../../kernel/reads.ts";
+import { shown } from "../../kernel/values.ts";
 import type { LoadedApp } from "../../kernel/setup.ts";
+import { companyFormats } from "../../kernel/settings.ts";
 import { displayValue, formatMoney, US } from "../../lib/format.ts";
 import { inputText } from "../../lib/parse.ts";
 import { Icon } from "../icons.tsx";
 import { cn } from "../kit.tsx";
 import { recordLayout, layoutOf } from "../record/layout.ts";
+import { FileActions, FileField, FileLink } from "../record/file-question.tsx";
 import { Grid, PersonChip, Pill, ROW, stepTone } from "../table/grid.tsx";
 import { COLUMN_ICONS, numeric } from "../table/look.ts";
 import { TOP_BAR_BG } from "../../lib/chrome.ts";
@@ -61,7 +64,13 @@ export async function readRecord(call: Call, appKey: string, rowId: string): Pro
   const row = { ...found.row, data: await withOtherRows(call, app, sheet, found.row.id, found.row.data) };
   const { names, load } = await namesFor(call, app, sheet);
   await load([row]);
-  const view = await viewRow(call, app, sheet, row, names);
+  // Values read in the company's own formats (Settings › Money and dates), as the table reads them.
+  const f = await companyFormats(call.tx, call.ctx.company);
+  const view = await viewRow(call, app, sheet, row, names, f);
+  // A file question is answered in the record (an upload), never in a table cell.
+  const canEdit = await may(call, app, sheet, "edit", row);
+  for (const cell of view.cells)
+    if (cell.column.type === "file") cell.editable = canEdit && !cell.column.replacedBy && !keptByKernel(sheet, cell.column.id) && shown(cell.column, row.data, call.ctx.today);
   const byId = new Map(view.cells.map((c) => [c.column.id, c]));
   const sections = recordLayout(layoutOf(sheet))
     .flatMap((t) => t.sections.map((s) => ({ name: s.name ?? (t.name === "Details" ? null : t.name), cells: s.columns.map((id) => byId.get(id)).filter((c): c is NonNullable<typeof c> => !!c && c.column.type !== "step") })))
@@ -69,7 +78,7 @@ export async function readRecord(call: Call, appKey: string, rowId: string): Pro
   // A worked-out value shown beside another question ("30 days · notice date Oct 15").
   const hints: Record<string, string> = {};
   for (const c of sheet.columns.filter((x) => x.hintFor)) {
-    const text = displayValue(c, row.data[c.id], names, US);
+    const text = displayValue(c, row.data[c.id], names, f);
     if (text) hints[c.hintFor!] = `${c.name.toLowerCase()} ${text}`;
   }
   const lineSheet = app.file.sheets.find((s) => s.parentSheet === sheet.id);
@@ -79,7 +88,7 @@ export async function readRecord(call: Call, appKey: string, rowId: string): Pro
     const ln = await namesFor(call, app, lineSheet);
     await ln.load(got);
     const rows: ViewRow[] = [];
-    for (const r of got) rows.push(await viewRow(call, app, lineSheet, r, ln.names));
+    for (const r of got) rows.push(await viewRow(call, app, lineSheet, r, ln.names, f));
     const sums: Record<string, number> = {};
     for (const c of lineSheet.columns.filter((x) => x.type === "money")) sums[c.id] = got.reduce((s, r) => s + (typeof r.data[c.id] === "number" ? (r.data[c.id] as number) : 0), 0);
     lines = { sheet: lineSheet, columns: tableColumns(lineSheet), rows, sums };
@@ -89,7 +98,7 @@ export async function readRecord(call: Call, appKey: string, rowId: string): Pro
     sheet,
     row: view,
     data: row.data,
-    canEdit: await may(call, app, sheet, "edit", row),
+    canEdit,
     canDelete: await may(call, app, sheet, "delete", row),
     sections,
     hints,
@@ -135,7 +144,7 @@ function Value({ cell, hint }: { cell: ViewRow["cells"][number]; hint?: string |
   const c = cell.column;
   return (
     <span class="flex min-w-0 flex-1 items-center gap-1.5">
-      {!cell.text ? <span class="text-[#90A1B9]">—</span> : c.type === "person" ? <PersonChip name={cell.text} /> : c.type === "long_text" ? <span class="whitespace-pre-wrap">{cell.text}</span> : <span class="truncate">{cell.text}</span>}
+      {!cell.text ? <span class="text-[#90A1B9]">—</span> : c.type === "file" && typeof cell.value === "string" ? <FileLink id={cell.value} name={cell.text} /> : c.type === "person" ? <PersonChip name={cell.text} /> : c.type === "long_text" ? <span class="whitespace-pre-wrap">{cell.text}</span> : <span class="truncate">{cell.text}</span>}
       {hint ? <span class="truncate text-[13.5px] text-muted">· {hint}</span> : null}
     </span>
   );
@@ -150,7 +159,9 @@ function QuestionRow({ cell, hint, base, state, rowId }: { cell: ViewRow["cells"
       <Icon name={COLUMN_ICONS[c.type]} size={15} color="#90A1B9" />
       <span class="w-40 shrink-0 truncate text-muted">{c.name}</span>
       <Value cell={cell} hint={hint} />
-      {cell.editable ? (
+      {cell.editable && c.type === "file" ? (
+        <FileActions column={c} value={typeof cell.value === "string" ? cell.value : null} action={`${base}/file?${state}&row=${rowId}&col=${c.id}`} />
+      ) : cell.editable ? (
         <button type="button" aria-label={`Change ${c.name}`} class={cn(ICON_BUTTON, "size-7 opacity-0 group-hover/q:opacity-100 focus-visible:opacity-100")} hx-get={`${base}/field?${state}&row=${rowId}&col=${c.id}`} hx-target={`#field-${c.id}`} hx-swap="outerHTML">
           <Icon name="pencil" size={14} />
         </button>
@@ -290,7 +301,7 @@ export function HistoryList({ items, note }: { items: Awaited<ReturnType<typeof 
   return (
     <>
     {note ? (
-      <form class="flex flex-col gap-1.5 px-5 pt-4" hx-post={note.action} hx-target="#panel-body">
+      <form class="flex flex-col gap-1.5 px-5 pt-4" hx-post={note.action} hx-target="#panel-body" hx-swap="innerHTML">
         <textarea name="text" rows={2} aria-label="Add a note" placeholder="Add a note" class="w-full resize-y rounded-[6px] border border-line px-2.5 py-2 text-[14.5px] outline-none focus:border-primary" />
         {note.problem ? <span class="text-[13.5px] text-[#B42318]">{note.problem}</span> : null}
         <button type="submit" class="self-end h-8 cursor-pointer rounded-[6px] bg-primary px-3 text-[14.5px] font-medium text-white hover:bg-primary-hover">Post note</button>
@@ -321,7 +332,7 @@ export function RecordPanel({ rec, base, state, edit, problem, typed }: { rec: R
       id="panel"
       aria-label={rec.row.title}
       class="fixed top-0 right-0 z-20 flex h-screen w-[560px] flex-col border-l border-line bg-white"
-      {...(edit ? {} : { "hx-get": `${base}/row?${q}`, "hx-trigger": "bike:row from:body, bike:changed from:body", "hx-swap": "outerHTML" })} {...{ "@keydown.escape.window": `if (!document.activeElement.closest('#panel [id^=field-], #commands')) window.location.href = '${close}'` }} x-data>
+      {...(edit ? {} : { "hx-get": `${base}/row?${q}`, "hx-trigger": "bike:row from:body, bike:changed[!document.querySelector('#panel [id^=field-] input, #panel [id^=field-] select, #panel [id^=field-] textarea')] from:body", "hx-swap": "outerHTML" })} {...{ "@keydown.escape.window": `if (!document.activeElement.closest('#panel [id^=field-], #commands')) window.location.href = '${close}'` }} x-data>
       <div class={cn("flex h-14 shrink-0 items-center gap-1 border-b border-line pr-3 pl-5", TOP_BAR_BG)}>
         <span class="min-w-0 flex-1 truncate text-[14.5px] text-muted">
           {rec.app.file.name} › {rec.sheet.name}
@@ -356,11 +367,11 @@ export function RecordPanel({ rec, base, state, edit, problem, typed }: { rec: R
             <button type="button" class={cn(TAB, "border-ink font-medium text-ink")} hx-get={`${base}/row?${q}`} hx-target="#panel" hx-swap="outerHTML">
               Details
             </button>
-            <button type="button" class={cn(TAB, "border-transparent text-muted hover:text-ink")} hx-get={`${base}/row/history?${q}`} hx-target="#panel-body" {...{ "@click": "$el.parentElement.querySelectorAll('button').forEach(b => b.classList.replace('border-ink','border-transparent')); $el.classList.replace('border-transparent','border-ink')" }}>
+            <button type="button" class={cn(TAB, "border-transparent text-muted hover:text-ink")} hx-get={`${base}/row/history?${q}`} hx-target="#panel-body" hx-swap="innerHTML" {...{ "@click": "$el.parentElement.querySelectorAll('button').forEach(b => b.classList.replace('border-ink','border-transparent')); $el.classList.replace('border-transparent','border-ink')" }}>
               History
             </button>
             {rec.related.map((r) => (
-              <button type="button" class={cn(TAB, "border-transparent text-muted hover:text-ink")} hx-get={`${base}/row/related?${q}&in=${r.app.key}/${r.sheet.id}/${r.column.id}`} hx-target="#panel-body" {...{ "@click": "$el.parentElement.querySelectorAll('button').forEach(b => b.classList.replace('border-ink','border-transparent')); $el.classList.replace('border-transparent','border-ink')" }}>
+              <button type="button" class={cn(TAB, "border-transparent text-muted hover:text-ink")} hx-get={`${base}/row/related?${q}&in=${r.app.key}/${r.sheet.id}/${r.column.id}`} hx-target="#panel-body" hx-swap="innerHTML" {...{ "@click": "$el.parentElement.querySelectorAll('button').forEach(b => b.classList.replace('border-ink','border-transparent')); $el.classList.replace('border-transparent','border-ink')" }}>
                 {r.sheet.name}
                 <span class="text-muted">{r.rows.length}</span>
               </button>
@@ -383,12 +394,21 @@ export function RecordPanel({ rec, base, state, edit, problem, typed }: { rec: R
 // 7b: every question the person may change becomes an input; Save or Cancel. ⌘/Ctrl+Enter saves.
 function EditForm({ rec, base, state, problem, typed, choices }: { rec: RowRecord; base: string; state: string; problem?: string; typed?: { [k: string]: unknown }; choices: Choices }) {
   return (
+    <>
     <form class="flex min-h-0 flex-1 flex-col" hx-post={`${base}/save?${state}&row=${rec.row.id}`} hx-target="#panel" hx-swap="outerHTML" {...{ "@keydown.meta.enter": "$el.requestSubmit()", "@keydown.ctrl.enter": "$el.requestSubmit()" }}>
       <div class="min-h-0 flex-1 overflow-y-auto p-3">
         {rec.sections.map((s) => (
           <div class="mb-2">
             {s.name ? <div class="flex h-9 items-center px-2 text-[13.5px] font-medium text-muted">{s.name}</div> : null}
             {s.cells.map((cell) => (
+              cell.editable && cell.column.type === "file" ? (
+                // A file question holds a label of its own, so its row is a div (labels can't hold labels).
+                <div class="flex min-h-9 items-center gap-2.5 rounded-[6px] px-2 text-[14.5px] focus-within:bg-page">
+                  <Icon name={COLUMN_ICONS[cell.column.type]} size={15} color="#90A1B9" />
+                  <span class="w-40 shrink-0 truncate text-muted">{cell.column.name}</span>
+                  <FileField column={cell.column} value={fileValue(cell, typed)} name={fileValue(cell, typed) === cell.value ? cell.text : null} action={`${base}/upload?sheet=${rec.sheet.id}&col=${cell.column.id}`} flat />
+                </div>
+              ) : (
               <label class="flex min-h-9 items-center gap-2.5 rounded-[6px] px-2 text-[14.5px] focus-within:bg-page">
                 <Icon name={COLUMN_ICONS[cell.column.type]} size={15} color="#90A1B9" />
                 <span class="w-40 shrink-0 truncate text-muted">{cell.column.name}</span>
@@ -400,6 +420,7 @@ function EditForm({ rec, base, state, problem, typed, choices }: { rec: RowRecor
                   <Value cell={cell} />
                 )}
               </label>
+              )
             ))}
           </div>
         ))}
@@ -418,7 +439,15 @@ function EditForm({ rec, base, state, problem, typed, choices }: { rec: RowRecor
         </button>
       </div>
     </form>
+    </>
   );
+}
+
+// A file question's value in the edit form: what was sent back with a refusal, else the row's.
+function fileValue(cell: ViewRow["cells"][number], typed?: { [k: string]: unknown }): string | null {
+  const t = typed?.[`v.${cell.column.id}`];
+  if (typeof t === "string") return t || null;
+  return typeof cell.value === "string" ? cell.value : null;
 }
 
 export type Choices = Map<string, { id: string; name: string }[] | null>;

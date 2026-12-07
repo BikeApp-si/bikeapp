@@ -29,7 +29,7 @@ export const FERNWOOD_PEOPLE: [email: string, title: string, team: string][] = [
 
 export async function seedFernwood(sql: postgres.Sql, company: string): Promise<{ report: Report; ids: Map<string, string> }> {
   const entries = readFileSync(SEED, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Entry);
-  // Freewheel keeps no uploads yet: a file question's value (an upload's id) is left out of the rows written.
+  // Bike 1's uploads (their bytes and their names) aren't in the seed: a file question's value, an upload's id, is left out.
   const fileColumns = new Set<string>();
   for (const e of entries) for (const a of e.state?.apps ?? []) for (const sh of a.file.sheets) for (const c of sh.columns) if (c.type === "file") fileColumns.add(c.id);
   const strip = (v: unknown): void => {

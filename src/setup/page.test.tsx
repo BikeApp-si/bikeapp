@@ -15,7 +15,7 @@ let address = "";
 
 beforeAll(async () => {
   await resetAuth(sql, "tsetuppage");
-  address = (await freshCompany(sql, "tsetuppage", "wade@fernwood.dev")).address;
+  address = (await freshCompany(sql, "tsetuppage", "wade@fernwood.dev", { setup: false })).address;
   await sql.unsafe(`insert into "${schemaFor(address)}".people (id, name, email) values (gen_random_uuid(), 'Maya Chen', 'maya@fernwood.dev')`);
 });
 

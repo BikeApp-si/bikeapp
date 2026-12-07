@@ -1,0 +1,16 @@
+{
+  "message": "The chat so far:\nAdmin: Add a Companies sheet with an Owner\nBike: (sent a preview)\nAdmin: Apply\nBike: Applying the change to Sales leads. This takes a few seconds.\n\nLatest message:\nWhy can't lead owners see companies?",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"way\":\"explain\"}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 95,
+      "tokensOut": 11,
+      "cacheRead": 0,
+      "cacheWrite": 630
+    },
+    "ms": 1600
+  }
+}

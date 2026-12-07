@@ -43,7 +43,7 @@ export async function suggestionsFor(sql: postgres.Sql, company: string, person:
   const [p] = await sql.unsafe<{ admin: boolean }[]>(`select admin from ${S(company)}.people where id = $1`, [person]);
   if (!p?.admin) return [];
   const [row] = await sql.unsafe<{ items: string[] }[]>(
-    `select s.items from ${S(company)}.customize_suggestions s join ${S(company)}.apps a on a.id = s.app and a.version = s.version where a.id = $1 or a.key = $1`,
+    `select s.items from ${S(company)}.customize_suggestions s join ${S(company)}.apps a on a.id = s.app and a.version = s.version where a.removed_at is null and (a.id = $1 or a.key = $1)`,
     [appRef],
   );
   return row?.items ?? [];
@@ -51,7 +51,7 @@ export async function suggestionsFor(sql: postgres.Sql, company: string, person:
 
 export async function writeSuggestions(sql: postgres.Sql, job: { company: string; person: string; appId: string; now?: Date }, version: number): Promise<void> {
   try {
-    const apps = await sql.unsafe<{ id: string; file: CapabilityFile }[]>(`select a.id, v.file from ${S(job.company)}.apps a join ${S(job.company)}.app_versions v on v.app = a.id and v.version = a.version order by a.position`);
+    const apps = await sql.unsafe<{ id: string; file: CapabilityFile }[]>(`select a.id, v.file from ${S(job.company)}.apps a join ${S(job.company)}.app_versions v on v.app = a.id and v.version = a.version where a.removed_at is null order by a.position`);
     const files = new Map(apps.map((a) => [a.id, a.file] as const));
     const list = [...(await sql.unsafe<{ id: string; name: string; email: string }[]>(`select id, name, email from ${S(job.company)}.people order by name`))];
     const names = new Map(list.map((x) => [x.id, x.name]));

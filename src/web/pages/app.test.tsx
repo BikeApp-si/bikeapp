@@ -127,7 +127,7 @@ describe("the Data tab", () => {
     const found = await b.part(address, "/a/contracts/table?sheet=contracts&q=health");
     expect(found.html).toContain("Orbit Health");
     expect(found.html).not.toContain("Pinecone Labs");
-    expect(found.html).toContain("Count 2");
+    expect(found.html).toContain("· showing 2");
     const picked = new URLSearchParams([["row", ids["Acme Health"]!], ["row", ids["Orbit Health"]!]]);
     const ask = await b.part(address, "/a/contracts/delete/ask?sheet=contracts&q=health", picked);
     expect(ask.html).toContain("Delete 2 rows?");

@@ -10,6 +10,7 @@ import { serveAsset } from "./web/assets.ts";
 import { galleryRoutes } from "./web/pages/gallery.tsx";
 import { KernelError } from "./kernel/company.ts";
 import { appRoutes } from "./web/pages/app.tsx";
+import { fileRoutes } from "./web/pages/files.tsx";
 import { customizeRoutes } from "./web/pages/customize.tsx";
 import { commandRoutes } from "./web/pages/commands.tsx";
 import { homeRoutes } from "./web/pages/home.tsx";
@@ -53,14 +54,15 @@ export type AppOptions = {
   rootHost?: string;
   now?: () => Date;
   live?: Live;
-  hosted?: { routes: RouteDef[] };
+  // notFound: the root address's own "Page not found" (the website's), in place of the card.
+  hosted?: { routes: RouteDef[]; notFound?: (c: Ctx) => Response | Promise<Response> };
   production?: boolean;
   // Reads an email reply into planned changes (the AI's, F16); none until then.
   reader?: Reader;
 };
 
 // The pages of the open Bike; the hosted service adds its own.
-export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...inboxRoutes, ...auditRoutes, ...ontologyRoutes, ...peopleRoutes, ...accountsRoutes, ...statementRoutes, ...settingsRoutes, ...commandRoutes, ...frameRoutes, ...customizeRoutes, ...appRoutes, ...galleryRoutes, ...emailRoutes];
+export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...inboxRoutes, ...auditRoutes, ...ontologyRoutes, ...peopleRoutes, ...accountsRoutes, ...statementRoutes, ...settingsRoutes, ...commandRoutes, ...frameRoutes, ...customizeRoutes, ...appRoutes, ...fileRoutes, ...galleryRoutes, ...emailRoutes];
 
 // F16 · reports asked in plain words: the Reports page, and a report's panel, Save and schedule, Run again, CSV and PDF.
 import { reportsRoutes } from "./web/pages/reports.tsx";
@@ -74,11 +76,28 @@ openRoutes.push(...setupRoutes);
 import { filterWordsRoutes } from "./web/pages/filter-words.tsx";
 openRoutes.push(...filterWordsRoutes);
 
+// Bike's B as the browser's icons, on every address.
+import { brandRoutes } from "./web/brand-routes.ts";
+openRoutes.push(...brandRoutes);
+
+// Playwright's way to see the error page (Bike 1's e2e-error): it fails on purpose, only in the flows' own service
+// (e2e/env.ts sets E2E_MAIL_PORT), and isn't there anywhere else.
+if (process.env.E2E_MAIL_PORT) {
+  for (const access of ["root", "company"] as const)
+    openRoutes.push({ method: "get", path: "/e2e-error", access, handle: () => { throw new Error("A failure on purpose, for the error page's test"); } });
+}
+
 export function createApp(opts: AppOptions = {}) {
   const app = new Hono<Env>();
   const rootHost = (opts.rootHost ?? "localhost:3200").toLowerCase();
   app.get("/healthz", (c) => c.text("ok"));
   app.get("/assets/:file", serveAsset);
+  // The uptime monitor's deeper check, as Bike 1's: the database answers, on any address; nothing else said.
+  app.get("/healthz/full", async (c) => {
+    c.header("cache-control", "no-store");
+    const up = opts.sql ? await opts.sql`select 1`.then(() => true, () => false) : false;
+    return up ? c.text("ok") : c.text("The database isn’t answering.", 503);
+  });
   if (!opts.sql) return app;
   const sql = guard(opts.sql);
   if (opts.owner) withOwner(sql, guard(opts.owner));
@@ -106,6 +125,7 @@ export function createApp(opts: AppOptions = {}) {
     const place = c.get("place");
     if (place?.kind === "nowhere" || place?.kind === "unknown") return c.html(<NoCompanyCard />, 404);
     if (place?.kind === "company") return c.html(<NotFoundCard home={{ href: "/home", label: "Go to Home" }} />, 404);
+    if (opts.hosted?.notFound) return opts.hosted.notFound(c);
     return c.html(<NotFoundCard home={opts.hosted ? { href: "https://bikeapp.si/", label: "Go to bikeapp.si" } : { href: "/", label: "Go to Home" }} />, 404);
   };
   mountRoutes(app, deps, [...openRoutes, ...(opts.hosted?.routes ?? [])], { notFound });

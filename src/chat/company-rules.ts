@@ -97,7 +97,7 @@ export async function runCompanyRules(sql: postgres.Sql, job: ChatJob, text: str
   const s = S(job.company);
   try {
     // In sidebar order, as the plans list them: the same every time, so the request is too.
-    const apps = await sql.unsafe<AppRow[]>(`select a.id, v.file from ${s}.apps a join ${s}.app_versions v on v.app = a.id and v.version = a.version order by a.position`);
+    const apps = await sql.unsafe<AppRow[]>(`select a.id, v.file from ${s}.apps a join ${s}.app_versions v on v.app = a.id and v.version = a.version where a.removed_at is null order by a.position`);
     const files = new Map(apps.map((a) => [a.id, a.file] as const));
     const [co] = await sql.unsafe<{ name: string | null; time_zone: string }[]>(`select name, time_zone from ${s}.company`);
     const list = await sql.unsafe<{ id: string; name: string; email: string; title: string | null }[]>(`select id, name, email, title from ${s}.people order by name`);
