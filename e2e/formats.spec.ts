@@ -93,7 +93,8 @@ test("the table, a new contract, the record panel and the CSV export read in rup
 
 // Recorded answer missing: report-sentence@1 for Run again, as in reports.spec: the flows run on the real today (the
 // clock, [~] in the catalogue), so Run again's request differs from Bike 1's recording. This copy also lacks Wade's
-// report chats; e2e/seeds/reports.ts's withReportChats, set in rupees, would give them.
+// report chats; e2e/seeds/reports.ts's withReportChats, set in rupees, would give them. Recording it again wouldn't
+// hold (the request names the day it runs, and the flow expects a 27 Oct run); it waits on a fixed day for the flows.
 test.skip("a report in rupees: the chat list, the panel, CSV, PDF and Run again", async ({ page }) => {
   await signIn(page, SUB, "wade@fernwood.dev");
   await page.goto(host(SUB, "/chats"));
@@ -124,7 +125,8 @@ test.skip("a report in rupees: the chat list, the panel, CSV, PDF and Run again"
 });
 
 // Left: the answer is AI-written (report-writer), recorded for Bike 1's Oct 27; asked on the real today the request
-// differs, so there is no recorded answer (the clock, [~] in the catalogue).
+// differs, so there is no recorded answer (the clock, [~] in the catalogue). A new recording would miss from the next
+// day on, as the request names the day; it waits on a fixed day for the flows.
 test.skip("a question about this financial year runs from April", async ({ page }) => {
   await signIn(page, SUB, "wade@fernwood.dev");
   await page.goto(host(SUB, "/home"));

@@ -38,7 +38,8 @@ test.describe("as Wade", () => {
 
   // Recorded answer missing: report-sentence@1 for Run again. The flows run on the real today since the clock is no
   // longer pinned to Oct 27 (catalogue [~]), so the request names today and Bike 1's recording doesn't match. Up to
-  // Run again (the panel, its rows changed since, CSV and PDF) it passes here.
+  // Run again (the panel, its rows changed since, CSV and PDF) it passes here. Recording it again wouldn't hold: the
+  // request names the day it runs, so the answer misses from the next day on; it waits on a fixed day for the flows.
   test.skip("the report reopened: the panel says its rows have changed; CSV and PDF; Run again sets the runs side by side (12c, 12d, 11h, 11i)", async ({ page }) => {
     await page.goto(host(SUB, "/chats"));
     await page.getByRole("link", { name: "Spend by team, Q4" }).click();

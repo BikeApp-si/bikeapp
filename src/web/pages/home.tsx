@@ -5,7 +5,7 @@
 import { listChats, searchChats, type ChatRow, type FoundChat } from "../../kernel/chat-list.ts";
 import { readChat } from "../../kernel/chats.ts";
 // F16 plans and chat: Bike answers in a chat (src/chat/).
-import { ChatMessages } from "../../chat/chat-view.tsx";
+import { ChatMessages, placeholderOf } from "../../chat/chat-view.tsx";
 import { saveFile } from "../../chat/files.ts";
 import { ReportPanelSlot, reportsForChat } from "../../chat/report-view.tsx";
 import { answerBuild, startBuild } from "../../chat/build.ts";
@@ -74,7 +74,11 @@ function MessageBox({ chat, autofocus, placeholder = "Ask about your data, or de
         placeholder={placeholder}
         autofocus={autofocus}
         class="field-sizing-content max-h-60 min-h-12 w-full resize-none bg-transparent px-1 text-base outline-none placeholder:text-muted"
-        {...{ "@keydown.enter": "if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); ($el.value.trim() || files.length) && $el.form.requestSubmit() }" }}
+        {...{
+          "@keydown.enter": "if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); ($el.value.trim() || files.length) && $el.form.requestSubmit() }",
+          // Under a chat it asks for what the chat is doing now, which the polled list carries (a plan arriving).
+          ...(chat ? { "@htmx:load.window": "$el.placeholder = document.getElementById('chat-messages')?.dataset.placeholder || $el.placeholder" } : {}),
+        }}
       >
         {typed}
       </textarea>
@@ -140,15 +144,6 @@ function RecentChats({ chats }: { chats: ChatRow[] }) {
       ))}
     </section>
   );
-}
-
-// What the box under a chat asks for, by what the chat is doing (Bike 1's chat-view).
-function placeholderOf(view: ChatViewData): string {
-  const creating = view.messages.some((m) => m.status === "working" && m.parts.some((p) => p.kind === "status" && p.head === "Part"));
-  if (creating) return "You can keep chatting while this finishes…";
-  if (view.kind === "build" || Object.values(view.plans).some((p) => p.status === "waiting")) return "Reply to change the plan…";
-  if (view.kind === "report" && !view.working) return "Ask about your data, or change this report…";
-  return view.working ? "You can type while I work…" : "Ask about your data, or describe what you need…";
 }
 
 // The report panel opens in its slot, over the chat (?report= opens one as the page loads).

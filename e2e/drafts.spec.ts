@@ -20,9 +20,9 @@ test.describe("from Customize, on fernwood-a6", () => {
   test.describe.configure({ mode: "serial", timeout: 180_000 });
   const SUB = "fernwood-a6";
 
-  // Recorded answer missing: customize-planner@17 for this message (Freewheel's request differs from Bike 1's, whose
-  // Fernwood in India carried the report history). The draft that rule raises is checked on fernwood-a6r below.
-  test.skip("Wade has received purchases raise draft bills, checked against the chart, and applies it", async ({ page }) => {
+  // Replays Freewheel's own recording (customize-planner@17, logic-writer@10). The draft that rule raises is checked on
+  // fernwood-a6r below.
+  test("Wade has received purchases raise draft bills, checked against the chart, and applies it", async ({ page }) => {
     await signIn(page, SUB, "wade@fernwood.dev");
     await page.goto(host(SUB, "/home"));
     await page.getByRole("link", { name: /^Spend/ }).first().click();

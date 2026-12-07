@@ -66,7 +66,21 @@ export async function sumOf(call: Call, app: LoadedApp, rowId: string, s: SumOf)
   const src = sheetOf(from, s.sheet);
   const step = src.columns.find((c) => c.type === "step");
   const atSteps = s.steps && step ? ` and ${q(step.id)} = any($2)` : "";
-  const [r] = await call.tx.unsafe(`select coalesce(sum(${q(s.column)}), 0)::numeric as total from ${tableOf(call.setup, from, src)} where ${s.by ? q(s.by) : "__parent"} = $1${atSteps}`, s.steps && step ? [rowId, s.steps] : [rowId]);
+  const where = `where ${s.by ? q(s.by) : "__parent"} = $1${atSteps}`;
+  const args = s.steps && step ? [rowId, s.steps] : [rowId];
+  const column = src.columns.find((c) => c.id === s.column);
+  // A computed column that reads another row (through a link) has no column in its table: each row's value is worked
+  // out as it is read, then added up.
+  if (column?.type === "computed" && column.expr && workedOut(src).get(column.id) !== "stored") {
+    const rows = await call.tx.unsafe<Record<string, unknown>[]>(`select * from ${tableOf(call.setup, from, src)} ${where} order by __id`, args);
+    let total = 0;
+    for (const row of rows) {
+      const v = (await withOtherRows(call, from, src, String(row.__id), fromColumns(src, row)))[column.id];
+      if (typeof v === "number") total += v;
+    }
+    return total;
+  }
+  const [r] = await call.tx.unsafe(`select coalesce(sum(${q(s.column)}), 0)::numeric as total from ${tableOf(call.setup, from, src)} ${where}`, args);
   return Number(r?.total ?? 0);
 }
 

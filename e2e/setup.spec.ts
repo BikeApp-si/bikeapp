@@ -20,10 +20,7 @@ const fernwood = (id: string) => ({ name: "Wade Wilson", email: "wade@fernwood.d
 // A table row by its first cell.
 const cell = (page: import("@playwright/test").Page, row: string) => page.getByRole("row").filter({ has: page.getByRole("cell", { name: row, exact: true }) }).last();
 
-// Recorded answer missing: setup-reader@1 for the team message with team.xlsx (Bike 1 recorded it with Priya under
-// another surname, so Freewheel's request differs; src/setup/flow.test.ts replays it with a stand-in). Skipped until
-// recorded again; the organization step before it replays Bike 1's own recording.
-test.skip("2b → 2c → 2d with team.xlsx → 2e, a correction → Finish → 2f → Home", async ({ page }) => {
+test("2b → 2c → 2d with team.xlsx → 2e, a correction → Finish → 2f → Home", async ({ page }) => {
   const who = fernwood(Date.now().toString(36));
   await signUp(page, who);
   await expect(page.getByText(`Fernwood Labs· ${who.sub}.`)).toBeVisible();

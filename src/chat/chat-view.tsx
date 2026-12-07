@@ -270,10 +270,20 @@ function Parts({ parts, view, messageId }: { parts: Part[]; view: ChatView; mess
   );
 }
 
+// What the box under a chat asks for, by what the chat is doing (Bike 1's chat-view). The messages carry it, so the box
+// follows the chat while it is polled.
+export function placeholderOf(view: ChatView): string {
+  const creating = view.messages.some((m) => m.status === "working" && m.parts.some((p) => p.kind === "status" && p.head === "Part"));
+  if (creating) return "You can keep chatting while this finishes…";
+  if (view.kind === "build" || Object.values(view.plans).some((p) => p.status === "waiting")) return "Reply to change the plan…";
+  if (view.kind === "report" && !view.working) return "Ask about your data, or change this report…";
+  return view.working ? "You can type while I work…" : "Ask about your data, or describe what you need…";
+}
+
 // The messages, and while a reply works, the poll that redraws them.
 export function ChatMessages({ view }: { view: ChatView & { reports?: Record<string, unknown> } }) {
   return (
-    <div id="chat-messages" class="flex flex-col gap-4" {...(view.working ? { "hx-get": `/home/chat/view?chat=${view.id}`, "hx-trigger": "every 1s", "hx-swap": "outerHTML" } : {})}>
+    <div id="chat-messages" class="flex flex-col gap-4" data-placeholder={placeholderOf(view)} {...(view.working ? { "hx-get": `/home/chat/view?chat=${view.id}`, "hx-trigger": "every 1s", "hx-swap": "outerHTML" } : {})}>
       {view.messages.map((m) => (
         <>
           {view.dates[m.id] ? <div class="text-center text-[13.5px] text-muted">{view.dates[m.id]}</div> : null}

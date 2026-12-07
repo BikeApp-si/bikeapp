@@ -1,0 +1,16 @@
+{
+  "message": "Check how these apps fit together, with these company rules, which apply across the apps named:\n[{\"text\":\"Every new student gets a fee card for the year.\",\"appliesTo\":[\"Classes and students · Students\"]}]\nName an app a company rule's policy fits but doesn't apply to.",
+  "retry": null,
+  "response": {
+    "model": "claude-sonnet-5-5",
+    "text": "{\"items\":[{\"text\":\"The company rule says every new student gets a fee card, but nothing in Classes and students or Fees makes one. Fees only charges the fee after a card has been added by hand, so new students can be left with no fee card and no fees charged.\",\"capabilities\":[\"Classes and students\",\"Fees\"]},{\"text\":\"Fees lets only Sunita and Meera see anything, and only fee structures. No one is named who can see or add fee cards, payments or concessions, so no one can take a payment or give a concession. The accountant is told about overdue fees but can't see them.\",\"capabilities\":[\"Fees\"]},{\"text\":\"Admissions also starts a student in Students when a child is Admitted, so the fee card rule fits it too. The rule only names Classes and students, so a student admitted through Admissions has no fee card made in Fees.\",\"capabilities\":[\"Admissions\",\"Classes and students\",\"Fees\"]}]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 93,
+      "tokensOut": 1212,
+      "cacheRead": 770,
+      "cacheWrite": 3750
+    },
+    "ms": 10908
+  }
+}

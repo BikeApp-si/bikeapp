@@ -13,6 +13,10 @@ const SERVER = process.env.E2E_DATABASE_SERVER ?? "postgres://freewheel:freewhee
 export const E2E_DATABASE_URL = `${SERVER}/${E2E_DB}`;
 export const E2E_ADMIN_URL = `${SERVER}/postgres`;
 
+// E2E_AI=record for a recording run: a request with no recorded answer is asked of the real model once and its answer
+// kept (start Playwright with the key loaded, e.g. node --env-file=.env). Otherwise recorded answers only.
+const RECORD = process.env.E2E_AI === "record";
+
 // What the service runs with: recorded AI answers only, so a flow never calls the real model; email kept in memory
 // and read through the outbox port; the jobs run in the same process.
 export const E2E_SERVER_ENV: Record<string, string> = {
@@ -22,8 +26,9 @@ export const E2E_SERVER_ENV: Record<string, string> = {
   FREEWHEEL_DATABASE_URL: E2E_DATABASE_URL,
   EMAIL_PROVIDER: "memory",
   SESSION_SECRET: "e2e-only-session-secret",
-  AI_PROVIDER: "fixtures",
-  ANTHROPIC_API_KEY: "",
+  AI_PROVIDER: RECORD ? "record" : "fixtures",
+  // Recording takes the key from the environment Playwright was started with.
+  ...(RECORD ? {} : { ANTHROPIC_API_KEY: "" }),
   AI_MODEL_LARGE: "claude-sonnet-5-5",
   AI_MODEL_SMALL: "claude-haiku-5-5",
   // The flows sign up many companies; one trial link is listed for the trial flow.

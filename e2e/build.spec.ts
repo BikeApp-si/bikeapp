@@ -11,7 +11,8 @@ test.describe.configure({ mode: "serial" });
 const shot = (page: Page, code: string) => page.screenshot({ path: `tmp/screens/${code}.png` });
 const AI = { timeout: 60_000 };
 
-// Recorded answer missing: capability-designer@11 for the pack message (Bike 1 recorded it with another system prompt or context; the message is the same).
+// Recorded in part (Dec 7, E2E_AI=record): the plan and Build all up to Time off replay; Customer contracts' design
+// and what follows it (its rules, imports, the Ontology) are still to record. The recording run stopped at its spend cap.
 test.skip("the pack becomes a plan, and Build all builds it (4a–4d)", async ({ page }) => {
   test.setTimeout(240_000); // Build all brings in 3,214 rows
   await signIn(page, "fernwood-pack", "wade@fernwood.dev");

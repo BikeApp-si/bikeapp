@@ -1,0 +1,16 @@
+{
+  "message": "The expense:\n{\"What for\":\"Conference ticket\",\"Who\":\"Priya Nair\",\"Date\":\"10 Aug 2026\",\"Amount\":\"₹450\",\"Status\":\"Submitted\"}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"value\":\"Other\",\"reason\":\"Row says “Conference ticket”, which fits none of the listed categories well; no receipt text to confirm.\",\"confidence\":0.4,\"flags\":[\"Could be Travel if the conference involved travel; no receipt is attached to check\"]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 65,
+      "tokensOut": 89,
+      "cacheRead": 777,
+      "cacheWrite": 0
+    },
+    "ms": 2053
+  }
+}

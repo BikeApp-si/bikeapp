@@ -78,6 +78,8 @@ test("Maya's ⌘K lists only what she may open", async ({ page }) => {
 
 // Recorded answer missing: filter-words@1. Bike 1's answers were recorded with today = 2026-10-27 in the request;
 // Freewheel asks with the real today (the clock, [~] in the catalogue), so the request differs and has no recording.
+// Recording it again wouldn't hold: the request names the day it runs, so the answer misses from the next day on. It
+// waits on a fixed day for the flows (Dec 7, an open question).
 test.skip("plain words become filter chips", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page, SUB, "wade@fernwood.dev");

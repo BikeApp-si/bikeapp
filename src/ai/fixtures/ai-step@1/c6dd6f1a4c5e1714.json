@@ -1,0 +1,16 @@
+{
+  "message": "The expense:\n{\"What for\":\"Domain renewal\",\"Who\":\"Wade Wilson\",\"Date\":\"6 Aug 2026\",\"Amount\":\"₹24\",\"Status\":\"Submitted\"}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"value\":\"Cloud\",\"reason\":\"Domain renewal is usually hosting or internet infrastructure, which fits Cloud better than the other choices.\",\"confidence\":0.6,\"flags\":[\"Could also be Software or Other depending on what the domain is used for; no receipt was attached to confirm.\"]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 66,
+      "tokensOut": 99,
+      "cacheRead": 777,
+      "cacheWrite": 0
+    },
+    "ms": 1870
+  }
+}

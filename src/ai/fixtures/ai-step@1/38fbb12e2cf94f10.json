@@ -1,0 +1,16 @@
+{
+  "message": "The expense:\n{\"What for\":\"Client dinner, Kova\",\"Who\":\"Rita Gomez\",\"Date\":\"17 Sep 2026\",\"Amount\":\"₹164\",\"Status\":\"Submitted\"}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"value\":\"Meals\",\"reason\":\"“Client dinner, Kova” is a meal with a client, so it fits Meals.\",\"confidence\":0.93,\"flags\":[]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 69,
+      "tokensOut": 58,
+      "cacheRead": 777,
+      "cacheWrite": 0
+    },
+    "ms": 1830
+  }
+}

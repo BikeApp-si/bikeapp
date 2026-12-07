@@ -1,0 +1,16 @@
+{
+  "message": "The expense:\n{\"What for\":\"Postage\",\"Who\":\"Lena Ortiz\",\"Date\":\"29 Aug 2026\",\"Amount\":\"₹22\",\"Status\":\"Submitted\"}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"value\":\"Office\",\"reason\":\"Postage is a mailing cost, and Office is the closest fit among the choices; no receipt was shown.\",\"confidence\":0.6,\"flags\":[\"Postage could also be filed under Other depending on how the company books mailing costs.\"]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 64,
+      "tokensOut": 87,
+      "cacheRead": 777,
+      "cacheWrite": 0
+    },
+    "ms": 1510
+  }
+}

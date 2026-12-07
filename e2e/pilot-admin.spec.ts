@@ -22,9 +22,10 @@ const PILOT = {
 const AI = { timeout: 60_000 };
 const cell = (page: import("@playwright/test").Page, row: string) => page.getByRole("row").filter({ has: page.getByRole("cell", { name: row, exact: true }) }).last();
 
-// Recorded answer missing: setup-reader@1 for the team step (team.xlsx with the words; Freewheel's request differs from
-// Bike 1's, so there's nothing to copy, and it needs recording with a real key), and the build after it (Build all from
-// the pack, Customize, the report) is the same chain of recordings. Ported in full so it runs once they're recorded.
+// Setup replays its recordings now (Dec 7). Not recorded: the build here (it differs from build.spec's, with 14 people
+// in People) and the report at its end (report-writer@3, report-sentence@1), whose request names the day it runs, so a
+// recording misses from the next day on. It waits on a fixed day for the flows, as reports.spec's Run again does.
+// Ported in full so it runs then.
 test.skip("sign up → setup → build from documents → Customize → a report → the Audit log", async ({ page }) => {
   test.setTimeout(600_000);
   const { sub } = PILOT.who;

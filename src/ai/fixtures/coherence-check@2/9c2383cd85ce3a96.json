@@ -1,0 +1,16 @@
+{
+  "message": "Check how these apps fit together.",
+  "retry": null,
+  "response": {
+    "model": "claude-sonnet-5-5",
+    "text": "{\"items\":[{\"text\":\"In Projects, the text says Ana, Nina, Marko and Sara can see, add, edit and move every project, and then also says everyone sees every project. That contradicts the Clients and contracts rule, where only certain people see client and contract data, so any employee could see a project's budget and its link to a contract.\",\"capabilities\":[\"Projects\",\"Clients and contracts\"]},{\"text\":\"In Clients and contracts, a contract is moved to Renewal due and the client's account owner is asked to decide, but nothing says how it reaches Renewed or Ended. If the account owner does not act, the partner is only told and nobody is named to decide, so the renewal can sit unresolved.\",\"capabilities\":[\"Clients and contracts\"]},{\"text\":\"In Hiring, an offer above the salary band waits on the partner, but no person is named as the partner and no one in the access rules is given the right to approve it. Offers over the band could stall with no one to approve them, and hiring managers who can't see offers can't send them.\",\"capabilities\":[\"Hiring\"]}]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 14,
+      "tokensOut": 343,
+      "cacheRead": 0,
+      "cacheWrite": 3788
+    },
+    "ms": 3888
+  }
+}
