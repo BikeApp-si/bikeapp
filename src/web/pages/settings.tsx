@@ -1,0 +1,303 @@
+// Settings (9b, M26, M36, F12), admins only (the kernel refuses everyone else too): Company (logo, name, website,
+// address), Money and dates, Admins, and MCP (keys for a person's own AI). Each row saves when it changes; every
+// change is in the Audit log in words. The open Bike's Instance and AI tabs come with the AI paths (F16).
+import type { Child } from "hono/jsx";
+import { listAgents, makeAgent, revokeAgent } from "../../kernel/agents.ts";
+import { KernelError } from "../../kernel/company.ts";
+import { addAdmin, companyLogo, getSettings, removeAdmin, setLogo, updateSettings, type Settings, type SettingsChange } from "../../kernel/settings.ts";
+import { countryChoices, currencyChoices } from "../../lib/places.ts";
+import { schemaFor } from "../../tables/apply.ts";
+import { q } from "../../tables/ddl.ts";
+import { Icon, SystemIcon } from "../icons.tsx";
+import { cn, Shell, TopBar } from "../kit.tsx";
+import { company, person, type Ctx, type Deps, type RouteDef } from "../routes.ts";
+import { PersonChip } from "../table/grid.tsx";
+import { shellFor } from "./frame.tsx";
+
+const COLUMN = "mx-auto flex max-w-[800px] flex-col";
+const LABEL = "flex min-h-8 items-center justify-between pt-3.5 pb-1 text-[15px] font-medium text-muted";
+const ROW = "flex items-center gap-4 border-b border-fill py-3";
+const LAST_ROW = "flex items-center gap-4 py-3";
+const OUTLINED = "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-line bg-white px-3 text-[14.5px] font-medium whitespace-nowrap hover:bg-page";
+const INPUT = "h-9 w-[320px] rounded-[6px] border border-line bg-white px-2.5 text-[15px] outline-none focus:border-primary focus:shadow-[0_0_0_3px_#DCEEFF]";
+
+const TABS = [
+  { key: "company", label: "Company", href: "/settings" },
+  { key: "money", label: "Money and dates", href: "/settings/money" },
+  { key: "admins", label: "Admins", href: "/settings/admins" },
+  { key: "mcp", label: "MCP", href: "/settings/mcp" },
+] as const;
+type Tab = (typeof TABS)[number]["key"];
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const YEARS = MONTHS.map((m, i) => ({ id: String(i + 1), label: `${m} to ${MONTHS[(i + 11) % 12]}` }));
+const NUMBERS = [
+  { id: "standard", label: "1,234,567" },
+  { id: "indian", label: "12,34,567" },
+];
+const DATES = [
+  { id: "mdy", label: "Nov 14, 2026" },
+  { id: "dmy", label: "14 Nov 2026" },
+];
+
+const who = (c: Ctx) => ({ company: company(c).address, person: person(c).id });
+
+// A row's form: it saves on change and the page comes back as it is now.
+const saves = (tab: Tab) => ({ "hx-post": `/settings/save?tab=${tab}`, "hx-trigger": "change", "hx-swap": "none" });
+
+function TextRow({ tab, name, label, value, last }: { tab: Tab; name: keyof SettingsChange; label: string; value: string; last?: boolean }) {
+  return (
+    <form class={last ? LAST_ROW : ROW} {...saves(tab)}>
+      <span class="flex-1 text-base font-medium">{label}</span>
+      <input aria-label={label} name={name} value={value} class={INPUT} />
+    </form>
+  );
+}
+
+function PickRow({ tab, name, label, value, options, note, last }: { tab: Tab; name: keyof SettingsChange; label: string; value: string | null; options: { id: string; label: string }[]; note?: string; last?: boolean }) {
+  return (
+    <form class={last ? LAST_ROW : ROW} {...saves(tab)}>
+      <span class="flex flex-1 flex-col gap-0.5">
+        <span class="text-base font-medium">{label}</span>
+        {note ? <span class="text-[15px] text-muted">{note}</span> : null}
+      </span>
+      <select aria-label={label} name={name} class={INPUT}>
+        {value === null ? <option value="">Choose…</option> : null}
+        {options.map((o) => (
+          <option value={o.id} selected={o.id === value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </form>
+  );
+}
+
+function CompanyTab({ s }: { s: Settings }) {
+  return (
+    <div class={COLUMN}>
+      <div class={LABEL}>Company</div>
+      <form class={ROW} method="post" action="/settings/logo" enctype="multipart/form-data" x-data {...{ "@change": "$el.submit()" }}>
+        <span class="inline-flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line bg-white">
+          {s.logo ? <img src="/settings/logo.img" alt="" class="size-full object-contain" /> : <span class="text-[20px] font-semibold text-ink">{s.name.trim().charAt(0).toUpperCase()}</span>}
+        </span>
+        <span class="flex-1 text-base font-medium">Logo</span>
+        <label class={cn(OUTLINED, "text-ink")}>
+          <Icon name="upload" size={16} />
+          {s.logo ? "Change" : "Upload"}
+          <input type="file" name="file" accept="image/png,image/jpeg" class="sr-only" />
+        </label>
+      </form>
+      <TextRow tab="company" name="name" label="Name" value={s.name} />
+      <TextRow tab="company" name="website" label="Website" value={s.website} />
+      <TextRow tab="company" name="street" label="Street" value={s.street} />
+      <TextRow tab="company" name="city" label="City" value={s.city} />
+      <TextRow tab="company" name="addressRegion" label="State or region" value={s.addressRegion} />
+      <PickRow tab="company" name="country" label="Country" value={s.country} options={countryChoices()} last />
+    </div>
+  );
+}
+
+function MoneyTab({ s }: { s: Settings }) {
+  return (
+    <div class={COLUMN}>
+      <div class={LABEL}>Money and dates</div>
+      <PickRow tab="money" name="currency" label="Currency" note="Amounts aren't converted." value={s.currency} options={currencyChoices()} />
+      <PickRow tab="money" name="numberGrouping" label="Numbers" value={s.numberGrouping} options={NUMBERS} />
+      <PickRow tab="money" name="dateStyle" label="Dates" value={s.dateStyle} options={DATES} />
+      <PickRow tab="money" name="fiscalYearStart" label="Financial year" value={String(s.fiscalYearStart)} options={YEARS} last />
+    </div>
+  );
+}
+
+function AdminsTab({ s, others }: { s: Settings; others: { id: string; name: string }[] }) {
+  return (
+    <div class={COLUMN}>
+      <div class={LABEL}>Admins</div>
+      {s.admins.map((a) => (
+        <div class={ROW}>
+          <span class="flex flex-1 items-center gap-2 text-base">
+            <PersonChip name={a.name} />
+            {a.owner ? <span class="text-[15px] text-muted">Owner</span> : null}
+          </span>
+          {a.owner ? null : (
+            <button type="button" class={cn(OUTLINED, "text-ink")} hx-post={`/settings/admins/remove?person=${a.id}`} hx-swap="none">
+              Remove
+            </button>
+          )}
+        </div>
+      ))}
+      {others.length ? (
+        <form class={LAST_ROW} hx-post="/settings/admins/add" hx-trigger="change" hx-swap="none">
+          <span class="flex-1 text-base font-medium">Add an admin</span>
+          <select aria-label="Add an admin" name="person" class={INPUT}>
+            <option value="">Choose someone…</option>
+            {others.map((p) => (
+              <option value={p.id}>{p.name}</option>
+            ))}
+          </select>
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
+type Key = { id: string; name: string; hint: string; person: string };
+
+function CopyRow({ label, text }: { label: string; text: string }) {
+  return (
+    <div class={cn(ROW, "flex-col items-stretch gap-2")}>
+      <span class="text-base font-medium">{label}</span>
+      <code class="rounded-[6px] bg-fill px-3 py-2 font-mono text-[13.5px] break-all text-ink select-all">{text}</code>
+    </div>
+  );
+}
+
+function McpTab({ keys, made, address }: { keys: Key[]; made: { key: string; name: string } | null; address: string }) {
+  const header = made ? `Authorization: Bearer ${made.key}` : "";
+  return (
+    <div class={COLUMN}>
+      <div class={LABEL}>Keys for your own AI</div>
+      {keys.map((k) => (
+        <div class={ROW}>
+          <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span class="text-base font-medium">
+              {k.name} · {k.person}
+            </span>
+            <span class="text-[15px] leading-[1.5] text-muted">Key ending {k.hint}</span>
+          </div>
+          <button type="button" class={cn(OUTLINED, "text-ink")} hx-post={`/settings/mcp/revoke?id=${k.id}`} hx-swap="none">
+            Revoke
+          </button>
+        </div>
+      ))}
+      {made && /claude code/i.test(made.name) ? (
+        <CopyRow label="Run this in your terminal. The key is shown only now." text={`claude mcp add --transport http bike ${address} --header "${header}"`} />
+      ) : made ? (
+        <>
+          <CopyRow label={`Give ${made.name} this address. The key is shown only now.`} text={address} />
+          <CopyRow label="And this header" text={header} />
+        </>
+      ) : null}
+      <form class={LAST_ROW} method="post" action="/settings/mcp/make">
+        <span class="flex-1 text-base font-medium">Work in Bike from your own AI, as you</span>
+        <input aria-label="Key name" name="name" value="Claude Code" maxlength={40} class={cn(INPUT, "w-[200px]")} />
+        <button type="submit" class={cn(OUTLINED, "text-ink")}>
+          Make a key
+        </button>
+      </form>
+    </div>
+  );
+}
+
+async function page(c: Ctx, d: Deps, tab: Tab, body: Child) {
+  const shell = await shellFor(c, d);
+  return c.html(
+    <Shell shell={shell} title="Settings">
+      <TopBar title="Settings" icon={<SystemIcon page="settings" />}>
+        <nav aria-label="Settings" class="flex shrink-0 items-center gap-2">
+          {TABS.map((t) => (
+            <a href={t.href} {...(t.key === tab ? { "aria-current": "page" } : {})} class={cn(OUTLINED, t.key === tab ? "border-muted text-ink" : "text-muted hover:text-ink")}>
+              {t.label}
+            </a>
+          ))}
+        </nav>
+      </TopBar>
+      <div class="flex-1 overflow-auto px-8 pt-2 pb-5">{body}</div>
+    </Shell>,
+  );
+}
+
+// After a change, the tab again (HTMX follows HX-Redirect); a refusal comes back in plain words.
+async function done(c: Ctx, back: string, fn: () => Promise<unknown>) {
+  try {
+    await fn();
+  } catch (e) {
+    if (e instanceof KernelError) return c.text(e.errors.join(" "), 400);
+    throw e;
+  }
+  return (c.header("HX-Redirect", back), c.body(null, 200));
+}
+
+const hrefOf = (tab: string | undefined) => TABS.find((t) => t.key === tab)?.href ?? "/settings";
+
+export const settingsRoutes: RouteDef[] = [
+  { method: "get", path: "/settings", access: "admin", handle: async (c, d) => page(c, d, "company", <CompanyTab s={await getSettings(d.sql, who(c).company, who(c).person)} />) },
+  { method: "get", path: "/settings/money", access: "admin", handle: async (c, d) => page(c, d, "money", <MoneyTab s={await getSettings(d.sql, who(c).company, who(c).person)} />) },
+  {
+    method: "get",
+    path: "/settings/admins",
+    access: "admin",
+    handle: async (c, d) => {
+      const s = await getSettings(d.sql, who(c).company, who(c).person);
+      const everyone = await d.sql.unsafe<{ id: string; name: string }[]>(`select id::text, name from ${q(schemaFor(who(c).company))}.people order by seq`);
+      return page(c, d, "admins", <AdminsTab s={s} others={everyone.filter((p) => !s.admins.some((a) => a.id === p.id))} />);
+    },
+  },
+  {
+    method: "get",
+    path: "/settings/mcp",
+    access: "admin",
+    handle: async (c, d) => {
+      const keys = await listAgents(d.sql, who(c).company, who(c).person);
+      const address = `${new URL(c.req.url).protocol}//${c.req.header("host")}/mcp`;
+      return page(c, d, "mcp", <McpTab keys={keys} made={null} address={address} />);
+    },
+  },
+  {
+    method: "post",
+    path: "/settings/save",
+    access: "admin",
+    partOf: "/settings",
+    handle: async (c, d) => {
+      const form = await c.req.parseBody();
+      const change: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(form)) if (typeof v === "string") change[k] = k === "fiscalYearStart" ? Number(v) : k === "country" && !v ? null : v;
+      return done(c, hrefOf(c.req.query("tab")), () => updateSettings(d.sql, who(c).company, who(c).person, change as SettingsChange, d.now()));
+    },
+  },
+  {
+    method: "post",
+    path: "/settings/logo",
+    access: "admin",
+    partOf: "/settings",
+    handle: async (c, d) => {
+      const file = (await c.req.parseBody()).file;
+      const bytes = file instanceof File ? new Uint8Array(await file.arrayBuffer()) : new Uint8Array();
+      await setLogo(d.sql, who(c).company, who(c).person, { name: file instanceof File ? file.name : "", bytes }, d.now()).catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
+      return c.redirect("/settings", 303);
+    },
+  },
+  {
+    method: "get",
+    path: "/settings/logo.img",
+    access: "admin",
+    partOf: "/settings",
+    handle: async (c, d) => {
+      const logo = await companyLogo(d.sql, who(c).company);
+      if (!logo) return c.notFound();
+      return c.body(logo.bytes as Uint8Array<ArrayBuffer>, 200, { "Content-Type": logo.mime, "Cache-Control": "private, max-age=60" });
+    },
+  },
+  { method: "post", path: "/settings/admins/add", access: "admin", partOf: "/settings/admins", handle: async (c, d) => {
+      const picked = String((await c.req.parseBody()).person ?? "");
+      return done(c, "/settings/admins", async () => picked && addAdmin(d.sql, who(c).company, who(c).person, picked, d.now()));
+    },
+  },
+  { method: "post", path: "/settings/admins/remove", access: "admin", partOf: "/settings/admins", handle: (c, d) => done(c, "/settings/admins", () => removeAdmin(d.sql, who(c).company, who(c).person, c.req.query("person") ?? "", d.now())) },
+  { method: "post", path: "/settings/mcp/revoke", access: "admin", partOf: "/settings/mcp", handle: (c, d) => done(c, "/settings/mcp", () => revokeAgent(d.sql, who(c).company, who(c).person, c.req.query("id") ?? "", d.now())) },
+  {
+    method: "post",
+    path: "/settings/mcp/make",
+    access: "admin",
+    partOf: "/settings/mcp",
+    handle: async (c, d) => {
+      const name = String((await c.req.parseBody()).name ?? "").trim() || "Claude Code";
+      const made = await makeAgent(d.sql, who(c).company, who(c).person, { name }, d.now());
+      const keys = await listAgents(d.sql, who(c).company, who(c).person);
+      const address = `${new URL(c.req.url).protocol}//${c.req.header("host")}/mcp`;
+      // The key is drawn once, in this answer; the page never shows it again.
+      return page(c, d, "mcp", <McpTab keys={keys} made={{ key: made.key, name }} address={address} />);
+    },
+  },
+];

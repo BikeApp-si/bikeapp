@@ -13,6 +13,11 @@ import { appRoutes } from "./web/pages/app.tsx";
 import { customizeRoutes } from "./web/pages/customize.tsx";
 import { commandRoutes } from "./web/pages/commands.tsx";
 import { homeRoutes } from "./web/pages/home.tsx";
+import { auditRoutes } from "./web/pages/audit.tsx";
+import { inboxRoutes } from "./web/pages/inbox.tsx";
+import { ontologyRoutes } from "./web/pages/ontology.tsx";
+import { peopleRoutes } from "./web/pages/people.tsx";
+import { settingsRoutes } from "./web/pages/settings.tsx";
 import { ErrorCard, frameRoutes, NoCompanyCard, NotFoundCard } from "./web/pages/frame.tsx";
 import { signInRoutes } from "./web/pages/signin.tsx";
 import { mountRoutes, placeOf, type Ctx, type Env, type RouteDef } from "./web/routes.ts";
@@ -45,7 +50,7 @@ export type AppOptions = {
 };
 
 // The pages of the open Bike; the hosted service adds its own.
-export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...commandRoutes, ...frameRoutes, ...customizeRoutes, ...appRoutes, ...galleryRoutes];
+export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...inboxRoutes, ...auditRoutes, ...ontologyRoutes, ...peopleRoutes, ...settingsRoutes, ...commandRoutes, ...frameRoutes, ...customizeRoutes, ...appRoutes, ...galleryRoutes];
 
 export function createApp(opts: AppOptions = {}) {
   const app = new Hono<Env>();

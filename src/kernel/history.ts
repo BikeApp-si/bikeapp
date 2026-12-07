@@ -6,7 +6,7 @@ import { formatDate, formatDay, formatMoney, dayIn, US, type Formats } from "../
 import { appsFor, findRow } from "./reads.ts";
 import type { Call } from "./call.ts";
 
-export type HistoryItem = { at: Date; when: string; who: string; text: string };
+export type HistoryItem = { kind: "note" | "change"; at: Date; when: string; who: string; text: string };
 
 const AT_MOST = 200;
 
@@ -77,7 +77,10 @@ export async function rowHistory(call: Call, rowId: string, opts: { timeZone?: s
       if (changed.length && c.bulk > 1) texts.push(`${changed.map((col) => col.name).join(", ")} changed, with others`);
       else if (changed.length) texts.push(changed.map((col) => `${col.name} ${shown(sheet, col.id, before[col.id], names, fmt)} → ${shown(sheet, col.id, after[col.id], names, fmt)}`).join(" · "));
     }
-    for (const text of texts) items.push({ at: c.at, when: when(c.at), who, text });
+    for (const text of texts) items.push({ kind: "change", at: c.at, when: when(c.at), who, text });
   }
-  return items;
+  // Its notes (notes.ts), each where it was posted among the changes.
+  const notes = await call.tx.unsafe<{ at: Date; author: string; text: string }[]>(`select at, author, text from ${s}.notes where row_id = $1 order by seq desc limit ${AT_MOST}`, [rowId]);
+  for (const n of notes) items.push({ kind: "note", at: new Date(n.at), when: when(new Date(n.at)), who: call.setup.people.get(n.author)?.name ?? "Someone", text: n.text });
+  return items.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, AT_MOST);
 }

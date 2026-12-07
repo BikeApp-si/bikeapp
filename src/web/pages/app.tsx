@@ -17,6 +17,7 @@ import { COLUMN_ICONS, hasTile, numeric } from "../table/look.ts";
 import { shellFor } from "./frame.tsx";
 import { editChoicesFor, FieldEditor, HistoryList, readRecord, RecordPanel, RelatedTable, type RowRecord } from "./record.tsx";
 import { rowHistory } from "../../kernel/history.ts";
+import { addNote } from "../../kernel/notes.ts";
 import { addedFilters, hasAdded, queryFrom, queryString } from "./sheet-state.ts";
 import { AppTabs } from "./customize.tsx";
 import { BulkActions, Chips, FilterMenu, MoveChoices, OptionsMenu, ViewPicker } from "./toolbar.tsx";
@@ -789,8 +790,29 @@ const panelRoutes: RouteDef[] = [
     access: "person",
     partOf: PAGE,
     handle: async (c, d) => {
-      const items = await read(c, d, (call) => rowHistory(call, c.req.query("row") ?? "", { timeZone: company(c).timeZone }));
-      return c.html(<HistoryList items={items} />);
+      const row = c.req.query("row") ?? "";
+      const items = await read(c, d, (call) => rowHistory(call, row, { timeZone: company(c).timeZone }));
+      return c.html(<HistoryList items={items} note={{ action: `/a/${c.req.param("app")}/row/note?row=${row}` }} />);
+    },
+  },
+  {
+    // Notes on a row (F12): anyone who may see it posts one; History shows it at once.
+    method: "post",
+    path: `${PAGE}/row/note`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const row = c.req.query("row") ?? "";
+      const form = await c.req.parseBody();
+      const action = `/a/${c.req.param("app")}/row/note?row=${row}`;
+      const now = d.now();
+      let problem: string | undefined;
+      await read(c, d, (call) => addNote({ ...call, ctx: { ...call.ctx, now } }, row, typeof form.text === "string" ? form.text : "")).catch((e) => {
+        if (!(e instanceof KernelError)) throw e;
+        problem = e.errors.join(" ");
+      });
+      const items = await read(c, d, (call) => rowHistory(call, row, { timeZone: company(c).timeZone }));
+      return c.html(<HistoryList items={items} note={{ action, ...(problem ? { problem } : {}) }} />);
     },
   },
   {

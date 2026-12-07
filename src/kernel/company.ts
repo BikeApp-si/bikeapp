@@ -79,6 +79,20 @@ export function kernelSql(schema: string): string[] {
     `create table if not exists ${s}.plans (id uuid primary key default gen_random_uuid(), chat uuid not null references ${s}.chats (id), message uuid references ${s}.messages (id), version integer not null, draft jsonb not null, status text not null default 'waiting', app text, change_set uuid, created_at timestamptz not null, unique (chat, version))`,
     // Customize (F11): which app versions a change set made, so undoing it puts the earlier version back.
     `create table if not exists ${s}.app_changes (change_set uuid not null references ${s}.change_sets (id), app text not null references ${s}.apps (id), from_version integer not null, to_version integer not null, primary key (change_set, app))`,
+    // The Inbox: when each person last opened Updates; what came after is new (inbox.ts).
+    `create table if not exists ${s}.inbox_seen (person uuid primary key references ${s}.people (id), seen_at timestamptz not null)`,
+    // Notes on a row (F12): fixed once posted (notes.ts).
+    `create table if not exists ${s}.notes (id uuid primary key default gen_random_uuid(), seq bigint generated always as identity, app text not null, sheet text not null, row_id uuid not null, author uuid not null references ${s}.people (id), text text not null, at timestamptz not null)`,
+    `create index if not exists notes_row on ${s}.notes (row_id, seq)`,
+    `create or replace trigger notes_only_added before update or delete on ${s}.notes for each row execute function ${s}.only_added()`,
+    // The Ontology (4e): every version prompt 6 wrote, with the app versions it read; the newest is current. Only added.
+    `create table if not exists ${s}.ontology_versions (version integer primary key, input_hash text not null, written jsonb not null, read jsonb not null, written_at timestamptz not null, written_by uuid references ${s}.people (id))`,
+    `create or replace trigger ontology_versions_only_added before update or delete on ${s}.ontology_versions for each row execute function ${s}.only_added()`,
+    // People (7f, 7g): their title, team and start date; the manager an import named who wasn't in People (people.ts).
+    `alter table ${s}.people add column if not exists title text, add column if not exists team text, add column if not exists start_date date, add column if not exists no_manager text, add column if not exists setup_role text`,
+    // Settings (9b, M26): the company's website, address and how it writes money, numbers and dates; its logo (settings.ts).
+    `alter table ${s}.company add column if not exists website text, add column if not exists street text, add column if not exists city text, add column if not exists address_region text, add column if not exists country text, add column if not exists currency text, add column if not exists number_grouping text, add column if not exists date_style text, add column if not exists fiscal_year_start integer`,
+    `create table if not exists ${s}.company_logo (one boolean primary key default true check (one), name text not null, mime text not null, bytes bytea not null, updated_at timestamptz not null, updated_by uuid references ${s}.people (id))`,
     `create or replace trigger change_sets_only_added before update or delete on ${s}.change_sets for each row execute function ${s}.only_added()`,
     `create or replace trigger changes_only_added before update or delete on ${s}.changes for each row execute function ${s}.only_added()`,
   ];

@@ -318,3 +318,17 @@ export function CommandBar() {
   );
 }
 
+
+// The quiet segmented control (To do | Waiting on others | Updates, Ontology | Company rules): 28 px on a grey track,
+// the active one white, no blue. Each segment is a link, so the choice is in the address.
+export function Segmented({ items, label }: { items: { label: Child; href: string; active: boolean }[]; label: string }) {
+  return (
+    <nav aria-label={label} class="inline-flex shrink-0 gap-0.5 rounded-[8px] bg-fill p-0.5">
+      {items.map((it) => (
+        <a href={it.href} {...(it.active ? { "aria-current": "page" } : {})} class={cn("inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2.5 text-[14.5px]", it.active ? "bg-white font-medium text-ink shadow-[0_1px_2px_rgba(15,23,43,.08)]" : "text-muted hover:text-ink")}>
+          {it.label}
+        </a>
+      ))}
+    </nav>
+  );
+}

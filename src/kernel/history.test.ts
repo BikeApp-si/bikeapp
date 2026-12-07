@@ -5,11 +5,13 @@ import { connect } from "../db.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { installApp, setupCompany } from "./company.ts";
 import { rowHistory } from "./history.ts";
+import { addNote } from "./notes.ts";
 import { asPerson } from "./reads.ts";
+import { readCall } from "./waiting.ts";
 import { write, type Ctx } from "./write.ts";
 
 // A row's own History (Bike 1's M22, F10): its changes, newest first, only for people who may see the row; a rule's
-// sentence for admins, only its changes of this row for others. (Notes come with the record's notes, F12.)
+// sentence for admins, only its changes of this row for others; its notes among them (F12).
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 afterAll(() => sql.end());
 
@@ -46,14 +48,16 @@ beforeAll(async () => {
   northwind = (await write(sql, as(WADE, 1), [{ kind: "add", app: "contracts", sheet: "contracts", values: { customer: "Northwind", value: 3_600_000, owner: RITA } }])).rows[0]!;
   await write(sql, as(WADE, 2), [{ kind: "change", app: "contracts", sheet: "contracts", row: northwind, values: { value: 3_840_000 } }]);
   await write(sql, as(RITA, 3), [{ kind: "move", app: "contracts", sheet: "contracts", row: northwind, step: "signed" }]);
+  await sql.begin(async (tx) => addNote({ ...(await readCall(tx, COMPANY, RITA, "2026-10-27")), ctx: { ...as(RITA, 3), now: new Date(Date.UTC(2026, 9, 27, 15, 3, 30)) } }, northwind, "Called Dana, they want the same price."));
 });
 
 const historyOf = (person: string, row: string) => asPerson(sql, COMPANY, person, new Date(Date.UTC(2026, 9, 27, 16)), (call) => rowHistory(call, row, { timeZone: "UTC" }));
 
 describe("a row's History", () => {
-  it("for an admin: the rule, the move, the change and the creation, newest first", async () => {
+  it("for an admin: the note, the rule, the move, the change and the creation, newest first", async () => {
     const h = await historyOf(WADE, northwind);
     expect(h.map((i) => [i.who, i.text])).toEqual([
+      ["Rita Gomez", "Called Dana, they want the same price."],
       ["A rule", "“When a contract is signed, move it on to Active.”: moved Signed → Active"],
       ["Rita Gomez", "Moved from Draft to Signed"],
       ["Wade Admin", "Value a year $36,000 → $38,400"],
@@ -64,7 +68,7 @@ describe("a row's History", () => {
 
   it("for the owner: the rule's move of this row, not its sentence", async () => {
     const h = await historyOf(RITA, northwind);
-    expect(h[0]).toMatchObject({ who: "A rule", text: "Moved from Signed to Active" });
+    expect(h[1]).toMatchObject({ who: "A rule", text: "Moved from Signed to Active" });
   });
 
   it("a bulk change is on each row it changed", async () => {

@@ -286,8 +286,16 @@ export function RelatedTable({ rel }: { rel: Related }) {
   );
 }
 
-export function HistoryList({ items }: { items: Awaited<ReturnType<typeof rowHistory>> }) {
+export function HistoryList({ items, note }: { items: Awaited<ReturnType<typeof rowHistory>>; note?: { action: string; problem?: string } }) {
   return (
+    <>
+    {note ? (
+      <form class="flex flex-col gap-1.5 px-5 pt-4" hx-post={note.action} hx-target="#panel-body">
+        <textarea name="text" rows={2} aria-label="Add a note" placeholder="Add a note" class="w-full resize-y rounded-[6px] border border-line px-2.5 py-2 text-[14.5px] outline-none focus:border-primary" />
+        {note.problem ? <span class="text-[13.5px] text-[#B42318]">{note.problem}</span> : null}
+        <button type="submit" class="self-end h-8 cursor-pointer rounded-[6px] bg-primary px-3 text-[14.5px] font-medium text-white hover:bg-primary-hover">Post note</button>
+      </form>
+    ) : null}
     <ol class="m-0 flex list-none flex-col p-3">
       {items.map((i) => (
         <li class="flex gap-3 border-b border-fill px-2 py-2 text-[14.5px] last:border-b-0">
@@ -298,6 +306,7 @@ export function HistoryList({ items }: { items: Awaited<ReturnType<typeof rowHis
         </li>
       ))}
     </ol>
+    </>
   );
 }
 
