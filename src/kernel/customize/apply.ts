@@ -23,6 +23,7 @@ import { applyChanges, ChangeError, type Change } from "./changes.ts";
 import { checkCustomize, sheetKey, stepKey } from "./check.ts";
 import { movesOf, type Move } from "./link-instead.ts";
 import { applyMoves, planMove, type MovePlan, type World } from "./move.ts";
+import { impactOf, type Impact } from "./impact.ts";
 import { accessLines } from "./sheet-access.ts";
 
 export type Edit = { before: CapabilityFile; after: CapabilityFile; changes: string[] };
@@ -137,7 +138,8 @@ function worldOf(apps: App[], edits: Edits, company: string): World {
 }
 const movesIn = (edits: Edits) => [...edits].flatMap(([id, e]) => movesOf(id, e.before, e.after));
 
-export type Preview = { problems: string[]; version: number; moves: MovePlan[]; access: string[]; before: CapabilityFile; after: CapabilityFile };
+// impact: what the change does to today's rows, from the kernel (null when the change has problems).
+export type Preview = { problems: string[]; version: number; moves: MovePlan[]; access: string[]; impact: Impact | null; before: CapabilityFile; after: CapabilityFile };
 
 class Rollback extends Error {}
 
@@ -152,8 +154,10 @@ export async function previewCustomize(sql: postgres.Sql, ctx: Ctx, appRef: stri
       const main = edits.get(app.id)!;
       const problems = await customizeProblems(tx, ctx.company, edits, ctx.today);
       const base = { version: app.version + 1, access: accessLines(main.before, main.after), before: main.before, after: main.after };
-      if (problems.length) return void (out = { problems, moves: [], ...base });
+      if (problems.length) return void (out = { problems, moves: [], impact: null, ...base });
       const apps = await appsOf(tx, ctx.company);
+      const setup = await loadSetup(tx, ctx.company, ctx.today);
+      const impact = await impactOf({ tx, setup, ctx, changes: [], roles: new Map(), deleting: new Set(), going: new Set(), ...notRunning() }, app.id, main.before, main.after);
       const world = worldOf(apps, edits, ctx.company);
       const moves: MovePlan[] = [];
       for (const m of movesIn(edits)) moves.push(await planMove(tx, world, m));
@@ -163,7 +167,7 @@ export async function previewCustomize(sql: postgres.Sql, ctx: Ctx, appRef: stri
         if (!(e instanceof KernelError)) throw e;
         if (!moves.some((m) => m.cantMap.length)) problems.push(...e.errors);
       }
-      out = { problems, moves, ...base };
+      out = { problems, moves, impact, ...base };
       throw new Rollback();
     })
     .catch((e) => {
@@ -193,8 +197,22 @@ async function run(tx: Tx, ctx: Ctx, mainId: string, edits: Edits, apps: App[], 
     versions.set(id, numbers[i]!);
     await tx.unsafe(`insert into ${S(ctx.company)}.app_changes (change_set, app, from_version, to_version) values ($1, $2, $3, $4)`, [changeSet, id, from, numbers[i]!]);
     await logEvent(tx, ctx.company, { at, who: ctx.person, agent: ctx.agent ?? null, app: id, event: "customize.saved", details: { version: numbers[i], changeSet, changes: edits.get(id)!.changes.join("; ") }, chat });
+    const e = edits.get(id)!;
+    for (const change of ruleChanges(e.before, e.after))
+      await logEvent(tx, ctx.company, { at, who: ctx.person, agent: ctx.agent ?? null, app: id, event: "rule.saved", details: { version: numbers[i], ...change }, chat });
   }
   return { changeSet, versions };
+}
+
+// What a new version does to the rules, as Bike 1's capabilities.ts says it: each one added, changed or removed, for
+// its own rule.saved entry.
+function ruleChanges(before: CapabilityFile, after: CapabilityFile): { rule: string; change: "added" | "changed" | "removed" }[] {
+  const was = new Map(before.rules.map((r) => [r.id, r]));
+  const now = new Set(after.rules.map((r) => r.id));
+  return [
+    ...after.rules.filter((r) => !was.has(r.id) || !sameJson(was.get(r.id), r)).map((r) => ({ rule: r.text, change: was.has(r.id) ? ("changed" as const) : ("added" as const) })),
+    ...before.rules.filter((r) => !now.has(r.id)).map((r) => ({ rule: r.text, change: "removed" as const })),
+  ];
 }
 
 // N1: on a sheet with no rows a question may change its type. Its column holds nothing, so it is dropped here and
@@ -216,8 +234,9 @@ async function clearRetyped(tx: Tx, company: string, apps: App[], given: App[]) 
   }
 }
 
-// A worked-out column new in this version is worked out on every row that's already there.
-async function fillNewComputed(call: Call, edits: Edits) {
+// A worked-out column new in this version is worked out on every row that's already there (Customize's Apply, and
+// a plan's Also changes).
+export async function fillNewComputed(call: Call, edits: ReadonlyMap<string, { before: CapabilityFile; after: CapabilityFile }>) {
   for (const [id, e] of edits) {
     const app = call.setup.apps.find((a) => a.id === id)!;
     for (const sheet of e.after.sheets) {

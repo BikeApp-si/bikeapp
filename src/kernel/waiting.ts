@@ -167,3 +167,26 @@ export async function reasonFor(sql: postgres.Sql, company: string, person: stri
     return `Waiting on you${because}.${ruleText}${emailed}`;
   });
 }
+
+// The rows of one sheet that wait on this person, as the table's Waiting on me shows them: its own rows, and the row
+// a wait on another sheet of the app links to (Tom, through his interview).
+export async function waitingRowIds(sql: postgres.Sql, company: string, person: string, app: string, sheetId: string, at = new Date()): Promise<string[]> {
+  return sql.begin(async (tx) => {
+    const call = await readCall(tx, company, person, await todayOf(tx, company, at));
+    const loaded = call.setup.apps.find((a) => a.id === app || a.key === app);
+    if (!loaded) return [];
+    const ids = new Set<string>();
+    for (const item of await itemsFor(call, person, loaded.id)) {
+      if (item.sheetId === sheetId) {
+        ids.add(item.rowId);
+        continue;
+      }
+      const sheet = loaded.file.sheets.find((s) => s.id === item.sheetId);
+      const link = sheet?.columns.find((c) => c.type === "link" && c.link && !c.link.capability && c.link.sheet === sheetId);
+      if (!sheet || !link) continue;
+      const to = (await tryLoad(call, loaded, sheet, item.rowId))?.data[link.id];
+      if (typeof to === "string") ids.add(to);
+    }
+    return [...ids];
+  });
+}

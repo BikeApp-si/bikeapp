@@ -97,5 +97,7 @@ function read(c: Column, v: unknown): unknown {
   if (["number", "money", "percent", "days"].includes(type)) return Number(v);
   if (type === "date" && v instanceof Date) return v.toISOString().slice(0, 10);
   if (type === "datetime" && v instanceof Date) return v.toISOString();
+  // A file is kept as JSON text: read back the id it was written as.
+  if (type === "file" && typeof v === "string" && v.startsWith('"')) return JSON.parse(v);
   return v;
 }

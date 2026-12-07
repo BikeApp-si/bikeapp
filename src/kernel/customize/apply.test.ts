@@ -9,6 +9,7 @@ import { undo, write, type Ctx } from "../write.ts";
 import { applyCustomize, previewCustomize } from "./apply.ts";
 import type { Change } from "./changes.ts";
 import { keptName, linkInstead, movesOf } from "./link-instead.ts";
+import { checkCustomize } from "./check.ts";
 
 // Customize's preview and Apply over real tables (Bike 1's apply, move and N1 tests): a typed customer turned into a
 // link to Customers, previewed with every row and refused while one can't be matched; applied as one change set
@@ -135,6 +136,22 @@ describe("Customer becomes a link to Customers", () => {
     expect(file!.file.sheets[0].titleColumn).toBe("customer");
     // The link held nothing once undone, so its column is gone; what was typed is as it was.
     expect((await rowsOf("contracts__contracts")).map((r) => ["customer_2" in r, r.customer])).toEqual([[false, "Northwind"], [false, "Acme Health"], [false, "Pinecone Labs"], [false, "Quill Media"]]);
+  });
+});
+
+// Bike 1's move test, on the kernel's check that both preview and Apply run: once moved, the kept column stays kept
+// and the link stays pointed where it is.
+describe("Customer contracts: Customer becomes a link to Customers", () => {
+  it("never lets a later change drop the kept column or point the link elsewhere", () => {
+    const moved = linkInstead(contracts(), { sheet: "contracts", column: "customer", to: { capability: "customers", sheet: "customers" } });
+    const before = new Map([["contracts", moved], ["customers", customersFile(WADE)]]);
+    const problems = (after: CapabilityFile) => checkCustomize(before, new Map([["contracts", after]]), new Set([WADE]), new Map()).join(" ");
+    const dropped = structuredClone(moved);
+    delete dropped.sheets[0]!.columns.find((c) => c.id === "customer")!.replacedBy;
+    expect(problems(dropped)).toContain("Customer, as typed is kept from before and stays as it is.");
+    const elsewhere = structuredClone(moved);
+    elsewhere.sheets[0]!.columns.find((c) => c.id === moved.sheets[0]!.titleColumn)!.link = { sheet: "renewals" };
+    expect(problems(elsewhere)).toContain("would point somewhere else");
   });
 });
 

@@ -1,4 +1,3 @@
 {
-  "ca3dc2ae-45a8-49ba-906a-c9d64c6045fe.jsonl #12": "Bike 1's saveDocument refuses a line given with another document's id. Freewheel has no save-a-document call yet (the record panel's save comes with F10): a change to a line never moves it to another document, so the replay's translation can't ask for the move. Port the refusal with that call in F10.",
   "932a4963-52d9-430d-b488-c629d6114294.jsonl #7": "Plan was turned from text into a choice, a data move, so Bike 1 keeps the old values in a read-only Plan (plan_2). Freewheel's data moves come with F11."
 }

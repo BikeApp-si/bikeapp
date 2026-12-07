@@ -10,6 +10,10 @@ import type { ReportQuery } from "../kernel/report/schema.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { BY_TEAM, ID, REPORT_ASKED, seedReportHistory, STEP11 } from "../../test/report-history.ts";
 import { answerReport } from "./report.ts";
+import { sendCustomize } from "./customize.ts";
+import { registerChatJobs } from "./jobs.ts";
+import { send } from "./send.ts";
+import { runQueued } from "../jobs/run.ts";
 
 // Reports and hidden apps, from Bike 1's tests/access/chat-context.test.ts (the report's part) and ai-output.test.ts
 // (prompt 7). On Fernwood, Customer contracts is Wade's (6b): Lena, an admin, isn't in its roles. What the report
@@ -39,6 +43,7 @@ beforeAll(async () => {
   vi.stubEnv("AI_MODEL_LARGE", "claude-opus-5-5");
   vi.stubEnv("AI_MODEL_SMALL", "claude-haiku-5-5");
   await seedReportHistory(sql, C);
+  registerChatJobs(sql);
   useProvider({
     call: async (req) => {
       sent.push(req);
@@ -58,6 +63,18 @@ describe("what Lena's chats can reach", () => {
     expect([...(await asPerson(sql, C, ID.wade, REPORT_ASKED, visibleFiles)).values()].map((a) => a.file.name)).toContain("Customer contracts");
   });
 
+  it("a plan's prompt, sent for her, says nothing of it", async () => {
+    sent.length = 0;
+    answer = { type: "clarify", lead: "One question.", brief: null, left_out: null, question: { text: "Which one?", options: ["A", "B"] }, capability: null, rule_requests: [], rules_from: null, suggested_connections: [], also_changes: [], experience: null, flags: [] };
+    const text = "Track our customer contracts and who owns Northwind.";
+    await sql.begin((tx) => send(tx, as(ID.lena), null, text, []));
+    await runQueued(sql, C);
+    const designer = sent.find((r) => r.prompt.startsWith("capability-designer"))!;
+    // Her own words are there; nothing Bike holds about the app is.
+    const without = JSON.stringify([designer.context, designer.message]).replaceAll(text, "");
+    for (const s of HIDDEN) expect(without).not.toContain(s);
+  });
+
   it("a report can't name it, and the report prompt's facts leave it out", async () => {
     const q: ReportQuery = { ...BY_TEAM, from: [{ capability: "Customer contracts", sheet: "Contracts", as: null }], join: [], where: null, groupBy: [], measures: [{ fn: "count", source: "Contracts", column: null, where: null, as: "Contracts", hidden: false }], computed: [], orderBy: [] };
     expect(checkQuery(q, await asPerson(sql, C, ID.lena, REPORT_ASKED, visibleFiles))).toContain("There is no app “Customer contracts” you can see.");
@@ -69,6 +86,11 @@ describe("what Lena's chats can reach", () => {
     await home(ID.lena, STEP11.byTeam);
     const writer = sent.find((r) => r.prompt === "report-writer@3")!;
     for (const s of HIDDEN) expect(JSON.stringify([writer.context, writer.message])).not.toContain(s);
+  });
+
+  it("she can't customize it", async () => {
+    const contracts = [...(await asPerson(sql, C, ID.wade, REPORT_ASKED, visibleFiles)).values()].find((a) => a.file.name === "Customer contracts")!.id;
+    await expect(sendCustomize(sql, as(ID.lena), contracts, "Add a column.")).rejects.toThrow("That app doesn't exist.");
   });
 });
 

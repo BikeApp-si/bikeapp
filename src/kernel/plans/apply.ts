@@ -6,17 +6,19 @@ import type postgres from "postgres";
 import type { CapabilityFile } from "../../appfile/file.ts";
 import { sameJson } from "../../lib/same-json.ts";
 import { schemaFor } from "../../tables/apply.ts";
+import { isStored } from "../../tables/compile.ts";
 import { q } from "../../tables/ddl.ts";
 import { notRunning, type Call, type Ctx } from "../call.ts";
 import { installAppsIn, KernelError } from "../company.ts";
 import { notAdditive } from "../customize/additive.ts";
+import { fillNewComputed } from "../customize/apply.ts";
 import { movesOf, type Move } from "../customize/link-instead.ts";
 import { applyMoves } from "../customize/move.ts";
 import { newId as idFrom } from "../customize/names.ts";
 import { logEvent } from "../events.ts";
 import { appsFor } from "../reads.ts";
-import { loadSetup } from "../setup.ts";
-import { importIn, record, type ImportRow } from "../write.ts";
+import { fromColumns, loadSetup, tableOf } from "../setup.ts";
+import { importIn, recompute, record, type ImportRow } from "../write.ts";
 import type { CheckedPlan } from "./plan.ts";
 
 export type Apply = {
@@ -76,11 +78,22 @@ export async function applyPlan(tx: postgres.TransactionSql, ctx: Ctx, a: Apply)
   const fresh = await loadSetup(tx, ctx.company, ctx.today);
   const work: Call = { tx, setup: fresh, ctx, changes: [], roles: new Map(), deleting: new Set(), going: new Set(), ...notRunning() };
   if (moves.length) await applyMoves(work, { before, after, keys: new Map([...setup.apps.map((x) => [x.id, x.key] as const), [a.newId, key]]), company: ctx.company }, moves);
+  await fillNewComputed(work, plan.edited);
+  // Rows a data move adds to the new app (Customers from the names typed on contracts) get their totals too.
+  const made = fresh.apps.find((x) => x.id === a.newId)!;
+  for (const sheet of made.file.sheets)
+    if (moves.length && sheet.columns.some((c) => isStored(sheet, c)))
+      for (const r of await tx.unsafe(`select * from ${tableOf(fresh, made, sheet)} order by __seq`)) await recompute(work, made, sheet, String(r.__id), fromColumns(sheet, r));
 
   // The change set: the rows a file brings come in as the import's own; with none, the change is the apps alone.
   let changeSet: string | null = null;
   // F16 build: a build's rows come in as they were in the old system, starting no rules (history).
-  for (const im of a.imports ?? []) if (im.rows.length) changeSet = (await importIn(tx, ctx, a.newId, im.sheetId, im.rows, { history: a.source === "build" })).changeSet;
+  const imported: { fileName: string; rows: number; changeSet: string }[] = [];
+  for (const im of a.imports ?? [])
+    if (im.rows.length) {
+      changeSet = (await importIn(tx, ctx, a.newId, im.sheetId, im.rows, { history: a.source === "build" })).changeSet;
+      imported.push({ fileName: im.fileName, rows: im.rows.length, changeSet });
+    }
   if (moves.length || !changeSet) changeSet = await record(work, null);
 
   for (const [i, g] of given.entries()) {
@@ -93,6 +106,8 @@ export async function applyPlan(tx: postgres.TransactionSql, ctx: Ctx, a: Apply)
       await logEvent(tx, ctx.company, { at, who: ctx.person, app: g.id, event: "capability.created", details: { version: numbers[i], changeSet, name: plan.file.name, source: a.source ?? "plan" }, chat: a.chatId });
     }
   }
+  // Each file's rows, as the Audit log's own entry pointing to the change set and the chat (Bike 1's import.done).
+  for (const im of imported) await logEvent(tx, ctx.company, { at, who: ctx.person, app: a.newId, event: "import.done", details: { file: im.fileName, rows: im.rows, changeSet: im.changeSet }, chat: a.chatId });
   // "I'll email you when it's ready" (5h): sent once this commits.
   if (a.email !== false)
     await tx.unsafe(`insert into ${S(ctx.company)}.outbox (person, kind, payload, created_at) values ($1, 'ready', $2, $3)`, [ctx.person, tx.json({ app: key, appName: plan.file.name } as never), at.toISOString()]);

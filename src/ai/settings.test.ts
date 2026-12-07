@@ -1,10 +1,10 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { connect } from "../db.ts";
 import { setupCompany } from "../kernel/company.ts";
 import { eventsOf } from "../kernel/events.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { openAi, useAiEdition } from "./edition.ts";
-import { aiCap, aiKey, aiKeyView, hasModel, removeAiKey, setAiCap, setAiKey } from "./settings.ts";
+import { aiCap, aiKey, aiKeyView, hasModel, KEY_REFUSED, removeAiKey, setAiCap, setAiKey } from "./settings.ts";
 
 // Settings › AI in the kernel (Bike 1's O3): the company's own key, checked with Anthropic before it is kept, kept
 // sealed and never shown back; the monthly cap. Admins only; each change in the Audit log with only the last four.
@@ -81,5 +81,74 @@ describe("the company's AI key and cap", () => {
     useAiEdition({ ...openAi, ownKey: false });
     await expect(setAiCap(sql, CO, ADA, 10)).rejects.toThrow("AI settings are for a company’s own Bike.");
     await expect(setAiKey(sql, CO, ADA, KEY, ok)).rejects.toThrow("AI settings are for a company’s own Bike.");
+  });
+});
+
+// Bike 1's server/kernel/instance-settings.test.ts, under its own names: the settings are per company here (§9j F16
+// default 1), so this company's row is cleared between cases instead of the one Bike's.
+const BIKE1_CO = "t-ai-settings-bike1";
+const clear = () => sql.unsafe(`delete from "${schemaFor(BIKE1_CO)}".ai_settings`);
+const lastEvent = async (event: string) => (await eventsOf(sql, BIKE1_CO, { event: [event] })).at(-1);
+const env = (key?: string) => ({ AI_PROVIDER: "anthropic", ...(key ? { ANTHROPIC_API_KEY: key } : {}) });
+
+describe("the AI key", () => {
+  beforeAll(async () => {
+    await sql.unsafe(`drop schema if exists "${schemaFor(BIKE1_CO)}" cascade`);
+    await setupCompany(sql, BIKE1_CO, [
+      { id: ADA, name: "Ada Admin", email: "ada@k.example", admin: true },
+      { id: MAYA, name: "Maya Chen", email: "maya@k.example" },
+    ]);
+  });
+  beforeEach(clear);
+
+  it("is the one set here, else .env's, else none", async () => {
+    expect(await aiKey(sql, BIKE1_CO, env())).toBeNull();
+    expect(await hasModel(sql, BIKE1_CO, env())).toBe(false);
+    expect(await aiKey(sql, BIKE1_CO, env("sk-ant-from-env-1234"))).toEqual({ key: "sk-ant-from-env-1234", source: "env", last4: "1234" });
+    await setAiKey(sql, BIKE1_CO, ADA, ` ${KEY} `, ok);
+    expect(await aiKey(sql, BIKE1_CO, env("sk-ant-from-env-1234"))).toEqual({ key: KEY, source: "settings", last4: "4f2a" });
+    expect(await hasModel(sql, BIKE1_CO, env())).toBe(true);
+    expect(await aiKeyView(sql, BIKE1_CO, env())).toEqual({ source: "settings", last4: "4f2a", broken: false, cap: null });
+    // Stored sealed, never as written.
+    const [row] = await sql.unsafe<{ key_sealed: string; key_last4: string }[]>(`select key_sealed, key_last4 from "${schemaFor(BIKE1_CO)}".ai_settings`);
+    expect(row!.key_sealed).not.toContain("sk-ant");
+    expect(row!.key_last4).toBe("4f2a");
+    // The Audit log has its last four characters only.
+    expect((await lastEvent("ai.key_set"))?.details).toEqual({ key: "…4f2a" });
+    await removeAiKey(sql, BIKE1_CO, ADA);
+    expect(await aiKey(sql, BIKE1_CO, env())).toBeNull();
+    expect((await lastEvent("ai.key_removed"))?.details).toEqual({ key: "…4f2a" });
+  });
+
+  it("is saved only when Anthropic accepts it, and only by an admin", async () => {
+    await expect(setAiKey(sql, BIKE1_CO, ADA, "not-a-key", ok)).rejects.toThrow("starts with sk-ant-");
+    await expect(setAiKey(sql, BIKE1_CO, ADA, KEY, async () => "refused")).rejects.toThrow(KEY_REFUSED.refused);
+    await expect(setAiKey(sql, BIKE1_CO, ADA, KEY, async () => "unreachable")).rejects.toThrow(KEY_REFUSED.unreachable);
+    await expect(setAiKey(sql, BIKE1_CO, MAYA, KEY, ok)).rejects.toThrow("Only admins");
+    await expect(setAiCap(sql, BIKE1_CO, MAYA, 10)).rejects.toThrow("Only admins");
+    expect(await aiKey(sql, BIKE1_CO, env())).toBeNull();
+  });
+
+  it("is .env's only on the hosted service, which has no AI settings", async () => {
+    useAiEdition({ ...openAi, ownKey: false });
+    await expect(setAiKey(sql, BIKE1_CO, ADA, KEY, ok)).rejects.toThrow("company’s own Bike");
+    expect(await aiKey(sql, BIKE1_CO, env("sk-ant-from-env-1234"))).toMatchObject({ source: "env" });
+    expect(await aiCap(sql, BIKE1_CO)).toBeNull();
+  });
+});
+
+describe("the monthly cap", () => {
+  beforeEach(clear);
+
+  it("is set, changed and removed, in dollars, with Audit entries", async () => {
+    await setAiCap(sql, BIKE1_CO, ADA, 50);
+    expect(await aiCap(sql, BIKE1_CO)).toBe(50);
+    expect((await lastEvent("ai.cap_changed"))?.details).toEqual({ from: null, to: 50 });
+    await setAiCap(sql, BIKE1_CO, ADA, 12.345);
+    expect(await aiCap(sql, BIKE1_CO)).toBe(12.35);
+    await setAiCap(sql, BIKE1_CO, ADA, null);
+    expect(await aiCap(sql, BIKE1_CO)).toBeNull();
+    await expect(setAiCap(sql, BIKE1_CO, ADA, 0)).rejects.toThrow("above 0");
+    await expect(setAiCap(sql, BIKE1_CO, ADA, -5)).rejects.toThrow("above 0");
   });
 });

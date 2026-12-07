@@ -14,14 +14,15 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const BUTTON = "inline-flex h-8 cursor-pointer items-center rounded-[8px] border border-line bg-white px-3 text-[14.5px] hover:bg-page";
 const PRIMARY = "inline-flex h-8 cursor-pointer items-center rounded-[8px] bg-primary px-3 text-[14.5px] text-white hover:bg-primary-hover";
 
-function Status({ part }: { part: Extract<Part, { kind: "status" }> }) {
+// Work in progress shows: the Doing icon turns; Done stays still.
+export function Status({ part }: { part: Extract<Part, { kind: "status" }> }) {
   const mark = { done: "circle-check", doing: "loader-circle", next: "circle", failed: "circle-x", waiting: "circle-pause" } as const;
   return (
     <div class="rounded-[10px] border border-line bg-white">
       <div class="border-b border-line px-3 py-2 text-[13.5px] text-muted">{part.head} · Status</div>
       {part.rows.map((r) => (
         <div class="flex items-center gap-2.5 border-b border-line px-3 py-2 text-[14.5px] last:border-b-0">
-          <Icon name={mark[r.state]} size={16} color={r.state === "done" ? "#16A34A" : r.state === "failed" ? "#DC2626" : "#90A1B9"} />
+          <Icon name={mark[r.state]} size={16} {...(r.state === "doing" ? { class: "animate-spin" } : {})} color={r.state === "done" ? "#16A34A" : r.state === "failed" ? "#DC2626" : "#90A1B9"} />
           <span class={cn("flex-1", r.state === "next" && "text-muted")}>{r.label}</span>
           {r.count ? <span class="text-muted">{r.count}</span> : null}
         </div>

@@ -66,31 +66,9 @@ export function quickColumns(sheet: Sheet): Column[] {
 const inPlace = (sheet: Sheet, c: Column, data: Record<string, unknown>, today: string) =>
   c.id !== sheet.titleColumn && c.type !== "computed" && c.type !== "step" && c.type !== "file" && c.type !== "money_range" && !c.replacedBy && !keptByKernel(sheet, c.id) && shown(c, data, today);
 
-// The names a row's values read as: people, steps, and the rows its links point at.
-export async function namesFor(call: Call, app: LoadedApp, sheet: Sheet) {
-  const linked = new Map<string, string>();
-  return {
-    names: {
-      person: (id: string) => call.setup.people.get(id)?.name,
-      step: (id: string) => sheet.steps?.find((s) => s.id === id)?.name,
-      row: (id: string) => linked.get(id),
-      file: () => "File",
-    },
-    // Links are read ahead of drawing, since a linked row's title is read from the database.
-    async load(rows: Row[]) {
-      for (const c of sheet.columns.filter((x) => x.type === "link")) {
-        const t = linkTarget(call, app, c);
-        if (!t) continue;
-        for (const r of rows) {
-          const id = r.data[c.id];
-          if (typeof id !== "string" || linked.has(id)) continue;
-          const found = await tryLoad(call, t.app, t.sheet, id);
-          linked.set(id, found ? await titleOf(call, t.app, t.sheet, found.data) : "");
-        }
-      }
-    },
-  };
-}
+// The names a row's values read as (the kernel's, shared with the export).
+import { namesFor } from "../../kernel/names.ts";
+export { namesFor };
 
 export async function viewRow(call: Call, app: LoadedApp, sheet: Sheet, row: Row, names: Awaited<ReturnType<typeof namesFor>>["names"], f: Formats = US): Promise<ViewRow> {
   const canEdit = await may(call, app, sheet, "edit", row);

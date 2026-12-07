@@ -392,7 +392,21 @@ function DraftExtras({ draft }: { draft: Partial<CustomizeDraft> }) {
   const r = draft.rule;
   return (
     <>
-      {r ? (
+      {r?.repeats ? (
+        // M32 (m32-a): a repeating rule: when, the next date, the row it adds, and the dates it would have added.
+        <>
+          <Table head={["When", "Then"]} rows={[[r.when, r.then]]} />
+          <p class="m-0">
+            {r.repeats.next ? `Checked once a day; the next one is added on ${r.repeats.next}. Each one reads:` : "Its last date has passed, so it won't add any. Each one would read:"}
+          </p>
+          <Table head={r.repeats.columns} rows={[r.repeats.values.map((v) => v.text)]} />
+          <p class="m-0">
+            {r.repeats.past
+              ? `On your last 90 days it would have added ${r.repeats.past} ${r.repeats.past === 1 ? r.rows.one : r.rows.many}: ${r.repeats.pastWords}. Nothing is added for those.`
+              : "On your last 90 days it wouldn't have added any."}
+          </p>
+        </>
+      ) : r ? (
         <>
           <Table head={["When", "Then"]} rows={[[r.when, r.then]]} />
           <p class="m-0">

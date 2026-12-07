@@ -8,10 +8,10 @@ const shapes = icons as unknown as Record<string, Node>;
 
 const pascal = (name: string) => name.replace(/(^|-)([a-z0-9])/g, (_, __, c: string) => c.toUpperCase());
 
-export function Icon({ name, size = 16, color = "currentColor", strokeWidth = 1.8, label }: { name: string; size?: number; color?: string; strokeWidth?: number; label?: string }) {
+export function Icon({ name, size = 16, color = "currentColor", strokeWidth = 1.8, label, class: cls }: { name: string; size?: number; color?: string; strokeWidth?: number; label?: string; class?: string }) {
   const node = shapes[pascal(name)] ?? shapes.LayoutGrid!;
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} stroke-width={strokeWidth} stroke-linecap="round" stroke-linejoin="round" {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": "true" })}>
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} stroke-width={strokeWidth} stroke-linecap="round" stroke-linejoin="round" {...(cls ? { class: cls } : {})} {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": "true" })}>
       {node.map(([tag, attrs]) => {
         const El = tag as "path";
         return <El {...(attrs as Record<string, string>)} />;

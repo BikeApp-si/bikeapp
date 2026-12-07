@@ -131,6 +131,13 @@ export function kernelSql(schema: string): string[] {
     `create table if not exists ${s}.customize_suggestions (app text not null references ${s}.apps (id) on delete cascade, version integer not null, items jsonb not null, created_at timestamptz not null, primary key (app, version))`,
     // F16 · ontology: the coherence check's one current result, and the hash of the app texts it read (kernel/coherence.ts).
     `create table if not exists ${s}.coherence (one boolean primary key default true check (one), input_hash text not null, items jsonb not null, checked_at timestamptz not null)`,
+    // As Bike 1's locks (0023): chats and their messages and plans are never deleted; a job is marked, never changed in
+    // what it does or removed.
+    `create or replace function ${s}.kept() returns trigger language plpgsql as $$ begin raise exception 'This is kept as it was written.'; end $$`,
+    `create or replace trigger chats_kept before delete on ${s}.chats for each row execute function ${s}.kept()`,
+    `create or replace trigger messages_kept before delete on ${s}.messages for each row execute function ${s}.kept()`,
+    `create or replace trigger plans_kept before delete on ${s}.plans for each row execute function ${s}.kept()`,
+    `create or replace trigger jobs_kept before delete or update of kind, payload on ${s}.jobs for each row execute function ${s}.kept()`,
   ];
 }
 

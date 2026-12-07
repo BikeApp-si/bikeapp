@@ -25,6 +25,17 @@ export const started = (sheet: Sheet, data: Data, today: string) => {
   return !!from && from <= today;
 };
 
+// A row as the table reads it: in force today, still to come, or over.
+export type DatedState = "now" | "later" | "past";
+export function datedState(sheet: Sheet, data: Data, today: string): DatedState | undefined {
+  const d = datedOf(sheet);
+  if (!d) return undefined;
+  const from = asDate(data[d.from]);
+  const until = asDate(data[d.until]);
+  if (!from || from > today) return "later";
+  return until && until < today ? "past" : "now";
+}
+
 export function refuseInForce(call: Call, sheet: Sheet, data: Data) {
   if (datedOf(sheet) && started(sheet, data, call.setup.today)) throw new KernelError(keptInForce(sheet));
 }

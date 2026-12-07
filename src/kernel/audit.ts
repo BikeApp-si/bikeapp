@@ -3,14 +3,14 @@
 // one per rule that ran in it), and the events table says the rest (a sign-in, a report run, a Customize change).
 // Newest first, in the order things happened; searchable, filtered by app and person, and downloaded as CSV. A change
 // set's entry carries its id, so the page offers Undo through the kernel's own undo.
-import type { Sheet } from "../appfile/file.ts";
+import { ledgerOf, type Sheet } from "../appfile/file.ts";
 import { detailsText } from "../lib/audit-text.ts";
 import { toCsv } from "../lib/csv.ts";
 import { formatUtc } from "../lib/format.ts";
 import { titleOf, type Call, type Data } from "./call.ts";
 import { KernelError } from "./company.ts";
 import { q } from "../tables/ddl.ts";
-import type { LoadedApp } from "./setup.ts";
+import { fromColumns, tableOf, type LoadedApp } from "./setup.ts";
 
 export type AuditFilter = { search?: string; app?: string; who?: string };
 export type AuditEntry = {
@@ -64,7 +64,14 @@ async function rowEntry(call: Call, app: LoadedApp, sheet: Sheet, list: ChangeRo
   const first = list[0]!;
   const last = list.at(-1)!;
   const base = { sheet: sheet.name, row: await title(last) };
-  if (list.some((c) => c.op === "add")) return { event: "row.created", details: base };
+  if (list.some((c) => c.op === "add")) {
+    // A ledger's reversal (Bike 1's M29): the entry it reverses, and the entry that does.
+    const reverses = ledgerOf(sheet)?.reverses;
+    const of = reverses ? (last.after as Data | null)?.[reverses] : null;
+    if (typeof of !== "string") return { event: "row.created", details: base };
+    const [r] = await call.tx.unsafe(`select * from ${tableOf(call.setup, app, sheet)} where __id = $1`, [of]);
+    return { event: "row.reversed", details: { sheet: sheet.name, row: r ? await titleOf(call, app, sheet, fromColumns(sheet, r)) : base.row, by: base.row } };
+  }
   if (list.some((c) => c.op === "delete")) return { event: "row.deleted", details: base };
   const before = first.before ?? {};
   const after = last.after ?? {};
@@ -99,7 +106,9 @@ async function entriesOf(call: Call, limit: number): Promise<AuditEntry[]> {
   const chats = new Set((await call.tx.unsafe<{ id: string }[]>(`select id from ${s}.chats where author = $1`, [call.ctx.person])).map((c) => c.id));
   const agents = new Map((await call.tx.unsafe<{ id: string; name: string }[]>(`select id::text, name from ${s}.agents`)).map((a) => [a.id, a.name]));
   const email = (id: string | null) => (id ? (call.setup.people.get(id)?.email ?? "Someone") : "Bike");
-  const appName = (id: string | null) => (id ? (call.setup.apps.find((a) => a.id === id)?.file.name ?? id) : null);
+  // A change names its app by key, a rule run and an event by id.
+  const appBy = (ref: string | null) => (ref ? call.setup.apps.find((a) => a.id === ref || a.key === ref) : undefined);
+  const appName = (ref: string | null) => (ref ? (appBy(ref)?.file.name ?? ref) : null);
   const via = (agent: string | null) => (agent ? { via: `via ${agents.get(agent) ?? "an agent"}` } : {});
 
   type Placed = AuditEntry & { order: [number, number] }; // time, then the record's own order
@@ -109,19 +118,19 @@ async function entriesOf(call: Call, limit: number): Promise<AuditEntry[]> {
     const at = new Date(set.at);
     if (set.customize) continue; // its customize.saved event says it, with the change set to undo
     if (set.undoes) {
-      out.push({ at, who: email(set.who), app: appName(mine[0]?.app ?? null), appId: mine[0]?.app ?? null, event: "change.undone", details: { undid: rowCount(new Set(mine.map((c) => c.row_id)).size), ...via(set.agent) }, text: "", changeSet: null, undone: false, chat: null, order: [at.getTime(), Number(set.seq) * 2] });
+      out.push({ at, who: email(set.who), app: appName(mine[0]?.app ?? null), appId: appBy(mine[0]?.app ?? null)?.id ?? mine[0]?.app ?? null, event: "change.undone", details: { undid: rowCount(new Set(mine.map((c) => c.row_id)).size), ...via(set.agent) }, text: "", changeSet: null, undone: false, chat: null, order: [at.getTime(), Number(set.seq) * 2] });
       continue;
     }
     const groups = new Map<string, ChangeRow[]>();
     for (const c of mine) {
-      const rule = c.by_rule ? (runs.find((r) => r.change_set === set.id && r.app === c.app && r.row_id === c.row_id)?.rule ?? runs.find((r) => r.change_set === set.id)?.rule ?? "rule") : null;
+      const rule = c.by_rule ? (runs.find((r) => r.change_set === set.id && r.app === appBy(c.app)?.id && r.row_id === c.row_id)?.rule ?? runs.find((r) => r.change_set === set.id)?.rule ?? "rule") : null;
       const key = `${rule ?? ""}\u0000${c.app}\u0000${c.sheet}`;
       groups.set(key, [...(groups.get(key) ?? []), c]);
     }
     // The person's own changes, then what rules did after them: newest first, the rules' entries lead.
     for (const [key, list] of groups) {
-      const [rule, appId, sheetId] = key.split("\u0000") as [string, string, string];
-      const app = call.setup.apps.find((a) => a.id === appId);
+      const [rule, appRef, sheetId] = key.split("\u0000") as [string, string, string];
+      const app = appBy(appRef);
       const sheet = app?.file.sheets.find((x) => x.id === sheetId);
       if (!app || !sheet) continue;
       const { event, details } = await rowEntry(call, app, sheet, list);
@@ -130,7 +139,7 @@ async function entriesOf(call: Call, limit: number): Promise<AuditEntry[]> {
         at,
         who: rule ? `rule:${rule}` : email(set.who),
         app: app.file.name,
-        appId,
+        appId: app.id,
         event: imported,
         details: { ...details, ...via(set.agent) },
         text: "",

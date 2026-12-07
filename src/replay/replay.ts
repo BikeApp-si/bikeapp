@@ -5,6 +5,7 @@ import { installApps, KernelError, setupCompany, type Person } from "../kernel/c
 import { importRows, write, type Ctx, type Op, type Written } from "../kernel/write.ts";
 import { runDateRules } from "../kernel/dates.ts";
 import { runRepeats } from "../kernel/repeats.ts";
+import { saveDocument, type DocPart } from "../kernel/documents.ts";
 import { appOf, fromColumns, loadSetup, sheetOf, tableOf } from "../kernel/setup.ts";
 
 // The replay (plan §9j, "Today's Bike as the referee"): Bike 1's recorder writes each kernel write its tests make,
@@ -41,7 +42,6 @@ export async function replay(sql: postgres.Sql, company: string, entries: Entry[
   const versions = new Map<string, number>();
   const keys = new Map<string, string>(); // each app's table prefix
   const last = new Map<string, Data>(); // each Freewheel row's data as last written
-  const children = new Map<string, string[]>(); // a Freewheel document's lines, in order
   const files = new Map<string, CapabilityFile>();
   const tainted = new Set<string>(); // Bike 1's rows a skipped write would have changed
   let stopped: string | null = null;
@@ -116,7 +116,7 @@ export async function replay(sql: postgres.Sql, company: string, entries: Entry[
         const r = call === "runDateRules" ? await runDateRules(sql, company, new Date(e.now!), { app: appRef }) : await runRepeats(sql, company, new Date(e.now!), { app: appRef });
         done = { changeSet: "", rows: [], changes: [], ...r } as Written;
       } else if (call === "saveDocument") {
-        done = await write(sql, ctx, documentOps(a, files, children));
+        done = await saveDocument(sql, ctx, a.capId as string, a.sheetId as string, a.doc as DocPart, a.lines as DocPart[]);
       } else {
         done = await write(sql, ctx, opsFor(call, a, args, at));
       }
@@ -148,8 +148,6 @@ export async function replay(sql: postgres.Sql, company: string, entries: Entry[
     });
     for (const c of done!.changes) {
       if (c.after) last.set(c.row, c.after);
-      if (c.op === "add" && c.parent) children.set(c.parent, [...(children.get(c.parent) ?? []), c.row]);
-      if (c.op === "delete" && c.parent) children.set(c.parent, (children.get(c.parent) ?? []).filter((x) => x !== c.row));
     }
     // The row as Freewheel now keeps it, totals recounted after its lines included.
     const fwRow = done!.rows[0];
@@ -252,19 +250,6 @@ function findUnknown(v: unknown, ids: Map<string, string>, known: Set<string>): 
 
 // Bike 1's saveDocument as one call: the document added or changed, the lines no longer in the form deleted, the kept
 // ones changed and the new ones added to it.
-function documentOps(a: Data, files: Map<string, CapabilityFile>, children: Map<string, string[]>): Op[] {
-  const app = a.capId as string;
-  const doc = a.doc as { id?: string; values: Data };
-  const lines = a.lines as { id?: string; values: Data }[];
-  const linesSheet = files.get(app)!.sheets.find((s) => s.kind === "lines" && s.parentSheet === a.sheetId)!.id;
-  const ops: Op[] = [doc.id ? { kind: "change", app, sheet: a.sheetId as string, row: doc.id, values: doc.values } : { kind: "add", app, sheet: a.sheetId as string, values: doc.values }];
-  const kept = new Set(lines.map((l) => l.id).filter(Boolean));
-  if (doc.id) for (const id of children.get(doc.id) ?? []) if (!kept.has(id)) ops.push({ kind: "delete", app, sheet: linesSheet, row: id });
-  for (const l of lines)
-    ops.push(l.id ? { kind: "change", app, sheet: linesSheet, row: l.id, values: l.values } : { kind: "add", app, sheet: linesSheet, values: l.values, parent: doc.id ?? "$0" });
-  return ops;
-}
-
 function rowsIn(v: unknown): string[] {
   if (typeof v === "string") return UUID.test(v) ? [v] : [];
   if (Array.isArray(v)) return v.flatMap(rowsIn);

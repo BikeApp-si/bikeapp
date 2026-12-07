@@ -29,7 +29,9 @@ describe("Home and Chats", () => {
     const home = await b.go(hostOf(address), "/home");
     expect(home.html).toContain('aria-label="Message to Bike"');
     expect(home.html).toContain("Do it yourself");
-    expect(home.html).toContain('href="/a/contracts?sheet=contracts&amp;new=1"');
+    // As Bike 1: a sheet is a form here only when it names its add action; an admin also gets Add a person.
+    expect(home.html).not.toContain('href="/a/contracts?sheet=contracts&amp;new=1"');
+    expect(home.html).toContain('href="/people?new=1"');
     expect(home.html).not.toContain("Recent chats");
 
     const sent = await b.go(hostOf(address), "/home/chat", { text: "Move Northwind to Signed" }, { origin: `http://${hostOf(address)}` });

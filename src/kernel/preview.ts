@@ -10,7 +10,8 @@ import { KernelError } from "./company.ts";
 import { baseDate } from "./dates.ts";
 import { envFor, withOtherRows } from "./env.ts";
 import { asPerson } from "./reads.ts";
-import { datesFor, isRepeat, valuesOn } from "./repeats.ts";
+import { datesFor, isRepeat, previewRepeat, valuesOn, type RepeatPreview } from "./repeats.ts";
+import { companyFormats } from "./settings.ts";
 import { checkRule } from "./rule-set.ts";
 import { fromColumns, tableOf, type LoadedApp } from "./setup.ts";
 
@@ -24,6 +25,20 @@ export type RulePreview = { items: PreviewItem[]; summary: string };
 export async function previewRule(sql: postgres.Sql, ctx: Ctx, appRef: string, rule: Rule): Promise<RulePreview> {
   const at = ctx.now ?? new Date();
   return asPerson(sql, ctx.company, ctx.person, at, (call) => previewOn({ ...call, ctx: { ...call.ctx, now: at } }, appRef, rule));
+}
+
+// Customize's preview of one repeating rule (Bike 1's previewRepeatRule, m32-a): its schedule, next date, the row it
+// adds and its past dates. Admins only; the rule is checked against its app first.
+export async function previewRepeatRule(sql: postgres.Sql, ctx: Ctx, appRef: string, rule: Rule): Promise<RepeatPreview> {
+  return asPerson(sql, ctx.company, ctx.person, ctx.now ?? new Date(), async (call) => {
+    if (!call.setup.people.get(call.ctx.person)?.admin) throw new KernelError("Only admins can do that.");
+    const app = call.setup.apps.find((a) => a.id === appRef || a.key === appRef);
+    if (!app) throw new KernelError("That app doesn't exist.");
+    const errors = checkRule(new Map(call.setup.apps.map((a) => [a.id, a.file])), new Set(call.setup.people.keys()), app.id, rule);
+    if (errors.length) throw new KernelError("That rule isn't valid.", errors);
+    const sheet = app.file.sheets.find((s) => s.id === rule.trigger.sheet)!;
+    return previewRepeat(sheet, rule, call.setup.today, PREVIEW_DAYS, { personName: (id) => call.setup.people.get(id)?.name, formats: await companyFormats(call.tx, call.ctx.company) });
+  });
 }
 
 // The same, inside a read that is already open (a plan's preview replays several rules).

@@ -154,14 +154,14 @@ export async function applyMoves(call: Call, world: World, moves: Move[]): Promi
         const [r] = await call.tx.unsafe(`insert into ${s}.${q(tableName(targetApp.key, target.id))} (${q(target.titleColumn)}, __version, __created_by) values ($1, $2, $3) returning *`, [name, targetApp.version, call.ctx.person]);
         const id = String(r!.__id);
         made.set(norm(name), id);
-        call.changes.push({ app: targetApp.id, sheet: target.id, row: id, op: "add", before: null, after: fromColumns(target, r!), byRule: true });
+        call.changes.push({ app: targetApp.key, sheet: target.id, row: id, op: "add", before: null, after: fromColumns(target, r!), byRule: true });
       }
     }
     for (const l of p.linked) {
       const value = p.as === "text" ? l.value : l.to || made.get(norm(l.value))!;
       const [was] = await call.tx.unsafe(`select * from ${table} where __id = $1`, [l.row]);
       const [now] = await call.tx.unsafe(`update ${table} set ${q(m.to)} = $1, __updated_at = $2 where __id = $3 returning *`, [value, (call.ctx.now ?? new Date()).toISOString(), l.row]);
-      call.changes.push({ app: app.id, sheet: m.sheet, row: l.row, parent: (was!.__parent as string) ?? null, op: "change", before: fromColumns(sheet, was!), after: fromColumns(sheet, now!), byRule: true });
+      call.changes.push({ app: app.key, sheet: m.sheet, row: l.row, parent: (was!.__parent as string) ?? null, op: "change", before: fromColumns(sheet, was!), after: fromColumns(sheet, now!), byRule: true });
     }
     done.push(p);
   }

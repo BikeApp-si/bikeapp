@@ -9,10 +9,15 @@ import { fromColumns } from "./setup.ts";
 import { withOtherRows } from "./env.ts";
 import { notRunning } from "./call.ts";
 import { write, type Ctx } from "./write.ts";
+import { asPerson, listRows } from "./reads.ts";
+import { accessSummary } from "./access-summary.ts";
+import { deletePreview } from "./delete-preview.ts";
+import { renderCapabilityText } from "./customize/text.ts";
+import { summedColumns } from "./query.ts";
 
 // Ported from Bike 1's server/kernel/dated.test.ts (M30): values kept by the date each starts. The kernel keeps each
 // row's Until, one row per key and From, and a row in force as it is; inForce reads the value in force on a row's
-// date, or today. Not yet here: bulk change and the delete preview (F10), a rule's change (F5), how it reads (F7).
+// date, or today.
 
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 afterAll(() => sql.end());
@@ -128,6 +133,7 @@ beforeAll(async () => {
   await installApp(sql, COMPANY, { key: "prices", id: "prices", file: pricesFile });
 });
 
+const read = <T,>(person: string, fn: Parameters<typeof asPerson<T>>[4]) => asPerson<T>(sql, COMPANY, person, new Date("2026-10-27T15:00:00Z"), fn);
 const refused = (p: Promise<unknown>) => p.then(() => "saved", (e: unknown) => (e instanceof KernelError ? e.message : Promise.reject(e)));
 const add = async (app: string, sheet: string, values: Record<string, unknown>, who = ADA) => (await write(sql, as(who), [{ kind: "add", app, sheet, values }])).rows[0]!;
 const change = (app: string, sheet: string, row: string, values: Record<string, unknown>) => write(sql, as(ADA), [{ kind: "change", app, sheet, row, values }]);
@@ -166,12 +172,29 @@ describe("spending limits", () => {
     expect(await refused(add("spend", "limits", { category: "travel", from: "2026-11-01", limit: 50000 }).then((id) => remove("spend", "limits", id)))).toBe("saved");
   });
 
-  it("keeps a row in force as it is: change and delete are refused", async () => {
+  it("says which row is in force today, which is still to come and which is over", async () => {
+    const list = await read(ADA, (call) => listRows(call, "spend", "limits"));
+    const state = (id: string) => list.find((r) => r.id === id)?.dated;
+    expect([state(older), state(meals), state(later)]).toEqual(["past", "now", "later"]);
+  });
+
+  // A bulk change is one write of a change to each picked row (the table's Change on picked rows).
+  it("keeps a row in force as it is: change, bulk change, delete and the delete preview are refused", async () => {
     const reason = "Limits already in force can't be changed. Add a new one from the date it changes.";
     expect(await refused(change("spend", "limits", meals, { limit: 8000 }))).toBe(reason);
     expect(await refused(change("spend", "limits", older, { limit: 1 }))).toBe(reason);
+    expect(
+      await refused(
+        write(sql, as(ADA), [
+          { kind: "change", app: "spend", sheet: "limits", row: later, values: { limit: 1 } },
+          { kind: "change", app: "spend", sheet: "limits", row: meals, values: { limit: 1 } },
+        ]),
+      ),
+    ).toBe(reason);
     expect(await refused(remove("spend", "limits", meals))).toBe(reason);
+    expect(await refused(deletePreview(sql, as(ADA), [meals]))).toBe(reason);
     expect((await row("spend", "limits", meals)).limit).toBe(7500);
+    expect((await row("spend", "limits", later)).limit).toBe(9000);
   });
 
   it("lets a row still to come be changed, but not to start today or before", async () => {
@@ -318,5 +341,44 @@ describe("a rule's change", () => {
     const [kept] = await sql.unsafe(`select "limit" from ${S}.spend_rule__limits where __id = $1`, [inForce]);
     expect(Number(kept!.limit)).toBe(7500);
     expect((await sql.unsafe(`select 1 from ${S}.spend_rule__expenses`)).length).toBe(0);
+  });
+});
+
+describe("how a dated sheet reads", () => {
+  const sheetText = (file: CapabilityFile, heading: string) =>
+    renderCapabilityText(file, { capId: "x", files: new Map([["x", file]]), personName: () => undefined, viewerId: null }).find((t) => t.heading === heading)!.lines;
+
+  it("says how its rows are kept by date, what Until is, and the check that reads it", () => {
+    expect(sheetText(spendWith(), "Spending limits sheet")).toEqual([
+      "Category (Meals or Travel, required), From (date, required), Limit (money, required), Until (the day before the next limit for the same category).",
+      "Spending limits are kept by date: each category's limit starts on its From date and lasts until the next one. A limit already in force can't be changed or deleted; add a new one from the date it changes.",
+    ]);
+    expect(sheetText(spendWith(), "Expenses sheet")).toContain(
+      "An expense is added only when the Limit in Spending limits for the same Category, in force on Date is empty or Amount at most the Limit in Spending limits for the same Category, in force on Date (Within the limit).",
+    );
+    expect(sheetText(pricesFile, "Mileage rates sheet")[1]).toBe(
+      "Mileage rates are kept by date: each rate starts on its From date and lasts until the next one. A rate already in force can't be changed or deleted; add a new one from the date it changes.",
+    );
+  });
+
+  it("adds nothing up under the table", () => {
+    expect(summedColumns(limitsOf())).toEqual([]);
+  });
+
+  // Bike 1's "tells how-to steps that a change is a new one from the date it changes" also checks a tutorial against
+  // this; tutorials aren't carried over yet.
+  it("tells what a person reads about it that its rows are kept by date", async () => {
+    const ada = await read(ADA, (call) => accessSummary(call, "spend"));
+    expect(ada.sheets.find((x) => x.name === "Spending limits")).toMatchObject({ dated: true, edit: true });
+    expect(ada.sheets.find((x) => x.name === "Expenses")).not.toHaveProperty("dated");
+  });
+
+  it("lists each key's rows together, the newest first", async () => {
+    const rows = await read(ADA, (call) => listRows(call, "spend", "limits"));
+    expect(rows.map((r) => [r.data.category, r.data.from])).toEqual([
+      ["meals", "2026-11-01"],
+      ["meals", "2026-01-01"],
+      ["meals", "2025-01-01"],
+    ]);
   });
 });

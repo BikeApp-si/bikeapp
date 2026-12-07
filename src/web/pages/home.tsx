@@ -2,8 +2,6 @@
 // can write to Bike from Home, and each conversation is kept as a chat only its author sees. Home shows the message
 // box, the forms the person may fill (Do it yourself) and their recent chats; a chat opens on Home. Bike's answers
 // come with the AI paths (F16); what a chat asks for is done through the kernel with the person's own access.
-import type { Sheet } from "../../appfile/file.ts";
-import { canAtAll } from "../../kernel/call.ts";
 import { listChats, searchChats, type ChatRow, type FoundChat } from "../../kernel/chat-list.ts";
 import { readChat } from "../../kernel/chats.ts";
 // F16 plans and chat: Bike answers in a chat (src/chat/).
@@ -14,7 +12,8 @@ import { answerBuild, startBuild } from "../../chat/build.ts";
 import { addChoicesNow, create, importNow, send } from "../../chat/send.ts";
 import { chatView, type ChatView as ChatViewData } from "../../chat/view.ts";
 import { KernelError } from "../../kernel/company.ts";
-import { appsFor, asPerson } from "../../kernel/reads.ts";
+import { doItYourself } from "../../kernel/do-it-yourself.ts";
+import { asPerson } from "../../kernel/reads.ts";
 import { dayIn } from "../../lib/format.ts";
 import { dailyHeading, firstName, partOfDay } from "../../lib/greeting.ts";
 import { Icon, SystemIcon } from "../icons.tsx";
@@ -27,18 +26,15 @@ export type Action = { label: string; app: string; icon: string; color: string; 
 
 const who = (c: Ctx, d: Deps) => ({ company: company(c).address, person: person(c).id, now: d.now() });
 
-// Do it yourself: a form for each sheet the person may add to, in sidebar order.
+// Do it yourself: the kernel's list (kernel/do-it-yourself.ts), with each app's icon and colour.
 async function actionsFor(c: Ctx, d: Deps, apps: ShellApp[]): Promise<Action[]> {
-  return asPerson(d.sql, company(c).address, person(c).id, d.now(), async (call) => {
-    const out: Action[] = [];
-    for (const app of await appsFor(call)) {
-      const shown = apps.find((a) => a.id === app.key);
-      for (const sheet of app.file.sheets.filter((s: Sheet) => !s.parentSheet))
-        if (await canAtAll(call, app, sheet, "add"))
-          out.push({ label: sheet.addAction ?? `New ${sheet.row?.one ?? "row"}`, app: app.file.name, icon: app.file.icon, color: shown?.color ?? "currentColor", href: `/a/${app.key}?sheet=${sheet.id}&new=1` });
-    }
-    return out;
-  });
+  return asPerson(d.sql, company(c).address, person(c).id, d.now(), async (call) =>
+    (await doItYourself(call, d.now())).map((a) =>
+      a.app
+        ? { label: a.label, app: a.app.file.name, icon: a.app.file.icon, color: apps.find((x) => x.id === a.app!.key)?.color ?? "currentColor", href: a.href }
+        : { label: a.label, app: "People", icon: "users", color: "currentColor", href: a.href },
+    ),
+  );
 }
 
 // The message box: Enter sends, Shift+Enter is a new line; it grows with what is typed.

@@ -22,6 +22,7 @@ import { schemaFor } from "../tables/apply.ts";
 import { tableName } from "../tables/compile.ts";
 import { q } from "../tables/ddl.ts";
 import { accessSummary } from "../kernel/access-summary.ts";
+import { impactText } from "../kernel/customize/impact.ts";
 import type { Ctx } from "../kernel/call.ts";
 import { addMessage, readChat, renameChat, startChat, touchChat, updateMessage, type Part } from "../kernel/chats.ts";
 import { KernelError } from "../kernel/company.ts";
@@ -37,11 +38,11 @@ import { refusal } from "../kernel/customize/words.ts";
 import { logEvent } from "../kernel/events.ts";
 import { describeCapability } from "../kernel/plans/structure.ts";
 import type { DraftRule } from "../kernel/plans/draft.ts";
-import { previewRule } from "../kernel/preview.ts";
+import { previewRepeatRule, previewRule } from "../kernel/preview.ts";
 import { capabilityProfile } from "../kernel/profile.ts";
-import { asPerson } from "../kernel/reads.ts";
+import { appsFor, asPerson } from "../kernel/reads.ts";
 import { companyFormats } from "../kernel/settings.ts";
-import { todayOf } from "../kernel/waiting.ts";
+import { readCall, todayOf } from "../kernel/waiting.ts";
 import { adviceAnswer } from "./customize-advice.ts";
 import { guideAnswer } from "./customize-guide.ts";
 import { writeSuggestions } from "./customize-suggestions.ts";
@@ -67,12 +68,14 @@ export type CustomizeDraft = Omit<Waiting, "words"> & {
     when: string;
     then: string;
     daily: boolean;
+    // A repeating rule (M32): the next date, the row it adds and the dates it would have added (the kernel's preview).
+    repeats?: { next: string | null; columns: string[]; values: { text: string; person?: boolean }[]; past: number; pastWords: string };
     rows: { one: string; many: string };
     preview: { columns: string[]; rows: string[][] };
   };
   collapsed: { lead: string; tail: string };
-  // The kernel's sentence about today's rows: steps renamed that hold rows, and who sees what differently. Bike 1's
-  // rows that would wait at a new step and date rules that fire today aren't worked out here yet.
+  // The kernel's sentence about today's rows (impact.ts): rows that would wait at a new step, date rules that act
+  // today, steps renamed that hold rows, and who sees what differently.
   impact: string;
   moveParts?: string[];
 };
@@ -94,6 +97,13 @@ async function mustBeAdmin(sql: postgres.Sql | postgres.TransactionSql, w: W) {
   if (!p?.admin) throw new KernelError("Only admins can do that.");
 }
 
+// Bike 1's mustCustomize: an admin customizes only an app they can see (one they have a role in), so an admin left
+// out of an app's roles can't reach it, its rows or its chat this way.
+async function mustSee(tx: postgres.TransactionSql, w: W, appId: string) {
+  const call = await readCall(tx, w.company, w.person, await todayOf(tx, w.company, w.now ?? new Date()));
+  if (!(await appsFor(call)).some((a) => a.id === appId)) throw new KernelError("That app doesn't exist.");
+}
+
 // A message in the Customize chat: the admin's message and Bike's working reply are written now; the work (the AI)
 // runs after, and fills in the reply.
 export async function sendCustomize(sql: postgres.Sql, w: W, appRef: string, text: string, via: Via = "typed"): Promise<{ chatId: string; replyId: string; work: Work }> {
@@ -103,6 +113,7 @@ export async function sendCustomize(sql: postgres.Sql, w: W, appRef: string, tex
     await mustBeAdmin(tx, w);
     const app = (await appsOf(tx, w.company)).find((a) => a.id === appRef || a.key === appRef);
     if (!app) throw new KernelError("That app doesn't exist.");
+    await mustSee(tx, w, app.id);
     let chatId = await customizeChat(tx, w, app.id);
     if (chatId) await addMessage(tx, w, chatId, { from: "person", text: text.trim() });
     else {
@@ -371,7 +382,7 @@ export async function runCustomize(sql: postgres.Sql, job: Job, typed: string, v
       if (await teach(refusal(preview.problems))) return;
       return void (await finish({ text: refusal(preview.problems) }));
     }
-    const draft = await draftOf(sql, ctx, job, app, out, c, rules, changes, preview.version, preview.moves.map(moveView), preview.moves, world.formats, preview.access);
+    const draft = await draftOf(sql, ctx, job, app, out, c, rules, changes, preview.version, preview.moves.map(moveView), preview.moves, world.formats, impactText(preview.impact!));
     const planId = await saveDraft(sql, w, job, draft);
     await finish({ text: "", parts: [{ kind: "change", planId }] });
   } catch (e) {
@@ -418,7 +429,7 @@ async function draftOf(
   moves: ReturnType<typeof moveView>[],
   moved: Awaited<ReturnType<typeof previewCustomize>>["moves"],
   fmt: Formats,
-  access: string[],
+  impact: string,
 ): Promise<CustomizeDraft> {
   const table = (sheetId: string) => `${S(job.company)}.${q(tableName(app.key, sheetId))}`;
   const before = app.file;
@@ -453,10 +464,13 @@ async function draftOf(
       const [r] = person ? await sql.unsafe(`select ${q(person.id)} as v from ${table(sheet.id)} where __id = $1`, [item.rowId]) : [];
       list.push([item.title, ...(person ? [names.get(String(r?.v)) ?? ""] : []), formatDay(item.on, fmt)]);
     }
+    const repeat = repeats ? await previewRepeatRule(sql, ctx, app.id, onlyRule).catch(() => null) : null;
     rule = {
-      when: onlyRule.reading.when,
+      // A repeating rule's When is the kernel's own words for its schedule ("Every month on the 1st, from Nov 8, 2026").
+      when: repeat?.schedule ?? onlyRule.reading.when,
       then: onlyRule.reading.then,
       daily: onlyRule.trigger.kind === "date_reached" || repeats,
+      ...(repeat ? { repeats: { next: repeat.next, columns: repeat.columns, values: repeat.values, past: repeat.past, pastWords: repeat.pastWords } } : {}),
       rows: sheet.row ?? { one: "row", many: "rows" },
       // The first column is named for the row ("Contract"), as 6f shows it.
       preview: { columns: [sheet.row ? capFirst(sheet.row.one) : title.name, ...(person ? [person.name] : []), "Would have run"], rows: list },
@@ -489,7 +503,7 @@ async function draftOf(
     rule,
     button,
     collapsed: { lead: out.reply.split(/[.:]/)[0]!.trim(), tail },
-    impact: [...renames.filter((r) => r.count).map((r) => `The ${r.count} ${r.count === 1 ? r.rows.one : r.rows.many} already ${r.from} stay as they are and become ${r.to}.`), ...access].join(" "),
+    impact,
     ...(moved.length ? { moveParts: moved.map((m) => (m.as === "text" ? `Write ${plural(m.linked.length, { one: m.rowOne, many: m.rowMany })}'s ${m.column} as text` : `Link ${plural(m.linked.length, { one: m.rowOne, many: m.rowMany })} to ${m.target}`)) } : {}),
   };
 }
@@ -533,6 +547,7 @@ export async function applyFromChat(sql: postgres.Sql, w: W, chatId: string, pla
   await mustBeAdmin(sql, w);
   const app = (await appsOf(sql, w.company)).find((a) => a.id === draft.app);
   if (!app) throw new KernelError("That app doesn't exist.");
+  await sql.begin((tx) => mustSee(tx, w, app.id));
   const today = await sql.begin((tx) => todayOf(tx, w.company, w.now ?? new Date()));
   const ctx: Ctx = { company: w.company, person: w.person, way: "screen", today, ...(w.now ? { now: w.now } : {}) };
   // A data move with rows it can't map has no Apply (m27-b); the kernel would refuse it too.

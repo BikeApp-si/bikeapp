@@ -2,6 +2,7 @@
 // with the company, and opened only for the person who attached them. What they hold is data, never instructions.
 import type postgres from "postgres";
 import { KernelError } from "../kernel/company.ts";
+import { looksLike } from "../files/sniff.ts";
 import { checkUpload } from "../lib/file-limits.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { q } from "../tables/ddl.ts";
@@ -15,6 +16,8 @@ export async function saveFile(tx: Db, w: Who, file: { name: string; body: Uint8
   const name = file.name.trim().replace(/[/\\]/g, "-").slice(0, 200) || "file";
   const checked = checkUpload(name, file.body.byteLength);
   if (!checked.ok) throw new KernelError(checked.reason);
+  // What it holds, before anything is kept (M9). Freewheel has no virus scanner yet.
+  if (!looksLike(name.toLowerCase().split(".").pop() ?? "", file.body)) throw new KernelError("That file isn't the kind its name says.");
   const [row] = await tx.unsafe<{ id: string }[]>(`insert into ${S(w)}.chat_files (person, name, mime, bytes, created_at) values ($1, $2, $3, $4, $5) returning id`, [
     w.person, name, checked.mime, Buffer.from(file.body), (w.now ?? new Date()).toISOString(),
   ]);

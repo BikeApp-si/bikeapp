@@ -5,7 +5,8 @@ import { inBooks } from "../../books/access.ts";
 import { draftsToPost } from "../../books/drafts.ts";
 import { appsFor, asPerson } from "../../kernel/reads.ts";
 import { waitingCounts } from "../../kernel/waiting.ts";
-import { CAP_COLOR_ORDER, CAP_COLORS } from "../../lib/cap-colors.ts";
+import { appColours } from "../../kernel/app-colours.ts";
+import { CAP_COLORS } from "../../lib/cap-colors.ts";
 import { schemaFor } from "../../tables/apply.ts";
 import { q } from "../../tables/ddl.ts";
 import { Button, Document, linkClass, MessageCard, type ShellProps } from "../kit.tsx";
@@ -19,7 +20,7 @@ export async function shellFor(c: Ctx, d: Deps): Promise<ShellProps> {
   const apps = await asPerson(d.sql, co.address, me.id, d.now(), (call) => appsFor(call));
   const counts = await waitingCounts(d.sql, co.address, me.id);
   const [n] = await d.sql.unsafe<{ n: number }[]>(`select count(*)::int as n from ${q(schemaFor(co.address))}.people`);
-  const order = (await d.sql.unsafe<{ id: string }[]>(`select id from ${q(schemaFor(co.address))}.apps order by position`)).map((a) => a.id);
+  const colours = await appColours(d.sql, co.address);
   const [books] = await d.sql.unsafe<{ books_role: string | null }[]>(`select books_role from ${q(schemaFor(co.address))}.people where id = $1`, [me.id]);
   // A6: drafts rules raised wait on everyone who may post them.
   const drafts = me.admin || books?.books_role === "accountant" ? (await inBooks(d.sql, { company: co.address, person: me.id }, draftsToPost)).length : 0;
@@ -27,7 +28,7 @@ export async function shellFor(c: Ctx, d: Deps): Promise<ShellProps> {
     company: co.name,
     peopleCount: n?.n ?? 0,
     person: { name: me.name, email: me.email, admin: me.admin },
-    apps: apps.map((a) => ({ id: a.key, name: a.file.name, icon: a.file.icon, color: CAP_COLORS[CAP_COLOR_ORDER[order.indexOf(a.id) % CAP_COLOR_ORDER.length]!], waiting: counts[a.id] ?? counts[a.key] ?? 0 })),
+    apps: apps.map((a) => ({ id: a.key, name: a.file.name, icon: a.file.icon, color: CAP_COLORS[colours.get(a.id) ?? "violet"], waiting: counts[a.id] ?? counts[a.key] ?? 0 })),
     toDo: Object.values(counts).reduce((s, x) => s + x, drafts),
     path: new URL(c.req.url).pathname,
     books: me.admin || books?.books_role === "accountant" || books?.books_role === "viewer",

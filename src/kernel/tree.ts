@@ -52,3 +52,29 @@ export async function checkNothingUnder(call: Call, app: LoadedApp, sheet: Sheet
   const { one, many } = words(sheet);
   throw new KernelError(`${left} ${left === 1 ? `${one} sits` : `${many} sit`} under ${await titleOf(call, app, sheet, data)}. Move ${left === 1 ? "it" : "them"} first.`);
 }
+
+// A tree's rows in the table's order: each row followed by the rows under it, depth first, siblings in the order they
+// came. level is 0 at the top; branch says rows sit under it. A row whose row above isn't in the list (not visible to
+// this person) shows at the top.
+export function treeOrder<T extends { id: string; data: Data }>(list: T[], parent: string): (T & { level: number; branch: boolean })[] {
+  const ids = new Set(list.map((r) => r.id));
+  const under = new Map<string, T[]>();
+  const tops: T[] = [];
+  for (const r of list) {
+    const p = r.data[parent];
+    if (typeof p === "string" && ids.has(p) && p !== r.id) under.set(p, [...(under.get(p) ?? []), r]);
+    else tops.push(r);
+  }
+  const out: (T & { level: number; branch: boolean })[] = [];
+  const seen = new Set<string>();
+  const visit = (r: T, level: number) => {
+    if (seen.has(r.id)) return;
+    seen.add(r.id);
+    out.push({ ...r, level, branch: (under.get(r.id)?.length ?? 0) > 0 });
+    for (const c of under.get(r.id) ?? []) visit(c, level + 1);
+  };
+  for (const r of tops) visit(r, 0);
+  // Rows caught in a loop (never saved by the kernel, but data is data) still show, at the top.
+  for (const r of list) visit(r, 0);
+  return out;
+}

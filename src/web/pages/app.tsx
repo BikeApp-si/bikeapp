@@ -16,6 +16,7 @@ import { CHECK, FOOT, Grid, Head, Pill, PersonChip, QUIET, ROW, RowCheck, stepTo
 import { COLUMN_ICONS, hasTile, numeric } from "../table/look.ts";
 import { shellFor } from "./frame.tsx";
 import { editChoicesFor, FieldEditor, HistoryList, readRecord, RecordPanel, RelatedTable, type RowRecord } from "./record.tsx";
+import { exportApp } from "../../kernel/export.ts";
 import { rowHistory } from "../../kernel/history.ts";
 import { addNote } from "../../kernel/notes.ts";
 import { addedFilters, hasAdded, queryFrom, queryString } from "./sheet-state.ts";
@@ -577,6 +578,17 @@ const dataRoutes: RouteDef[] = [
           return c.html(<NewRow v={v} base={base} choices={choices} typed={form} problem={text} />);
         },
       );
+    },
+  },
+  {
+    // Export (9c): every sheet the person can see, one CSV each, zipped when there are several.
+    method: "get",
+    path: `${PAGE}/export`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const out = await read(c, d, (call) => exportApp(call, c.req.param("app")!));
+      return c.body(out.body as Uint8Array<ArrayBuffer>, 200, { "Content-Type": out.mime, "Content-Disposition": `attachment; filename="${out.name}"` });
     },
   },
   {

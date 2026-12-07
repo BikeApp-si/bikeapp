@@ -259,6 +259,9 @@ export function OptionsMenu({ v, base }: { v: SheetView; base: string }) {
             Save columns
           </button>
         </form>
+        <a href={`${base}/export`} class={cn(ITEM, "border-t border-fill")}>
+          Export as CSV
+        </a>
       </div>
     </Menu>
   );

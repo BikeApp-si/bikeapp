@@ -54,8 +54,13 @@ export function problemsOf(files: ReadonlyMap<string, CapabilityFile>, people: R
 // pass through it; nothing is saved then. basedOn (F16 · company rules): the version a preview was made from; refused
 // when the rules have moved past it, since what was previewed is no longer what would be saved.
 export async function saveCompanyRules(sql: postgres.Sql, company: string, person: string, raw: unknown, at?: Date, opts: { basedOn?: number } = {}): Promise<{ version: number }> {
+  return sql.begin((tx) => saveCompanyRulesIn(tx, company, person, raw, at, opts));
+}
+
+// The same, inside a transaction the caller holds (an app set adds its apps and company rules in one).
+export async function saveCompanyRulesIn(tx: postgres.TransactionSql, company: string, person: string, raw: unknown, at?: Date, opts: { basedOn?: number } = {}): Promise<{ version: number }> {
   const schema = schemaFor(company);
-  return sql.begin(async (tx) => {
+  {
     await mustBeAdmin(tx, schema, person);
     if (opts.basedOn !== undefined && (await current(tx, schema)).version !== opts.basedOn) throw new KernelError(MOVED_PAST);
     const parsed = companyRulesSchema.safeParse(raw);
@@ -76,5 +81,5 @@ export async function saveCompanyRules(sql: postgres.Sql, company: string, perso
     const version = now + 1;
     await tx.unsafe(`insert into ${q(schema)}.company_rules (version, rules, created_at, created_by) values ($1, $2, $3, $4)`, [version, tx.json(parsed.data as never), (at ?? new Date()).toISOString(), person]);
     return { version };
-  });
+  }
 }

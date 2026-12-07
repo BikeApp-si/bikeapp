@@ -1,7 +1,9 @@
 import type postgres from "postgres";
-import type { Every, Rule } from "../appfile/file.ts";
-import { evaluate } from "../expr/evaluate.ts";
-import { dayIn, formatDate, formatDay, US, type Formats } from "../lib/format.ts";
+import { isRef, type Expr } from "../appfile/expr.ts";
+import type { Every, Rule, Sheet } from "../appfile/file.ts";
+import { addToDate, evaluate } from "../expr/evaluate.ts";
+import { renderExpr } from "../expr/render.ts";
+import { dayIn, formatDate, formatDay, formatMoney, US, type Formats } from "../lib/format.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { q } from "../tables/ddl.ts";
 import { notRunning, SYSTEM_ID, titleOf, tryLoad, type Call } from "./call.ts";
@@ -177,3 +179,52 @@ async function addOn(call: Call, app: LoadedApp, rule: Rule, on: string): Promis
     call.asRule = was.asRule;
   }
 }
+
+// Customize's preview of one repeating rule (Bike 1's previewRepeat, m32-a): its schedule, the next date, the row it
+// adds and the dates it would have added in the last `days` days. Read only: nothing is added for the past dates.
+export type RepeatPreview = {
+  schedule: string; // "Every month on the 1st, from Nov 8, 2026"
+  next: string | null; // "Dec 1, 2026"; null when it ends first
+  columns: string[]; // the row it adds, in the sheet's column order
+  values: { text: string; person?: boolean }[];
+  past: number; // dates in the last `days` days, before today
+  pastWords: string; // "Sep 1, Oct 1 and Nov 1, 2026"
+};
+
+export function previewRepeat(sheet: Sheet, rule: Rule, today: string, days: number, opts: { personName(id: string): string | undefined; formats?: Formats }): RepeatPreview {
+  const t = rule.trigger;
+  const every = t.every!;
+  const fmt = opts.formats ?? US;
+  const map = (rule.actions.find((a) => a.kind === "create_row_in") as { map: Record<string, Expr> } | undefined)?.map ?? {};
+  const cols = sheet.columns.filter((c) => c.id in map);
+  const past = datesFor(every, addToDate(today, -days, "days"), addToDate(today, -1, "days"));
+  const sameYear = past.length > 0 && past[0]!.slice(0, 4) === past.at(-1)!.slice(0, 4);
+  const pastWords = sameYear ? `${listWords(past.map((d) => formatDay(d, fmt)))}, ${past[0]!.slice(0, 4)}` : listWords(past.map((d) => formatDate(d, fmt)));
+  const next = nextDate(every, firstDay(rule, today), t.ends);
+  return {
+    schedule: scheduleWords(rule, today, fmt),
+    next: next && formatDate(next, fmt),
+    columns: cols.map((c) => c.name),
+    values: cols.map((c) => valueWords(sheet, every, c.id, map[c.id]!, opts.personName, fmt)),
+    past: past.length,
+    pastWords,
+  };
+}
+
+// The day of the schedule a row's date reads on ("The 1st", "Monday", "Mar 1").
+const scheduleDay = (every: Every, fmt: Formats) =>
+  every.unit === "day" ? "Each day" : every.unit === "week" ? WEEKDAYS[(every.weekday ?? 1) - 1]! : every.unit === "month" ? `The ${ordinal(every.day ?? 1)}` : formatDay(`2000-${pad(every.month ?? 1)}-${pad(every.day ?? 1)}`, fmt);
+
+// One value of the row it adds, as a person reads it.
+function valueWords(sheet: Sheet, every: Every, col: string, e: Expr, personName: (id: string) => string | undefined, fmt: Formats): { text: string; person?: boolean } {
+  const c = sheet.columns.find((x) => x.id === col);
+  if (isRef(e) && e.ref === "today") return { text: scheduleDay(every, fmt) };
+  if (c?.type === "person" && typeof e === "string") return { text: personName(e) ?? "", person: true };
+  if (c?.type === "choice" && typeof e === "string") return { text: c.options?.find((o) => o.id === e)?.name ?? e };
+  if (c?.type === "money" && typeof e === "number") return { text: formatMoney(e, fmt) };
+  if ((c?.type === "date" || c?.type === "datetime") && typeof e === "string") return { text: formatDate(e, fmt) };
+  if (e === null || typeof e !== "object") return { text: e === null ? "—" : String(e) };
+  return { text: renderExpr(e, { column: (id) => sheet.columns.find((x) => x.id === id), otherColumn: (sh, column) => ({ sheet: sh, column }), formats: fmt }) };
+}
+
+const listWords = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);

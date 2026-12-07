@@ -2,15 +2,16 @@
 // their sheets, the rows they add ("New contract"), and the pages. Everything listed is read as this person, so it never
 // names what they couldn't open. ↑/↓ to move, Enter to go, Esc to close (scripts/commands.js).
 import type { Child } from "hono/jsx";
-import { canAtAll, titleOf } from "../../kernel/call.ts";
-import { appsFor, asPerson, listRows } from "../../kernel/reads.ts";
+import { commandIndex, findRows } from "../../kernel/commands.ts";
+import { asPerson } from "../../kernel/reads.ts";
+import type { SystemPage } from "../../lib/system-colors.ts";
 import { Icon, SystemIcon } from "../icons.tsx";
 import { company, person, type RouteDef } from "../routes.ts";
 import { shellFor } from "./frame.tsx";
 
 type Item = { label: string; detail?: string; href: string; icon: Child; group: string };
 
-const ROWS_PER_SHEET = 5;
+const PAGE_ICONS: Record<string, SystemPage> = { "/home": "home", "/inbox": "inbox", "/chats": "chats", "/people": "people", "/audit": "audit", "/ontology": "ontology", "/settings": "settings" };
 const matches = (q: string, ...words: (string | undefined)[]) => {
   const t = q.trim().toLowerCase();
   return !t || words.some((w) => w?.toLowerCase().includes(t));
@@ -44,30 +45,27 @@ export const commandRoutes: RouteDef[] = [
       const q = c.req.query("q") ?? "";
       const shell = await shellFor(c, d);
       const items = await asPerson(d.sql, company(c).address, person(c).id, d.now(), async (call) => {
-        const rows: Item[] = [];
+        const colorOf = (key: string | null) => shell.apps.find((a) => a.id === key)?.color ?? "currentColor";
+        const index = await commandIndex(call);
+        const rows: Item[] = (await findRows(call, q)).map((r) => ({
+          label: r.title,
+          detail: r.many ? `${r.app} · ${r.sheet}` : r.app,
+          href: `/a/${r.appKey}?sheet=${r.sheetId}&row=${r.id}`,
+          icon: <Icon name="file-text" size={15} />,
+          group: "Rows",
+        }));
         const out: Item[] = [];
-        const actions: Item[] = [];
-        for (const app of await appsFor(call)) {
-          const color = shell.apps.find((a) => a.id === app.key)?.color ?? "currentColor";
-          const icon = <Icon name={app.file.icon} size={15} color={color} />;
-          if (matches(q, app.file.name)) out.push({ label: app.file.name, href: `/a/${app.key}`, icon, group: "Apps" });
-          const sheets = [];
-          for (const s of app.file.sheets.filter((x) => !x.parentSheet)) if (await canAtAll(call, app, s, "see")) sheets.push(s);
-          for (const s of sheets.slice(1)) if (q.trim() && matches(q, s.name)) out.push({ label: s.name, detail: app.file.name, href: `/a/${app.key}?sheet=${s.id}`, icon, group: "Apps" });
-          for (const s of sheets) {
-            if (await canAtAll(call, app, s, "add")) {
-              const label = s.addAction ?? `New ${s.row?.one ?? "row"}`;
-              if (matches(q, label, app.file.name)) actions.push({ label, detail: app.file.name, href: `/a/${app.key}?sheet=${s.id}&new=1`, icon, group: "Do it yourself" });
-            }
-            if (q.trim().length < 2) continue;
-            for (const r of await listRows(call, app.key, s.id, { search: q.trim(), limit: ROWS_PER_SHEET }))
-              rows.push({ label: (await titleOf(call, app, s, r.data)) || s.name, detail: sheets.length > 1 ? `${app.file.name} · ${s.name}` : app.file.name, href: `/a/${app.key}?sheet=${s.id}&row=${r.id}`, icon: <Icon name="file-text" size={15} />, group: "Rows" });
-          }
+        for (const app of index.apps) {
+          const icon = <Icon name={app.icon} size={15} color={colorOf(app.key)} />;
+          if (matches(q, app.name)) out.push({ label: app.name, href: `/a/${app.key}`, icon, group: "Apps" });
+          for (const s of app.sheets.slice(1)) if (q.trim() && matches(q, s.name)) out.push({ label: s.name, detail: app.name, href: `/a/${app.key}?sheet=${s.id}`, icon, group: "Apps" });
         }
-        const pages: Item[] = [
-          { label: "Home", href: "/home", icon: <SystemIcon page="home" size={15} />, group: "Go to" },
-          { label: "Chats", href: "/chats", icon: <SystemIcon page="chats" size={15} />, group: "Go to" },
-        ].filter((p) => matches(q, p.label));
+        const actions: Item[] = index.actions
+          .filter((a) => matches(q, a.label, a.app))
+          .map((a) => ({ label: a.label, detail: a.app, href: a.href, icon: <Icon name={a.icon} size={15} color={colorOf(a.appKey)} />, group: "Do it yourself" }));
+        const pages: Item[] = index.pages
+          .filter((p) => matches(q, p.label))
+          .map((p) => ({ label: p.label, href: p.href, icon: <SystemIcon page={PAGE_ICONS[p.href]!} size={15} />, group: "Go to" }));
         return [...rows, ...out, ...actions, ...pages];
       });
       return c.html(<CommandList items={items} />);

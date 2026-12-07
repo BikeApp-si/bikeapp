@@ -42,11 +42,16 @@ export async function write(sql: postgres.Sql, ctx: Ctx, ops: Op[]): Promise<Wri
   return sql.begin((tx) => writeIn(tx, ctx, ops));
 }
 
-// The same, inside a transaction already open (an agent's call, which checks the agent first in it).
-export async function writeIn(tx: postgres.TransactionSql, ctx: Ctx, ops: Op[]): Promise<Written> {
+// The same, inside a transaction already open (an agent's call, which checks the agent first in it). asAdmin: an
+// admin's own tidying (a merge, tidy.ts), which moves links in apps where they hold no role, as Bike 1's did.
+export async function writeIn(tx: postgres.TransactionSql, ctx: Ctx, ops: Op[], opts: { asAdmin?: boolean } = {}): Promise<Written> {
   {
     const deleting = new Set(ops.flatMap((o) => (o.kind === "delete" ? [o.row] : [])));
-    const call: Call = { tx, setup: await loadSetup(tx, ctx.company, ctx.today), ctx, changes: [], roles: new Map(), deleting, going: new Set(), ...notRunning() };
+    const setup = await loadSetup(tx, ctx.company, ctx.today);
+    if (opts.asAdmin && !setup.people.get(ctx.person)?.admin) throw new KernelError("Only admins can do that.");
+    const every: Role[] = [{ id: "_admin", name: "", members: { kind: "everyone" }, can: ["see", "add", "edit", "delete", "move_steps"], scope: "all" }];
+    const roles = new Map<string, Role[]>(opts.asAdmin ? setup.apps.map((a) => [a.id, every]) : []);
+    const call: Call = { tx, setup, ctx, changes: [], roles, deleting, going: new Set(), ...notRunning() };
     const rows: string[] = [];
     for (const op of ops) rows.push(await run(call, op, rows));
     const changeSet = await record(call, null);
@@ -124,6 +129,12 @@ async function add(call: Call, app: LoadedApp, sheet: Sheet, values: Record<stri
   return id;
 }
 
+// The columns an import left empty on this row that someone still has to fill in (build-waits.ts).
+async function importGaps(call: Call, id: string): Promise<string[]> {
+  const gaps = await call.tx.unsafe<{ until_column: string }[]>(`select distinct until_column from ${q(call.setup.schema)}.waits where row_id = $1 and rule = 'import' and cleared_at is null and until_column is not null`, [id]);
+  return gaps.map((g) => g.until_column);
+}
+
 async function change(call: Call, app: LoadedApp, sheet: Sheet, id: string, before: Stored, values: Record<string, unknown>, allowStep = false) {
   if (ledgerOf(sheet) || datedOf(sheet)) {
     await must(call, app, sheet, "see", before.data, before.parent);
@@ -131,7 +142,9 @@ async function change(call: Call, app: LoadedApp, sheet: Sheet, id: string, befo
     refuseInForce(call, sheet, before.data);
   }
   await must(call, app, sheet, "edit", before.data, before.parent);
-  const checked = checkValues(sheet, values, { existing: before.data, creatorId: call.asRule ? null : call.ctx.person, today: call.setup.today, allowStep });
+  // Columns an import left for someone to fill may stay empty through other changes until they're filled (4c).
+  const missing = await importGaps(call, id);
+  const checked = checkValues(sheet, values, { existing: before.data, creatorId: call.asRule ? null : call.ctx.person, today: call.setup.today, allowStep, missing });
   if (!checked.ok) throw new KernelError(checked.errors[0]!, checked.errors);
   const changed = sheet.columns.filter((c) => c.type !== "computed" && JSON.stringify(before.data[c.id] ?? null) !== JSON.stringify(checked.data[c.id] ?? null));
   if (!changed.length) return;
@@ -161,8 +174,7 @@ async function move(call: Call, app: LoadedApp, sheet: Sheet, id: string, before
     if (deciding) throw new KernelError(`${await title()} is waiting on ${call.setup.people.get(deciding.person)?.name ?? "someone"} to decide.`);
     // F16 build: a row a build brought in with required columns empty moves on once they are filled (4c's question,
     // build-waits.ts; Bike 1's rows.ts importGaps).
-    const gaps = await call.tx.unsafe<{ until_column: string }[]>(`select distinct until_column from ${q(call.setup.schema)}.waits where row_id = $1 and rule = 'import' and cleared_at is null and until_column is not null`, [id]);
-    const empty = gaps.map((g) => sheet.columns.find((c) => c.id === g.until_column)?.name).filter(Boolean);
+    const empty = (await importGaps(call, id)).map((g) => sheet.columns.find((c) => c.id === g)?.name).filter(Boolean);
     if (empty.length) throw new KernelError(`${await title()} needs ${empty.join(" and ")} filled in before it moves on.`);
     // An AI step's suggestion waits to be confirmed or changed first (8h, proposals.ts).
     const [suggested] = await call.tx.unsafe<{ column_id: string }[]>(`select column_id from ${q(call.setup.schema)}.proposals where row_id = $1 and status = 'waiting' limit 1`, [id]);
@@ -376,7 +388,8 @@ async function checkRefs(call: Call, app: LoadedApp, sheet: Sheet, data: Record<
       const targetSheet = targetApp?.file.sheets.find((s) => s.id === c.link!.sheet);
       const row = targetApp && targetSheet ? await tryLoad(call, targetApp, targetSheet, v) : null;
       let ok = !!row;
-      if (row && targetApp && targetSheet) {
+      // A rule acts with its own authority (as Bike 1's rows.ts): the linked row must be there, seen or not.
+      if (row && targetApp && targetSheet && !call.asRule) {
         let roles = call.roles.get(targetApp.id);
         if (!roles) call.roles.set(targetApp.id, (roles = await rolesOf(call.tx, call.setup, targetApp, call.ctx.person)));
         ok = await allows(call.tx, call.setup, targetApp, roles, call.ctx.person, "see", { sheet: targetSheet, data: row.data, parent: row.parent });

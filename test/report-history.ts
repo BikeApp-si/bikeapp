@@ -44,6 +44,57 @@ export const BY_TEAM: ReportQuery = {
   orderBy: [{ column: "Spent", dir: "desc" }],
   limit: null,
 };
+// Bike 1's other Step 11 queries (seed/history/reports.ts), as they are.
+const base = { join: [], groupBy: [], measures: [], computed: [], orderBy: [], limit: null, where: null } satisfies Partial<ReportQuery>;
+// 11e: Engineering by month since July, against a third of each quarter's budget.
+export const ENGINEERING: ReportQuery = {
+  ...base,
+  from: [{ capability: "Spend", sheet: "Purchases", as: null }, { capability: "Tools and budgets", sheet: "Budgets", as: null }],
+  join: [{ source: "Budgets", on: { equal: ["Budgets.Team", "Purchases.Team"] } }],
+  where: { op: "and", args: [counted, { op: "eq", args: [{ col: "Purchases.Team" }, "Engineering"] }, { op: "between", args: [{ col: "Purchases.Date" }, "2026-07-01", { ref: "today" }] }, { op: "eq", args: [{ col: "Budgets.Quarter" }, "Q4"] }] },
+  groupBy: [{ month: "Purchases.Date" }],
+  measures: [
+    { fn: "sum", source: "Purchases", column: "Purchases.Total", where: null, as: "Spent", hidden: false },
+    { fn: "sum", source: "Budgets", column: "Budgets.Budget", where: null, as: "Quarter budget", hidden: true },
+  ],
+  computed: [{ as: "Budget", expr: { op: "div", args: [{ col: "Quarter budget" }, 3] }, template: null, empty: null, format: "money" }],
+};
+// 11f: November starters, their first week and their laptop (needs seedReportHistory's `hiring`).
+export const STARTERS: ReportQuery = {
+  ...base,
+  from: [
+    { capability: "Hiring", sheet: "Candidates", as: null },
+    { capability: "Onboarding", sheet: "Plans", as: null },
+    { capability: "Onboarding", sheet: "Tasks", as: null },
+    { capability: "Spend", sheet: "Purchases", as: null },
+  ],
+  join: [
+    { source: "Plans", on: { equal: ["Plans.Name", "Candidates.Name"] } },
+    { source: "Tasks", on: { link: "Tasks.Plan" } },
+    { source: "Purchases", on: { names: ["Purchases.What", "Candidates.Name"] } },
+  ],
+  where: { op: "between", args: [{ col: "Candidates.Start date" }, "2026-11-01", "2026-11-30"] },
+  groupBy: [{ column: "Candidates.Name" }, { column: "Candidates.Opening" }, { column: "Candidates.Start date" }],
+  measures: [
+    { fn: "count", source: "Tasks", column: null, where: null, as: "Tasks", hidden: true },
+    { fn: "count", source: "Tasks", column: null, where: { op: "eq", args: [{ col: "Tasks.Status" }, "Done"] }, as: "Done", hidden: true },
+    { fn: "first", source: "Purchases", column: "Purchases.Status", where: null, as: "Laptop status", hidden: true },
+  ],
+  computed: [
+    { as: "Onboarding", expr: null, template: "{Done} of {Tasks} tasks done", empty: "Not started", format: "text" },
+    { as: "Laptop", expr: null, template: "{Laptop status}", empty: "No request", format: "text" },
+  ],
+  orderBy: [{ column: "Start date", dir: "asc" }],
+};
+// 11g: cloud expenses by month (Spend has them only from Jul 1, 2026).
+export const CLOUD_REPORT: ReportQuery = {
+  ...base,
+  from: [{ capability: "Spend", sheet: "Expenses", as: null }],
+  where: { op: "and", args: [{ op: "eq", args: [{ col: "Expenses.Category" }, "Cloud"] }, { op: "between", args: [{ col: "Expenses.Date" }, "2025-01-01", { ref: "today" }] }] },
+  groupBy: [{ month: "Expenses.Date" }],
+  measures: [{ fn: "sum", source: "Expenses", column: "Expenses.Amount", where: null, as: "Cloud", hidden: false }],
+};
+
 const NAMES = ["wade", "lena", "maya", "krishna", "priya", "omar", "nina", "dev", "rita", "jon", "aisha"] as const;
 type Name = (typeof NAMES)[number];
 export const ID = Object.fromEntries(NAMES.map((n, i) => [n, `00000000-0000-4000-8000-00000000f${String(i + 1).padStart(3, "0")}`])) as Record<Name, string>;
@@ -166,6 +217,38 @@ const onboarding = (): CapabilityFile => ({
   later: [],
 });
 
+// Only for the report history's own test (11f): the starters' candidate rows. Kept out of the other report tests,
+// whose recorded prompts list the apps an admin can see.
+const hiring = (): CapabilityFile => ({
+  name: "Hiring",
+  icon: "users",
+  sheets: [
+    {
+      id: "openings",
+      name: "Openings",
+      kind: "list",
+      row: { one: "opening", many: "openings" },
+      titleColumn: "role",
+      columns: [{ id: "role", name: "Role", type: "text", required: true }],
+    },
+    {
+      id: "candidates",
+      name: "Candidates",
+      kind: "list",
+      row: { one: "candidate", many: "candidates" },
+      titleColumn: "name",
+      columns: [
+        { id: "name", name: "Name", type: "text", required: true },
+        { id: "opening", name: "Opening", type: "link", link: { sheet: "openings" } },
+        { id: "start_date", name: "Start date", type: "date" },
+      ],
+    },
+  ],
+  roles: finance([ID.lena, ID.wade]),
+  rules: [],
+  later: [],
+});
+
 // ── Bike 1's lists, as they are ──
 
 const ASKER: Record<Team, Name[]> = { engineering: ["priya", "maya", "omar"], marketing: ["nina", "dev"], sales: ["rita", "dev"], operations: ["krishna", "jon"], people: ["aisha"] };
@@ -254,7 +337,7 @@ const CLOUD_VENDORS = ["AWS", "Google Cloud", "Datadog", "Vercel"];
 const TASKS = ["Laptop and accounts", "Design tools", "Meet the team", "First design review", "Product walkthrough", "30-day check-in"];
 
 // A Fernwood with the report history, as Wade's company at this address.
-export async function seedReportHistory(sql: postgres.Sql, company: string): Promise<void> {
+export async function seedReportHistory(sql: postgres.Sql, company: string, opts: { hiring?: boolean } = {}): Promise<void> {
   await sql.unsafe(`drop schema if exists "${schemaFor(company)}" cascade`);
   await setupCompany(
     sql,
@@ -271,6 +354,7 @@ export async function seedReportHistory(sql: postgres.Sql, company: string): Pro
       { key: "spend", id: "spend", file: spend() },
       { key: "tools", id: "tools", file: budgets() },
       { key: "onboarding", id: "onboarding", file: onboarding() },
+      ...(opts.hiring ? [{ key: "hiring", id: "hiring", file: hiring() }] : []),
     ],
     ID.wade,
     IMPORTED,
@@ -301,6 +385,15 @@ export async function seedReportHistory(sql: postgres.Sql, company: string): Pro
     ...TASKS.map((task, i) => ({ values: { plan: ana, task, status: i < 4 ? "done" : "to_do" } })),
     ...TASKS.map((task, i) => ({ values: { plan: mei, task, status: i === 2 ? "done" : "to_do" } })),
   ]);
+  if (opts.hiring) {
+    const openings = await importRows(sql, ctx(IMPORTED), "hiring", "openings", ["Senior backend engineer", "Sales executive", "Product designer"].map((role) => ({ values: { role } })));
+    await importRows(sql, ctx(IMPORTED), "hiring", "candidates", [
+      { values: { name: "Ana Ruiz", opening: openings.rows[0], start_date: "2026-11-02" } },
+      { values: { name: "Leo Grant", opening: openings.rows[1], start_date: "2026-11-10" } },
+      { values: { name: "Mei Chen", opening: openings.rows[2], start_date: "2026-11-16" } },
+      { values: { name: "Sam Ortiz", opening: openings.rows[0], start_date: "2026-12-01" } },
+    ]);
+  }
   await importRows(sql, ctx(IMPORTED), "contracts", "contracts", [
     { values: { customer: "Northwind", value: 3_840_000, start: "2025-11-15", owner: ID.wade } },
     { values: { customer: "Brightline", value: 5_760_000, start: "2025-02-03", owner: ID.wade } },

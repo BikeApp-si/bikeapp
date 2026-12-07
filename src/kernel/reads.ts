@@ -3,16 +3,30 @@
 // row they can't see is never said to exist. F7 adds the read-only copy, search and reports; this is what an agent
 // needs now (F6).
 import type postgres from "postgres";
-import type { Sheet, Step } from "../appfile/file.ts";
+import { ledgerOf, type Sheet, type Step } from "../appfile/file.ts";
+import { q } from "../tables/ddl.ts";
 import { canAtAll, may, NOT_FOUND, type Call, type Data } from "./call.ts";
 import { KernelError } from "./company.ts";
+import { datedState, type DatedState } from "./dated.ts";
 import { withOtherRows } from "./env.ts";
+import { parentColumn, treeOrder } from "./tree.ts";
 import { accessSql, filterSql, orderSql, Params, searchSql, summedColumns, type Filter, type Sort } from "./query.ts";
 import { appOf, fromColumns, sheetOf, tableOf, type LoadedApp } from "./setup.ts";
 import { allowedMoves, stepAllows, stepColumn, submitterOf } from "./steps.ts";
 import { readCall, todayOf } from "./waiting.ts";
 
-export type Row = { id: string; data: Data; parent: string | null; createdBy: string | null; createdAt: Date };
+// A table's read adds: a tree's level and whether rows sit under it; a dated row's state; a ledger entry reversed.
+export type Row = {
+  id: string;
+  data: Data;
+  parent: string | null;
+  createdBy: string | null;
+  createdAt: Date;
+  level?: number;
+  branch?: boolean;
+  dated?: DatedState;
+  reversed?: boolean;
+};
 
 // The apps the person has a role in that lets them see something; only these when given (an agent's apps).
 export async function appsFor(call: Call, only?: readonly string[] | null): Promise<LoadedApp[]> {
@@ -99,14 +113,32 @@ export async function listRows(call: Call, appRef: string, sheetId: string, qy: 
   const p = new Params();
   const where = await whereOf(call, app, sheet, qy, p);
   const order = orderSql(call, app, sheet, qy.sort, p);
-  const page = `${qy.limit !== undefined ? ` limit ${p.add(qy.limit)}` : ""}${qy.offset ? ` offset ${p.add(qy.offset)}` : ""}`;
+  // A tree with no sort, filter or search reads as a tree: every row, put in order under its row above, then the part
+  // asked for (Bike 1's M28).
+  const parent = parentColumn(sheet);
+  const asTree = !!parent && !qy.sort && !qy.filters?.length && !qy.search && !qy.parent;
+  const page = asTree ? "" : `${qy.limit !== undefined ? ` limit ${p.add(qy.limit)}` : ""}${qy.offset ? ` offset ${p.add(qy.offset)}` : ""}`;
   const found = await call.tx.unsafe(`select r.* from ${tableOf(call.setup, app, sheet)} r where ${where} order by ${order}${page}`, p.list as never[]);
+  let rows: Row[] = found.map((r) => rowOf(sheet, r));
+  if (asTree) {
+    const from = qy.offset ?? 0;
+    rows = treeOrder(rows, parent).slice(from, qy.limit === undefined ? undefined : from + qy.limit);
+  }
+  const reversed = await reversedOf(call, app, sheet, rows);
   const out: Row[] = [];
-  for (const r of found) {
-    const row = rowOf(sheet, r);
-    out.push({ ...row, data: await withOtherRows(call, app, sheet, row.id, row.data) });
+  for (const row of rows) {
+    const dated = datedState(sheet, row.data, call.setup.today);
+    out.push({ ...row, data: await withOtherRows(call, app, sheet, row.id, row.data), ...(dated ? { dated } : {}), ...(reversed.has(row.id) ? { reversed: true } : {}) });
   }
   return out;
+}
+
+// A ledger's entries another entry reverses (Bike 1's M29): read as reversed.
+async function reversedOf(call: Call, app: LoadedApp, sheet: Sheet, rows: Row[]): Promise<Set<string>> {
+  const l = ledgerOf(sheet);
+  if (!l || !rows.length) return new Set();
+  const found = await call.tx.unsafe<{ id: string }[]>(`select ${q(l.reverses)}::text as id from ${tableOf(call.setup, app, sheet)} where ${q(l.reverses)} = any($1::uuid[])`, [rows.map((r) => r.id)]);
+  return new Set(found.map((f) => f.id));
 }
 
 // How many rows match, and the money columns added up, over every row the person can see (not only those loaded).
