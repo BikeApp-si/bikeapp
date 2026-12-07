@@ -15,6 +15,8 @@ const FILES: Record<string, { path: () => string; type: string }> = {
   "alpine.min.js": { path: () => require.resolve("alpinejs/dist/cdn.min.js"), type: "text/javascript" },
   "code-boxes.js": { path: () => here("./scripts/code-boxes.js"), type: "text/javascript" },
   "live.js": { path: () => here("./scripts/live.js"), type: "text/javascript" },
+  "commands.js": { path: () => here("./scripts/commands.js"), type: "text/javascript" },
+  "table-keys.js": { path: () => here("./scripts/table-keys.js"), type: "text/javascript" },
 };
 
 const FAVICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -28 216 216"><rect x="-28" y="-28" width="216" height="216" rx="54" fill="#1E90FF"/><path fill="#FFFFFF" fill-rule="evenodd" d="${BIKE_B}"/></svg>`;

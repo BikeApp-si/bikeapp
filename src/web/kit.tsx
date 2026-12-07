@@ -214,7 +214,7 @@ export function Sidebar({ company, peopleCount, person, apps, toDo, path }: Shel
       <nav class="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 *:shrink-0">
         <NavItem href="/home" path={path} icon={<SystemIcon page="home" />} label="Home" />
         <NavItem href="/inbox" path={path} icon={<SystemIcon page="inbox" />} label="Inbox" bubble={toDo} />
-        {admin ? <NavItem href="/chats" path={path} icon={<SystemIcon page="chats" />} label="Chats" /> : null}
+        <NavItem href="/chats" path={path} icon={<SystemIcon page="chats" />} label="Chats" />
         {admin ? <NavItem href="/reports" path={path} icon={<SystemIcon page="reports" />} label="Reports" /> : null}
         <Section>Apps</Section>
         {apps.map((a) => (
@@ -277,13 +277,44 @@ export function TopBar({ title, icon, parent, children }: { title: string; icon:
 
 // A signed-in page: the sidebar as tall as the window, the page beside it. live: listens for changes to this company
 // (server-sent events) and asks the page's parts to refresh (scripts/live.js).
-export function Shell({ shell, title, children, live = true }: { shell: ShellProps; title: string; children?: Child; live?: boolean }) {
+export function Shell({ shell, title, children, live = true, scripts = [] }: { shell: ShellProps; title: string; children?: Child; live?: boolean; scripts?: string[] }) {
   return (
-    <Document title={`${title} · ${shell.company}`} scripts={live ? ["live.js"] : []}>
+    <Document title={`${title} · ${shell.company}`} scripts={[...(live ? ["live.js"] : []), "commands.js", ...scripts]}>
       <div class="flex h-screen overflow-hidden bg-white" {...(live ? { "data-live": "/events" } : {})}>
         <Sidebar {...shell} />
         <main class="flex min-w-0 flex-1 flex-col overflow-hidden">{children}</main>
       </div>
+      <CommandBar />
     </Document>
   );
 }
+
+// ⌘K's box (pages/commands.tsx draws its results, scripts/commands.js opens it), in every signed-in page.
+export function CommandBar() {
+  return (
+    <div id="commands" hidden class="fixed inset-0 z-40 bg-[rgba(15,23,43,.32)]">
+      <div role="dialog" aria-modal="true" aria-label="Go to" class="fixed top-[14vh] left-1/2 z-50 flex max-h-[min(560px,72vh)] w-[600px] -translate-x-1/2 flex-col overflow-hidden rounded-[12px] bg-white shadow-[0_24px_48px_rgba(15,23,43,.2)]">
+        <label class="flex h-12 shrink-0 items-center gap-2.5 border-b border-line px-4">
+          <Icon name="search" size={16} color="#62748E" />
+          <input
+            name="q"
+            aria-label="Search Bike"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="command-list"
+            autocomplete="off"
+            placeholder="Go to an app, a row or a page…"
+            class="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-[#90A1B9]"
+            hx-get="/commands"
+            hx-trigger="input changed delay:150ms, bike:open"
+            hx-target="#command-list"
+            hx-sync="this:replace"
+          />
+          <kbd class="rounded-[4px] border border-line px-1.5 text-[12px] text-muted">esc</kbd>
+        </label>
+        <div id="command-list" role="listbox" aria-label="Results" class="min-h-0 flex-1 overflow-y-auto p-2" />
+      </div>
+    </div>
+  );
+}
+

@@ -1,14 +1,12 @@
-// The frame every signed-in page shares (the sidebar's apps and counts, read with the person's own access), Home's
-// first form (F9 fills it), the live updates, and the cards for a missing page or something gone wrong.
+// The frame every signed-in page shares (the sidebar's apps and counts, read with the person's own access), the live
+// updates, and the cards for a missing page or something gone wrong.
 import { streamSSE } from "hono/streaming";
 import { appsFor, asPerson } from "../../kernel/reads.ts";
 import { waitingCounts } from "../../kernel/waiting.ts";
 import { CAP_COLOR_ORDER, CAP_COLORS } from "../../lib/cap-colors.ts";
-import { dailyHeading, firstName } from "../../lib/greeting.ts";
 import { schemaFor } from "../../tables/apply.ts";
 import { q } from "../../tables/ddl.ts";
-import { Button, Document, linkClass, MessageCard, Shell, TopBar, type ShellProps } from "../kit.tsx";
-import { SystemIcon } from "../icons.tsx";
+import { Button, Document, linkClass, MessageCard, type ShellProps } from "../kit.tsx";
 import { company, person, type Ctx, type Deps, type RouteDef } from "../routes.ts";
 
 // What the sidebar shows this person: their apps in order, each in its colour (cycling in the fixed order), how many
@@ -29,8 +27,6 @@ export async function shellFor(c: Ctx, d: Deps): Promise<ShellProps> {
     path: new URL(c.req.url).pathname,
   };
 }
-
-const dayIn = (at: Date, timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(at);
 
 export function NotFoundCard({ home }: { home: { href: string; label: string } }) {
   return (
@@ -73,24 +69,6 @@ export function ErrorCard({ signIn }: { signIn: boolean }) {
 }
 
 export const frameRoutes: RouteDef[] = [
-  {
-    method: "get",
-    path: "/home",
-    access: "person",
-    handle: async (c, d) => {
-      const co = company(c);
-      const me = person(c);
-      const shell = await shellFor(c, d);
-      return c.html(
-        <Shell shell={shell} title="Home">
-          <TopBar title="Home" icon={<SystemIcon page="home" />} />
-          <section class="mx-auto mt-[18vh] flex w-[720px] max-w-full flex-col items-center gap-6 px-6">
-            <h2 class="m-0 text-center text-[28px] font-semibold tracking-[-0.02em]">{dailyHeading(me.id, dayIn(d.now(), co.timeZone), firstName(me.name), co.shortName)}</h2>
-          </section>
-        </Shell>,
-      );
-    },
-  },
   {
     // The page's live updates (F7's change notices): which sheets changed, never their values; the page's parts
     // then read again with this person's access.

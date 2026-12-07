@@ -1,0 +1,143 @@
+// What the Data tab shows of one sheet (F9), read with the person's own access in one transaction: the sheets they
+// can open as tabs with their counts, the columns, each row's values as words, what they may change in it, the
+// steps they may move it to, and the totals over every row they can see.
+import type { Column, Sheet, Step } from "../../appfile/file.ts";
+import { keptByKernel } from "../../appfile/file.ts";
+import { canAtAll, linkTarget, may, titleOf, tryLoad, type Call } from "../../kernel/call.ts";
+import { KernelError } from "../../kernel/company.ts";
+import type { Sort } from "../../kernel/query.ts";
+import { appsFor, listRows, movesFor, sheetTotals, type Row } from "../../kernel/reads.ts";
+import type { LoadedApp } from "../../kernel/setup.ts";
+import { shown } from "../../kernel/values.ts";
+import { displayValue, US, type Formats } from "../../lib/format.ts";
+
+export const NO_APP = "That app doesn't exist, or you can't see it.";
+
+export type Cell = { column: Column; value: unknown; text: string; editable: boolean };
+export type ViewRow = { id: string; title: string; cells: Cell[]; step: Step | null; moves: Step[] };
+export type SheetTab = { id: string; name: string; count: number };
+export type SheetView = {
+  app: LoadedApp;
+  sheet: Sheet;
+  tabs: SheetTab[];
+  columns: Column[];
+  rows: ViewRow[];
+  count: number;
+  sums: Record<string, number>;
+  canAdd: boolean;
+  canDelete: boolean;
+  quick: Column[];
+  rowOne: string;
+  sort: Sort | null;
+  search: string;
+};
+
+export type SheetQuery = { sheet?: string; search?: string; sort?: Sort | null };
+
+// The sheets a person works in on the Data tab: a document's lines are read with their document (F10).
+const tabbed = (s: Sheet) => !s.parentSheet;
+
+// The columns the table shows: a worked-out value shown beside another column is read there, not as its own.
+export const tableColumns = (sheet: Sheet) => sheet.columns.filter((c) => !c.hintFor);
+
+// The questions a new row asks in the table: its name, what is required, and what its form adds. Columns the kernel
+// fills, or kept from before, are never asked. (The form's full rule, with what checks and rules read, comes with the
+// record in F10; the kernel refuses a row that misses one, with the reason.)
+export function quickColumns(sheet: Sheet): Column[] {
+  const ask = new Set([sheet.titleColumn, ...(sheet.form?.quick ?? []), ...sheet.columns.filter((c) => c.required).map((c) => c.id)]);
+  return sheet.columns.filter((c) => ask.has(c.id) && c.type !== "computed" && c.type !== "step" && !c.hintFor && !c.replacedBy && !keptByKernel(sheet, c.id));
+}
+
+// A cell changed in place: not the name (that opens the row), nor what is worked out, moved by steps, kept from before
+// or filled by the kernel, nor a question the row doesn't ask.
+const inPlace = (sheet: Sheet, c: Column, data: Record<string, unknown>, today: string) =>
+  c.id !== sheet.titleColumn && c.type !== "computed" && c.type !== "step" && c.type !== "file" && c.type !== "money_range" && !c.replacedBy && !keptByKernel(sheet, c.id) && shown(c, data, today);
+
+// The names a row's values read as: people, steps, and the rows its links point at.
+export async function namesFor(call: Call, app: LoadedApp, sheet: Sheet) {
+  const linked = new Map<string, string>();
+  return {
+    names: {
+      person: (id: string) => call.setup.people.get(id)?.name,
+      step: (id: string) => sheet.steps?.find((s) => s.id === id)?.name,
+      row: (id: string) => linked.get(id),
+      file: () => "File",
+    },
+    // Links are read ahead of drawing, since a linked row's title is read from the database.
+    async load(rows: Row[]) {
+      for (const c of sheet.columns.filter((x) => x.type === "link")) {
+        const t = linkTarget(call, app, c);
+        if (!t) continue;
+        for (const r of rows) {
+          const id = r.data[c.id];
+          if (typeof id !== "string" || linked.has(id)) continue;
+          const found = await tryLoad(call, t.app, t.sheet, id);
+          linked.set(id, found ? await titleOf(call, t.app, t.sheet, found.data) : "");
+        }
+      }
+    },
+  };
+}
+
+export async function viewRow(call: Call, app: LoadedApp, sheet: Sheet, row: Row, names: Awaited<ReturnType<typeof namesFor>>["names"], f: Formats = US): Promise<ViewRow> {
+  const canEdit = await may(call, app, sheet, "edit", row);
+  const stepCol = sheet.columns.find((c) => c.type === "step");
+  const step = stepCol ? (sheet.steps?.find((s) => s.id === row.data[stepCol.id]) ?? null) : null;
+  return {
+    id: row.id,
+    title: await titleOf(call, app, sheet, row.data),
+    cells: tableColumns(sheet).map((c) => ({ column: c, value: row.data[c.id] ?? null, text: displayValue(c, row.data[c.id], names, f), editable: canEdit && inPlace(sheet, c, row.data, call.ctx.today) })),
+    step,
+    moves: stepCol ? await movesFor(call, app, sheet, row) : [],
+  };
+}
+
+// One app's sheet as the Data tab shows it; refused as not there when the person can't see it.
+export async function sheetView(call: Call, appKey: string, qy: SheetQuery = {}, f: Formats = US): Promise<SheetView> {
+  const app = (await appsFor(call)).find((a) => a.key === appKey);
+  if (!app) throw new KernelError(NO_APP);
+  const visible: Sheet[] = [];
+  for (const s of app.file.sheets.filter(tabbed)) if (await canAtAll(call, app, s, "see")) visible.push(s);
+  const sheet = visible.find((s) => s.id === qy.sheet) ?? visible[0];
+  if (!sheet) throw new KernelError(NO_APP);
+  const sort = qy.sort && sheet.columns.some((c) => c.id === qy.sort!.column) ? qy.sort : null;
+  const search = qy.search?.trim() ?? "";
+  const tabs: SheetTab[] = [];
+  for (const s of visible) tabs.push({ id: s.id, name: s.name, count: (await sheetTotals(call, app.key, s.id)).count });
+  const found = await listRows(call, app.key, sheet.id, { ...(sort ? { sort } : {}), ...(search ? { search } : {}) });
+  const { names, load } = await namesFor(call, app, sheet);
+  await load(found);
+  const rows: ViewRow[] = [];
+  for (const r of found) rows.push(await viewRow(call, app, sheet, r, names, f));
+  const totals = await sheetTotals(call, app.key, sheet.id, search ? { search } : {});
+  return {
+    app,
+    sheet,
+    tabs,
+    columns: tableColumns(sheet),
+    rows,
+    count: totals.count,
+    sums: totals.sums,
+    canAdd: await canAtAll(call, app, sheet, "add"),
+    canDelete: await canAtAll(call, app, sheet, "delete"),
+    quick: quickColumns(sheet),
+    rowOne: sheet.row?.one ?? "row",
+    sort,
+    search,
+  };
+}
+
+// The choices a cell's editor offers: a choice's options, the company's people, or the rows a link may point at.
+export async function choicesFor(call: Call, app: LoadedApp, c: Column): Promise<{ id: string; name: string }[] | null> {
+  if (c.type === "choice") return c.options ?? [];
+  if (c.type === "person") return [...call.setup.people].map(([id, p]) => ({ id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name));
+  if (c.type === "link") {
+    const t = linkTarget(call, app, c);
+    if (!t || !(await canAtAll(call, t.app, t.sheet, "see"))) return [];
+    const rows = await listRows(call, t.app.key, t.sheet.id, {});
+    const out: { id: string; name: string }[] = [];
+    for (const r of rows) out.push({ id: r.id, name: await titleOf(call, t.app, t.sheet, r.data) });
+    return out;
+  }
+  return null;
+}

@@ -12,7 +12,8 @@
     "css": "tailwindcss -i src/web/styles.css -o dist/app.css --minify",
     "export:open": "tsx scripts/export-open.ts",
     "dev:hosted": "pnpm css && tsx watch src/hosted/main.ts",
-    "start:hosted": "pnpm css && tsx src/hosted/main.ts"
+    "start:hosted": "pnpm css && tsx src/hosted/main.ts",
+    "seed:dev": "tsx scripts/seed-dev.ts"
   },
   "dependencies": {
     "@hono/node-server": "2.1.11",

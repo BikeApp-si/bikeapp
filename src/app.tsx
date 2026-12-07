@@ -8,6 +8,10 @@ import type { Live } from "./live.ts";
 import { mcpRoute } from "./mcp/http.ts";
 import { serveAsset } from "./web/assets.ts";
 import { galleryRoutes } from "./web/pages/gallery.tsx";
+import { KernelError } from "./kernel/company.ts";
+import { appRoutes } from "./web/pages/app.tsx";
+import { commandRoutes } from "./web/pages/commands.tsx";
+import { homeRoutes } from "./web/pages/home.tsx";
 import { ErrorCard, frameRoutes, NoCompanyCard, NotFoundCard } from "./web/pages/frame.tsx";
 import { signInRoutes } from "./web/pages/signin.tsx";
 import { mountRoutes, placeOf, type Ctx, type Env, type RouteDef } from "./web/routes.ts";
@@ -40,7 +44,7 @@ export type AppOptions = {
 };
 
 // The pages of the open Bike; the hosted service adds its own.
-export const openRoutes: RouteDef[] = [...signInRoutes, ...frameRoutes, ...galleryRoutes];
+export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...commandRoutes, ...frameRoutes, ...appRoutes, ...galleryRoutes];
 
 export function createApp(opts: AppOptions = {}) {
   const app = new Hono<Env>();
@@ -74,6 +78,8 @@ export function createApp(opts: AppOptions = {}) {
   mountRoutes(app, deps, [...openRoutes, ...(opts.hosted?.routes ?? [])], { notFound });
   app.notFound((c) => notFound(c as Ctx));
   app.onError((e, c) => {
+    // A part the kernel refused (a row that isn't there, or a change the person can't make): its reason, in words.
+    if (e instanceof KernelError && c.req.header("hx-request") === "true") return c.text(e.message, 400);
     console.error(e);
     return c.html(<ErrorCard signIn={(c as Ctx).get("place")?.kind === "company"} />, 500);
   });

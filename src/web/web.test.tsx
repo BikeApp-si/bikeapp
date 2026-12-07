@@ -7,6 +7,7 @@ import type { Live } from "../live.ts";
 import { outbox } from "../mail/send.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { mountRoutes, type Env, type RouteDef } from "./routes.ts";
+import { Browser as TestBrowser } from "./test-browser.ts";
 
 // The pages through the service (F8), from Bike 1's sign-in, sign-up, tenancy, access, pages and logout flows: plain
 // forms and redirects, so each step is a request with its address and cookies.
@@ -23,27 +24,9 @@ let notices: ((c: { company: string; changeSet: string; sheets: string[] }) => v
 const live = { on: (_company: string, fn: (typeof notices)[number]) => (notices.push(fn), () => void (notices = notices.filter((f) => f !== fn))) } as unknown as Live;
 const app = createApp({ sql, rootHost: ROOT, live, hosted: { routes: [boom, adminOnly, adminPart] } });
 
-// A browser, as far as these pages need one: cookies kept per address, redirects not followed.
-export class Browser {
-  jar = new Map<string, Map<string, string>>();
-  constructor(private ip = "10.20.0.1") {}
-  async go(host: string, path: string, form?: Record<string, string>, headers: Record<string, string> = {}) {
-    const cookies = [...(this.jar.get(host) ?? new Map())].map(([k, v]) => `${k}=${v}`).join("; ");
-    const res = await app.request(path, {
-      method: form ? "POST" : "GET",
-      headers: { host, "x-forwarded-for": this.ip, "user-agent": "Mozilla/5.0 (Macintosh) Chrome/130.0", ...(cookies ? { cookie: cookies } : {}), ...headers },
-      ...(form ? { body: new URLSearchParams(form) } : {}),
-    });
-    const set = res.headers.getSetCookie();
-    const mine = this.jar.get(host) ?? new Map<string, string>();
-    for (const line of set) {
-      const [pair] = line.split(";");
-      const [k, ...v] = pair!.split("=");
-      if (/max-age=0/i.test(line) || /expires=Thu, 01 Jan 1970/i.test(line)) mine.delete(k!.trim());
-      else mine.set(k!.trim(), v.join("="));
-    }
-    this.jar.set(host, mine);
-    return { res, status: res.status, location: res.headers.get("location"), html: await res.text() };
+class Browser extends TestBrowser {
+  constructor(ip?: string) {
+    super(app, ip);
   }
 }
 
