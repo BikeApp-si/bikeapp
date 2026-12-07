@@ -1,0 +1,16 @@
+{
+  "message": "The chat so far:\nAdmin: Why can't lead owners see companies?\nBike: Lead owners can only see sheets that name them in a person column, or that link to a row they already see. Companies has just Name and Website, with no person column and no link to Leads, so Bike doesn't show its rows to them. Its access is none for now, and that's deliberate until you say who should see it. Adding an Owner column to Companies would let each owner see the companies they own. Or you could let all lead owners see every company.\nAdmin: Can Bike send a Slack message when a lead is won?\nBike: Bike can't send Slack messages yet, because connections to other software like Slack aren't in Bike. The nearest it can do is a rule that emails people in the company when a lead reaches Won, such as Wade and Dev. Slack would need to be set up separately.\n\nLatest message:\nCompanies?",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"way\":\"unsure\"}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 282,
+      "tokensOut": 12,
+      "cacheRead": 630,
+      "cacheWrite": 0
+    },
+    "ms": 877
+  }
+}

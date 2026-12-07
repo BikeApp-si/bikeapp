@@ -1,13 +1,14 @@
 // The scheduled report emails (F7), from Bike 1's server/kernel/report/scheduled.ts, run by the hourly job from 07:00
 // in the company's time zone. Each saved report that is owed a send runs its query again as its author, with the
 // author's access as of now: no AI, the kernel adds it up. The run is kept with the report, and the email is queued in
-// the outbox, so a refused send is tried again (how it reads, with its PDF, comes with F13). Once per report and date.
+// the outbox, so a refused send is tried again (how it reads, with its PDF, comes with F13), and the report's chat gets a short reply saying so. Once per report and date.
 // An author who is no longer an admin gets nothing and the schedule stops; a query that can't run any more sends its
 // plain reason instead.
 import type postgres from "postgres";
 import { dayIn } from "../../lib/format.ts";
 import { schemaFor } from "../../tables/apply.ts";
 import { q } from "../../tables/ddl.ts";
+import { addMessage, updateMessage } from "../chats.ts";
 import { KernelError } from "../company.ts";
 import { logEvent } from "../events.ts";
 import { readCall } from "../waiting.ts";
@@ -69,7 +70,10 @@ export async function sendScheduledReports(sql: postgres.Sql, company: string, n
         return true;
       }
       const text = `Emailed to you: as of ${weekday(today)}, ${when(now, timeZone)}.`;
-      const run = await saveReport(tx, w, { chatId: first.chatId, firstId: first.id, title: first.title, query: first.query, chart: first.chart, series: first.series, how: first.how, missing: first.missing, sentence: text, result, ranAt: now });
+      // The chat says so (m33-c): a short reply with the run's card and downloads.
+      const messageId = first.chatId ? await addMessage(tx, w, first.chatId, { from: "bike", text }) : null;
+      const run = await saveReport(tx, w, { chatId: first.chatId, messageId, firstId: first.id, title: first.title, query: first.query, chart: first.chart, series: first.series, how: first.how, missing: first.missing, sentence: text, result, ranAt: now });
+      if (messageId) await updateMessage(tx, w, messageId, { parts: [{ kind: "report", reportId: run.id, brief: true }] });
       await tx.unsafe(`update ${s}.report_sends set report = $3 where saved = $1 and on_date = $2`, [o.id, o.on, run.id]);
       const mail: ReportMail = { kind: "run", reportId: run.id, every };
       await tx.unsafe(`insert into ${s}.outbox (person, kind, payload, created_at) values ($1, 'report', $2, $3)`, [o.author, tx.json(mail as never), now.toISOString()]);

@@ -73,7 +73,7 @@ const text = (v: string, max: number, what: string) => {
 const formatsOfRow = (c: CompanyRow) =>
   formatsOf({ currency: c.currency, numberGrouping: c.number_grouping, dateStyle: c.date_style, fiscalYearStart: c.fiscal_year_start });
 
-async function mustBeAdmin(tx: Db, s: string, person: string) {
+export async function mustBeAdmin(tx: Db, s: string, person: string) {
   const [p] = await tx.unsafe<{ admin: boolean }[]>(`select admin from ${s}.people where id = $1`, [person]);
   if (!p?.admin) throw new KernelError("Only admins can do that.");
 }

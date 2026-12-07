@@ -15,6 +15,8 @@ import { checkRule, companyRuleSet, ruleSetOf } from "./rule-set.ts";
 
 type Saved = { version: number; rules: CompanyRule[] };
 
+export const MOVED_PAST = "The company rules changed since this preview. Send your message again to see it as it is now.";
+
 async function mustBeAdmin(tx: postgres.TransactionSql, schema: string, person: string) {
   const [p] = await tx.unsafe<{ admin: boolean }[]>(`select admin from ${q(schema)}.people where id = $1`, [person]);
   if (!p?.admin) throw new KernelError("Only admins can do that.");
@@ -49,11 +51,13 @@ export function problemsOf(files: ReadonlyMap<string, CapabilityFile>, people: R
 }
 
 // Saves the whole list as the next version. Refused in plain words when a part doesn't fit its app or a circle would
-// pass through it; nothing is saved then.
-export async function saveCompanyRules(sql: postgres.Sql, company: string, person: string, raw: unknown, at?: Date): Promise<{ version: number }> {
+// pass through it; nothing is saved then. basedOn (F16 · company rules): the version a preview was made from; refused
+// when the rules have moved past it, since what was previewed is no longer what would be saved.
+export async function saveCompanyRules(sql: postgres.Sql, company: string, person: string, raw: unknown, at?: Date, opts: { basedOn?: number } = {}): Promise<{ version: number }> {
   const schema = schemaFor(company);
   return sql.begin(async (tx) => {
     await mustBeAdmin(tx, schema, person);
+    if (opts.basedOn !== undefined && (await current(tx, schema)).version !== opts.basedOn) throw new KernelError(MOVED_PAST);
     const parsed = companyRulesSchema.safeParse(raw);
     if (!parsed.success) throw new KernelError(`The company rules aren't valid: ${parsed.error.issues[0]?.message}`, parsed.error.issues.map((i) => i.message));
     const apps = await tx.unsafe<{ id: string; file: CapabilityFile }[]>(`select a.id, v.file from ${q(schema)}.apps a join ${q(schema)}.app_versions v on v.app = a.id and v.version = a.version order by a.position`);
@@ -67,7 +71,9 @@ export async function saveCompanyRules(sql: postgres.Sql, company: string, perso
     if (removed) throw new KernelError(removed);
     // One save at a time: the next version is taken under a lock on the list.
     await tx.unsafe(`lock table ${q(schema)}.company_rules in exclusive mode`);
-    const version = (await current(tx, schema)).version + 1;
+    const now = (await current(tx, schema)).version;
+    if (opts.basedOn !== undefined && now !== opts.basedOn) throw new KernelError(MOVED_PAST);
+    const version = now + 1;
     await tx.unsafe(`insert into ${q(schema)}.company_rules (version, rules, created_at, created_by) values ($1, $2, $3, $4)`, [version, tx.json(parsed.data as never), (at ?? new Date()).toISOString(), person]);
     return { version };
   });

@@ -76,8 +76,9 @@ async function run(call: Call, op: Op, made: string[]): Promise<string> {
 }
 
 // kernel: the kernel's own values (a reversal's). allowStep and missing: an import, which brings rows in at their step
-// and may leave required columns for someone to fill in later.
-type AddOpts = { kernel?: boolean; allowStep?: boolean; missing?: string[]; newDocument?: boolean };
+// and may leave required columns for someone to fill in later. history (F16 build): a build's rows come in as they were
+// in the old system, starting no rules (Bike 1's importRows history, 4c).
+type AddOpts = { kernel?: boolean; allowStep?: boolean; missing?: string[]; newDocument?: boolean; history?: boolean };
 
 async function add(call: Call, app: LoadedApp, sheet: Sheet, values: Record<string, unknown>, parent: string | null, opts: AddOpts = {}): Promise<string> {
   const kernel = !!opts.kernel;
@@ -119,7 +120,7 @@ async function add(call: Call, app: LoadedApp, sheet: Sheet, values: Record<stri
   call.changes.push({ app: app.key, sheet: sheet.id, row: id, parent, op: "add", before: null, after, ...(call.asRule ? { byRule: true } : {}) });
   await recountTotals(call, app, sheet, null, { data: after, parent });
   await recountBalances(call, app, sheet, after);
-  if (!call.restoring) await runRules(call, { kind: "created", app, sheet, row: id }, WRITERS);
+  if (!call.restoring && !opts.history) await runRules(call, { kind: "created", app, sheet, row: id }, WRITERS);
   return id;
 }
 
@@ -158,6 +159,14 @@ async function move(call: Call, app: LoadedApp, sheet: Sheet, id: string, before
       [id, call.ctx.person],
     );
     if (deciding) throw new KernelError(`${await title()} is waiting on ${call.setup.people.get(deciding.person)?.name ?? "someone"} to decide.`);
+    // F16 build: a row a build brought in with required columns empty moves on once they are filled (4c's question,
+    // build-waits.ts; Bike 1's rows.ts importGaps).
+    const gaps = await call.tx.unsafe<{ until_column: string }[]>(`select distinct until_column from ${q(call.setup.schema)}.waits where row_id = $1 and rule = 'import' and cleared_at is null and until_column is not null`, [id]);
+    const empty = gaps.map((g) => sheet.columns.find((c) => c.id === g.until_column)?.name).filter(Boolean);
+    if (empty.length) throw new KernelError(`${await title()} needs ${empty.join(" and ")} filled in before it moves on.`);
+    // An AI step's suggestion waits to be confirmed or changed first (8h, proposals.ts).
+    const [suggested] = await call.tx.unsafe<{ column_id: string }[]>(`select column_id from ${q(call.setup.schema)}.proposals where row_id = $1 and status = 'waiting' limit 1`, [id]);
+    if (suggested) throw new KernelError(`${await title()} has a suggested ${sheet.columns.find((c) => c.id === suggested.column_id)?.name ?? "value"} to confirm or change before it moves on.`);
   }
   const step = target && !call.asRule && stepAllows(from, target, submitterOf(sheet, before.data, before.createdBy), call.ctx.person);
   if (step && !step.ok)
@@ -264,7 +273,7 @@ export async function importRows(sql: postgres.Sql, ctx: Ctx, app: string, sheet
   return sql.begin((tx) => importIn(tx, ctx, app, sheetId, input, opts));
 }
 
-export async function importIn(tx: postgres.TransactionSql, ctx: Ctx, app: string, sheetId: string, input: ImportRow[], opts: { match?: string } = {}): Promise<Imported> {
+export async function importIn(tx: postgres.TransactionSql, ctx: Ctx, app: string, sheetId: string, input: ImportRow[], opts: { match?: string; history?: boolean } = {}): Promise<Imported> {
   {
     const call: Call = { tx, setup: await loadSetup(tx, ctx.company, ctx.today), ctx: { ...ctx, way: "import" }, changes: [], roles: new Map(), deleting: new Set(), going: new Set(), ...notRunning() };
     const a = appOf(call.setup, app);
@@ -291,7 +300,7 @@ export async function importIn(tx: postgres.TransactionSql, ctx: Ctx, app: strin
           updated++;
           continue;
         }
-        const id = await add(call, a, sheet, r.values, null, { allowStep: true, missing: r.missing ?? [] });
+        const id = await add(call, a, sheet, r.values, null, { allowStep: true, missing: r.missing ?? [], history: opts.history });
         rows.push(id);
         if (k) matched.set(k, id);
       } catch (e) {

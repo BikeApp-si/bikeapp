@@ -104,6 +104,33 @@ export function kernelSql(schema: string): string[] {
     ...booksSql(s),
     // The drafts rules raised in the books (books/drafts.ts): one per rule and row; a draft deleted lets it be raised again.
     `create table if not exists ${s}.book_rule_drafts (document uuid primary key references ${s}.book_documents (id) on delete cascade, app text not null, row_id uuid not null, rule text not null, unique (app, row_id, rule))`,
+    // The AI (F16): every call to a model, with its cost at list prices (and, hosted, the credits it took), logged in its
+    // own transaction so a failed or refused call still counts (ai/log.ts). Only added.
+    `create table if not exists ${s}.ai_calls (id uuid primary key default gen_random_uuid(), seq bigint generated always as identity, at timestamptz not null, prompt text not null, version integer not null, model text not null, tokens_in integer not null, tokens_out integer not null, cache_read integer not null, cache_write integer not null, cost_usd numeric(12, 6) not null, credits integer not null default 0, ms integer not null, person uuid references ${s}.people (id), app text, chat uuid, attempt integer not null, passed boolean not null, problem text)`,
+    `create index if not exists ai_calls_at on ${s}.ai_calls (at)`,
+    `create or replace trigger ai_calls_only_added before update or delete on ${s}.ai_calls for each row execute function ${s}.only_added()`,
+    // Settings › AI: the company's own Anthropic key, sealed with SESSION_SECRET, its last four characters, and the
+    // monthly cap in dollars (ai/settings.ts); one row.
+    `create table if not exists ${s}.ai_settings (one boolean primary key default true check (one), key_sealed text, key_last4 text, cap_usd numeric(12, 2), updated_at timestamptz not null, updated_by uuid references ${s}.people (id))`,
+    // Setup (2b–2f, F16): what the address set, what the company does, and where setup is while it runs (kernel/setup/).
+    `alter table ${s}.company add column if not exists holiday_country text, add column if not exists what_it_does text, add column if not exists business_model text, add column if not exists products jsonb not null default '[]', add column if not exists setup jsonb, add column if not exists setup_done_at timestamptz`,
+    // Public holidays a build found in the policies, with the file and page that list them (holidays.ts).
+    `create table if not exists ${s}.holidays (date date primary key, name text not null, file text not null, page integer, created_at timestamptz not null)`,
+    // Work for the worker (jobs/run.ts): written in the caller's transaction, so it exists only if what it answers does.
+    `create table if not exists ${s}.jobs (id uuid primary key default gen_random_uuid(), seq bigint generated always as identity, person uuid references ${s}.people (id), kind text not null, payload jsonb not null, message uuid, status text not null default 'queued', error text, created_at timestamptz not null, started_at timestamptz, finished_at timestamptz)`,
+    `create index if not exists jobs_queued on ${s}.jobs (created_at, seq) where status = 'queued'`,
+    // An AI step's state and who confirms it; its suggestion, kept apart from the row until a person settles it (proposals.ts).
+    `alter table ${s}.ai_steps add column if not exists sheet text, add column if not exists person uuid, add column if not exists status text not null default 'queued'`,
+    `create table if not exists ${s}.proposals (id uuid primary key default gen_random_uuid(), seq bigint generated always as identity, app text not null, sheet text not null, row_id uuid not null, column_id text not null, ai_step uuid references ${s}.ai_steps (id), value jsonb not null, reason text not null, confidence real not null, person uuid references ${s}.people (id), status text not null default 'waiting', created_at timestamptz not null, decided_by uuid references ${s}.people (id), decided_at timestamptz)`,
+    `create index if not exists proposals_waiting on ${s}.proposals (row_id) where status = 'waiting'`,
+    // F16 plans and chat: files a person attached to a chat message, kept for that chat's work (src/chat/files.ts); only
+    // the person who attached one opens it.
+    `create table if not exists ${s}.chat_files (id uuid primary key default gen_random_uuid(), person uuid not null references ${s}.people (id), name text not null, mime text not null, bytes bytea not null, created_at timestamptz not null)`,
+    // F16 · Customize: the three suggestion chips for an app's version (6b, 6g), written once after it is saved
+    // (src/chat/customize-suggestions.ts).
+    `create table if not exists ${s}.customize_suggestions (app text not null references ${s}.apps (id) on delete cascade, version integer not null, items jsonb not null, created_at timestamptz not null, primary key (app, version))`,
+    // F16 · ontology: the coherence check's one current result, and the hash of the app texts it read (kernel/coherence.ts).
+    `create table if not exists ${s}.coherence (one boolean primary key default true check (one), input_hash text not null, items jsonb not null, checked_at timestamptz not null)`,
   ];
 }
 

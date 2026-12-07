@@ -3,6 +3,8 @@ import type { Formats } from "../lib/format.ts";
 import { canAtAll, type Call } from "./call.ts";
 import { KernelError } from "./company.ts";
 import { filterSql, Params, type Filter } from "./query.ts";
+import { companyFormats } from "./settings.ts";
+import { q } from "../tables/ddl.ts";
 
 // From Bike 1's server/kernel/filter-words.ts; the prompt that reads it comes with the AI paths (F16).
 // Filters in plain words (0.4, M21). The small model reads the request against the sheet's columns, by name, and
@@ -43,8 +45,9 @@ export async function filterWordsInput(call: Call, appRef: string, sheetId: stri
   const text = request.trim();
   if (!text) throw new KernelError("Describe the rows you want to see.");
   if (text.length > 300) throw new KernelError("Keep it to a sentence or two.");
-  // People by name, as the Filter menu's picker lists them; their teams come with People (F12).
-  const people = [...call.setup.people].map(([id, p]) => ({ id, name: p.name, team: null as string | null })).sort((a, b) => a.name.localeCompare(b.name));
+  // People as the Filter menu's picker lists them (Bike 1's peoplePicker: in the order they were added), with their
+  // teams, so "from Engineering" can name Engineering's people (F16: the same request as Bike 1's, so its answers hold).
+  const people = [...(await call.tx.unsafe<{ id: string; name: string; team: string | null }[]>(`select id, name, team from ${q(call.setup.schema)}.people order by seq`))];
   const row = { one: sheet.row?.one ?? "row", many: sheet.row?.many ?? "rows" };
   const input: WordsInput = {
     today: call.setup.today,
@@ -56,6 +59,7 @@ export async function filterWordsInput(call: Call, appRef: string, sheetId: stri
     })),
     people: people.map((p) => ({ name: p.name, team: p.team })),
     request: text,
+    formats: await companyFormats(call.tx, call.setup.company),
   };
   return { input, sheet, people: people.map((p) => ({ id: p.id, name: p.name })) };
 }

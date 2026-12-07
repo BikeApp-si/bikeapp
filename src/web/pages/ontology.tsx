@@ -1,11 +1,21 @@
 // The Ontology (4e and M34, F12), admins only (the kernel refuses everyone else too): how the company runs, the
 // kernel's breakdown of every connection and each app in a sentence, and what is worth a look. Versions lists every
-// kept version; ?version=N shows an older one read only. Writing it (prompt 6) and Regenerate come with the AI paths
-// (F16); until then the page reads from the app files where nothing was written.
+// kept version; ?version=N shows an older one read only. F16: prompt 6 writes it and the coherence check leads Worth a
+// look (ai/ontology.ts), queued by Regenerate or by the page finding itself out of date; with no model the page reads
+// from the app files. ?tab=rules is the Company rules tab (web/ontology/company-rules.tsx).
 import type { Child } from "hono/jsx";
-import { listOntologyVersions, ontologyInput, ontologyLine, ontologyText, ontologyView, pastBanner, pastInput, readOntology, readOntologyVersion, writtenWhen, type OntologyView } from "../../kernel/ontology.ts";
+import { hashOf, listOntologyVersions, ontologyInput, ontologyLine, ontologyText, ontologyView, pastBanner, pastInput, readOntology, readOntologyVersion, writtenWhen, type OntologyView } from "../../kernel/ontology.ts";
+// F16 · ontology and company rules
+import { queueOntology } from "../../ai/ontology.ts";
+import { hasModel } from "../../ai/settings.ts";
+import { applyCompanyFromChat, sendCompanyRules } from "../../chat/company-rules.ts";
+import { companyRulesView } from "../../chat/company-rules-view.ts";
+import { KernelError } from "../../kernel/company.ts";
+import { coherenceHash, readCoherence } from "../../kernel/coherence.ts";
+import { due } from "../../kernel/ontology-write.ts";
+import { CompanyRulesTab } from "../ontology/company-rules.tsx";
 import { Icon, SystemIcon } from "../icons.tsx";
-import { cn, Shell, TopBar } from "../kit.tsx";
+import { cn, Segmented, Shell, TopBar } from "../kit.tsx";
 import { company, person, type Ctx, type Deps, type RouteDef } from "../routes.ts";
 import { shellFor } from "./frame.tsx";
 
@@ -152,10 +162,14 @@ async function viewOf(c: Ctx, d: Deps, asked: number | null) {
     const kept = await readOntologyVersion(d.sql, w, asked);
     if (!kept) return null;
     const view = ontologyView({ ...input, ...(await pastInput(d.sql, w, kept.read)) }, kept, [], colors);
-    return { shell, view, versions, line: ontologyLine(view, now, co.timeZone, undefined, true), past: { version: kept.version, banner: pastBanner(kept.version, kept.writtenAt, view.each.map((x) => x.name), now, co.timeZone) } };
+    return { shell, view, versions, line: ontologyLine(view, now, co.timeZone, undefined, true), past: { version: kept.version, banner: pastBanner(kept.version, kept.writtenAt, view.each.map((x) => x.name), now, co.timeZone) }, model: false };
   }
-  const view = ontologyView(input, stored, [], colors);
-  return { shell, view, versions, line: ontologyLine(view, now, co.timeZone), past: null };
+  const coherence = await readCoherence(d.sql, w);
+  // Out of date (what it reads from changed): the job writes it again, at most once every 10 minutes.
+  const model = await hasModel(d.sql, co.address);
+  if (model && input.capabilities.length && (due(stored, hashOf(input), now) || coherence?.inputHash !== coherenceHash(input))) await queueOntology(d.sql, w);
+  const view = ontologyView(input, stored, coherence?.items ?? [], colors);
+  return { shell, view, versions, line: ontologyLine(view, now, co.timeZone), past: null, model };
 }
 
 const askedOf = (c: Ctx) => {
@@ -169,18 +183,28 @@ export const ontologyRoutes: RouteDef[] = [
     path: "/ontology",
     access: "admin",
     handle: async (c, d) => {
+      if (c.req.query("tab") === "rules") return rulesPage(c, d);
       const got = await viewOf(c, d, askedOf(c));
       if (!got) return c.notFound();
-      const { shell, view, versions, line, past } = got;
+      const { shell, view, versions, line, past, model } = got;
       return c.html(
         <Shell shell={shell} title="Ontology">
           <TopBar title="Ontology" icon={<SystemIcon page="ontology" />}>
+            <Tabs rules={false} />
             <div class="flex items-center gap-2.5">
               {versions.length ? <Versions versions={versions} showing={past?.version ?? view.version} /> : null}
               <a href={past ? `/ontology/download?version=${past.version}` : "/ontology/download"} class={OUTLINED}>
                 <Icon name="download" size={16} strokeWidth={2} />
                 {past ? `Download version ${past.version}` : "Download"}
               </a>
+              {past || !model ? null : (
+                <form method="post" action="/ontology/regenerate">
+                  <button type="submit" class={OUTLINED}>
+                    <Icon name="refresh-cw" size={16} strokeWidth={2} />
+                    Regenerate
+                  </button>
+                </form>
+              )}
             </div>
           </TopBar>
           <Body view={view} line={line} {...(past ? { past: past.banner } : {})} />
@@ -200,4 +224,81 @@ export const ontologyRoutes: RouteDef[] = [
       return c.body(ontologyText(got.view), 200, { "Content-Type": "text/plain; charset=utf-8", "Content-Disposition": `attachment; filename="${name}"` });
     },
   },
+  // F16 · ontology: Regenerate queues prompt 6 and the coherence check; the page shows the new version once written.
+  {
+    method: "post",
+    path: "/ontology/regenerate",
+    access: "admin",
+    partOf: "/ontology",
+    handle: async (c, d) => {
+      await queueOntology(d.sql, whoOf(c, d));
+      return c.redirect("/ontology", 303);
+    },
+  },
+  // F16 · company rules: the tab's body (drawn again while Bike works), a message, and Apply.
+  {
+    method: "get",
+    path: "/ontology/rules/tab",
+    access: "admin",
+    partOf: "/ontology",
+    handle: async (c, d) => c.html(<CompanyRulesTab view={await companyRulesView(d.sql, whoOf(c, d))} model={await hasModel(d.sql, company(c).address)} />),
+  },
+  {
+    method: "post",
+    path: "/ontology/rules/say",
+    access: "admin",
+    partOf: "/ontology",
+    handle: async (c, d) => {
+      const text = String((await c.req.parseBody()).text ?? "");
+      return refused(c, () => sendCompanyRules(d.sql, whoOf(c, d), text));
+    },
+  },
+  {
+    method: "post",
+    path: "/ontology/rules/apply",
+    access: "admin",
+    partOf: "/ontology",
+    handle: async (c, d) => refused(c, () => applyCompanyFromChat(d.sql, whoOf(c, d), c.req.query("chat") ?? "", c.req.query("plan") ?? "")),
+  },
 ];
+
+// F16 · company rules
+const whoOf = (c: Ctx, d: Deps) => ({ company: company(c).address, person: person(c).id, now: d.now() });
+
+// Back to the tab; a refusal comes back with it, in plain words.
+async function refused(c: Ctx, fn: () => Promise<unknown>) {
+  try {
+    await fn();
+    return c.redirect("/ontology?tab=rules", 303);
+  } catch (e) {
+    if (!(e instanceof KernelError)) throw e;
+    return c.redirect(`/ontology?tab=rules&error=${encodeURIComponent(e.message)}`, 303);
+  }
+}
+
+const Tabs = ({ rules }: { rules: boolean }) => (
+  <>
+    <Segmented
+      label="Ontology or Company rules"
+      items={[
+        { label: <><Icon name="network" size={14} />Ontology</>, href: "/ontology", active: !rules },
+        { label: <><Icon name="scroll-text" size={14} />Company rules</>, href: "/ontology?tab=rules", active: rules },
+      ]}
+    />
+  </>
+);
+
+// The Company rules tab keeps the header in place: the chat and the rules scroll on their own, as in Customize.
+async function rulesPage(c: Ctx, d: Deps) {
+  const shell = await shellFor(c, d);
+  const view = await companyRulesView(d.sql, whoOf(c, d));
+  const error = c.req.query("error")?.slice(0, 300) ?? null;
+  return c.html(
+    <Shell shell={shell} title="Company rules">
+      <TopBar title="Ontology" icon={<SystemIcon page="ontology" />}>
+        <Tabs rules />
+      </TopBar>
+      <CompanyRulesTab view={view} model={await hasModel(d.sql, company(c).address)} error={error} />
+    </Shell>,
+  );
+}

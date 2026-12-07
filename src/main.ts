@@ -6,6 +6,14 @@ import { ensureKernel } from "./kernel/company.ts";
 import { ensureDirectory } from "./kernel/directory.ts";
 import { startWorker } from "./jobs/worker.ts";
 import { Live } from "./live.ts";
+// F16 · AI steps
+import { registerAiSteps } from "./ai-step/run.ts";
+// F16 · reply reader
+import { replyReaderFor } from "./ai/reply-reader.ts";
+// F16 · company rules and the Ontology
+import { registerCompanyRules } from "./chat/company-rules.ts";
+import { registerChatJobs } from "./chat/jobs.ts";
+import { registerOntology } from "./ai/ontology.ts";
 
 // FREEWHEEL_DATABASE_URL: the company data; FREEWHEEL_READ_DATABASE_URL: its read-only copy, when there is one;
 // ROOT_HOST: the address companies are under (localhost:3200 in development); SESSION_SECRET keys sign-in codes;
@@ -21,6 +29,15 @@ export async function start(extra: Pick<Parameters<typeof createApp>[0] & object
     await ensureDirectory(sql);
     for (const { address } of await sql.unsafe<{ address: string }[]>(`select address from bike.companies`)) await ensureKernel(sql, address).catch((e) => console.error(`Company ${address}:`, e));
   }
+  // F16 · the chat: plans, Create, imports, builds and reports.
+  if (sql) registerChatJobs(sql);
+  // F16 · AI steps: the runner for the "ai-step" jobs rules queue.
+  if (sql) registerAiSteps(sql);
+  // F16 · company rules and the Ontology: the runners for the Company rules chat and for writing the Ontology again.
+  if (sql) {
+    registerCompanyRules(sql);
+    registerOntology(sql);
+  }
   // The jobs run beside the pages unless WORKER=off (a second web process).
   if (sql && process.env.WORKER !== "off") startWorker(sql);
   const live = sql ? new Live(sql) : undefined;
@@ -29,6 +46,8 @@ export async function start(extra: Pick<Parameters<typeof createApp>[0] & object
     ...(sql ? { sql } : {}),
     ...(readUrl ? { readSql: connect(readUrl) } : {}),
     ...(live ? { live } : {}),
+    // F16 · reply reader: email replies read by the AI (NO_READER without a database).
+    ...(sql ? { reader: replyReaderFor(sql) } : {}),
     ...extra,
     rootHost: process.env.ROOT_HOST ?? `localhost:${port}`,
     production: process.env.NODE_ENV === "production",

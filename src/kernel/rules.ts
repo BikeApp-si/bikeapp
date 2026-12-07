@@ -2,6 +2,7 @@ import { booksExprs, type Action, type Rule, type Sheet } from "../appfile/file.
 import type { Expr } from "../appfile/expr.ts";
 import { draftFromRule } from "../books/drafts.ts";
 import { evaluate } from "../expr/evaluate.ts";
+import { enqueue } from "../jobs/queue.ts";
 import { q } from "../tables/ddl.ts";
 import { titleOf, tryLoad, type Call, type Data } from "./call.ts";
 import { envFor, withOtherRows } from "./env.ts";
@@ -170,9 +171,15 @@ async function act(call: Call, app: LoadedApp, sheet: Sheet, rule: Rule, a: Acti
       return `${moved}asked ${name(asked.id)}`;
     }
 
-    case "ai_step":
-      await call.tx.unsafe(`insert into ${s}.ai_steps (app, rule, row_id, question, column_id) values ($1, $2, $3, $4, $5)`, [app.id, rule.id, rowId, a.question, a.column ?? null]);
+    case "ai_step": {
+      // The step suggests; a person confirms (proposals.ts). The worker runs it once this change set commits.
+      const [step] = await call.tx.unsafe<{ id: string }[]>(
+        `insert into ${s}.ai_steps (app, sheet, rule, row_id, question, column_id, person) values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+        [app.id, sheet.id, rule.id, rowId, a.question, a.column ?? null, a.person ?? null],
+      );
+      await enqueue(call.tx, call.ctx.company, call.ctx.person, "ai-step", { aiStep: step!.id }, { at: call.ctx.now });
       return "queued an AI step";
+    }
 
     case "draft_in_books": {
       const env = await envFor(call, app, sheet, rowId, data, booksExprs(a));

@@ -1,0 +1,16 @@
+{
+  "message": "The chat so far:\nAdmin: Add Champion and Economic buyer to the roles in People, and Scale to the plans in Deals\nBike: (sent a preview)\nAdmin: Make Data stack in Companies plain text instead of a choice\nBike: (sent a preview)\n\nLatest message:\nNot every activity has a deal, so make Deal optional in Activities",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"way\":\"change\"}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 123,
+      "tokensOut": 10,
+      "cacheRead": 631,
+      "cacheWrite": 0
+    },
+    "ms": 873
+  }
+}

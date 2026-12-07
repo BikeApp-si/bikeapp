@@ -1,0 +1,16 @@
+{
+  "message": "The chat so far:\nAdmin: Apply\nBike: Applying the change to Sales leads. This takes a few seconds.\nAdmin: Why can't lead owners see companies?\nBike: Lead owners can only see sheets that name them in a person column, or that link to a row they already see. Companies has just Name and Website, with no person column and no link to Leads, so Bike doesn't show its rows to them. Its access is none for now, and that's deliberate until you say who should see it. Adding an Owner column to Companies would let each owner see the companies they own. Or you could let all lead owners see every company.\n\nLatest message:\nCan Bike send a Slack message when a lead is won?",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"way\":\"explain\"}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 220,
+      "tokensOut": 11,
+      "cacheRead": 630,
+      "cacheWrite": 0
+    },
+    "ms": 1863
+  }
+}

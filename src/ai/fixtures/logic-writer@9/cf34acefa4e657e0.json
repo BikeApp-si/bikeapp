@@ -1,0 +1,16 @@
+{
+  "message": "Capabilities:\n[\n {\n  \"name\": \"Deal desk\",\n  \"sheets\": [\n   {\n    \"name\": \"Companies\",\n    \"kind\": \"list\",\n    \"columns\": [\n     \"Company (text; required)\",\n     \"Website (text)\",\n     \"Data stack (choice; choices: Snowflake, BigQuery, Postgres)\"\n    ]\n   },\n   {\n    \"name\": \"People\",\n    \"kind\": \"list\",\n    \"columns\": [\n     \"Name (text; required)\",\n     \"CRM id (text)\",\n     \"Email (email)\",\n     \"Role (choice; choices: Founder, Engineer, Analyst)\",\n     \"Company (link; links to Companies)\"\n    ]\n   },\n   {\n    \"name\": \"Deals\",\n    \"kind\": \"list\",\n    \"columns\": [\n     \"Deal (text; required)\",\n     \"Company (link; links to Companies)\",\n     \"Plan (choice; choices: Starter, Growth)\",\n     \"Value (money)\",\n     \"Status (step)\",\n     \"Next action (date)\"\n    ],\n    \"steps\": [\n     \"New (start)\",\n     \"Trial\",\n     \"Won (last)\",\n     \"Lost (exit)\"\n    ]\n   },\n   {\n    \"name\": \"Activities\",\n    \"kind\": \"list\",\n    \"columns\": [\n     \"Subject (text; required)\",\n     \"Type (choice; choices: Call, Email, Meeting)\",\n     \"Deal (link; required; links to Deals)\",\n     \"Date (date)\"\n    ]\n   }\n  ],\n  \"roles\": [\n   \"Sales: every row\"\n  ],\n  \"rules\": [\n   \"Email Wade on every new deal\",\n   \"When a deal is added, ask Wade to set its next action\"\n  ]\n }\n]\n\nSentences:\n1. Every morning at 7, email Wade one list of the deals that are not Won or Lost and whose next action is today or earlier",
+  "retry": null,
+  "response": {
+    "model": "claude-sonnet-5-5",
+    "text": "{\"rules\":[{\"capability\":\"Deal desk\",\"sheet\":\"Deals\",\"text\":\"Every morning at 7, email Wade one list of the deals that are not Won or Lost and whose next action is today or earlier\",\"when\":\"Every day at 7:00\",\"then\":\"Wade gets one email listing the open deals whose next action is today or earlier\",\"trigger\":{\"kind\":\"repeats\",\"step\":null,\"field\":null,\"date\":null,\"offset_days\":null,\"every\":{\"unit\":\"day\",\"weekday\":null,\"day\":null,\"month\":null},\"hour\":7,\"starts\":null,\"ends\":null},\"condition\":\"{\\\"op\\\":\\\"and\\\",\\\"args\\\":[{\\\"op\\\":\\\"not\\\",\\\"args\\\":[{\\\"op\\\":\\\"empty\\\",\\\"args\\\":[{\\\"col\\\":\\\"Next action\\\"}]}]},{\\\"op\\\":\\\"lte\\\",\\\"args\\\":[{\\\"col\\\":\\\"Next action\\\"},{\\\"ref\\\":\\\"today\\\"}]},{\\\"op\\\":\\\"not\\\",\\\"args\\\":[{\\\"op\\\":\\\"in\\\",\\\"args\\\":[{\\\"col\\\":\\\"Status\\\"},\\\"Won\\\",\\\"Lost\\\"]}]}]}\",\"actions\":[{\"kind\":\"digest\",\"step\":null,\"target\":null,\"via\":null,\"map\":[],\"people\":[],\"columns\":[],\"message\":null,\"person\":null,\"column\":null,\"manager_of\":null,\"until\":null,\"label\":null,\"decision\":null,\"question\":null,\"answer_column\":null,\"digest\":{\"people\":[\"wade@fernwood.dev\"],\"columns\":[\"Company\",\"Plan\",\"Value\",\"Status\",\"Next action\"],\"title\":\"Deals due\"}}]}],\"could_not\":[]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 611,
+      "tokensOut": 541,
+      "cacheRead": 8266,
+      "cacheWrite": 0
+    },
+    "ms": 3186
+  }
+}

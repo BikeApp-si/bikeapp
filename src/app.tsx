@@ -58,6 +58,18 @@ export type AppOptions = {
 // The pages of the open Bike; the hosted service adds its own.
 export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...inboxRoutes, ...auditRoutes, ...ontologyRoutes, ...peopleRoutes, ...accountsRoutes, ...statementRoutes, ...settingsRoutes, ...commandRoutes, ...frameRoutes, ...customizeRoutes, ...appRoutes, ...galleryRoutes, ...emailRoutes];
 
+// F16 · reports asked in plain words: the Reports page, and a report's panel, Save and schedule, Run again, CSV and PDF.
+import { reportsRoutes } from "./web/pages/reports.tsx";
+openRoutes.push(...reportsRoutes);
+
+// F16 setup: the setup chat, 2b–2f, and the team CSV template (2g).
+import { setupRoutes } from "./setup/page.tsx";
+openRoutes.push(...setupRoutes);
+
+// F16 · filter words: the Filter menu's words box, turned into the sheet's filters.
+import { filterWordsRoutes } from "./web/pages/filter-words.tsx";
+openRoutes.push(...filterWordsRoutes);
+
 export function createApp(opts: AppOptions = {}) {
   const app = new Hono<Env>();
   const rootHost = (opts.rootHost ?? "localhost:3200").toLowerCase();

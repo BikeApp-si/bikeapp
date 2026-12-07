@@ -7,6 +7,7 @@ import { sendScheduledReports } from "../kernel/report/scheduled.ts";
 import { queueWeeklyEmails } from "../kernel/weekly.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { q } from "../tables/ddl.ts";
+import { failInterrupted, runQueued } from "./run.ts";
 
 // The morning jobs and the outbox, from Bike 1's server/jobs/tick.ts. Every hour each company is checked in its own
 // time zone: from 06:00 its repeating rules add their rows, then its date rules run (both catching up on anything
@@ -61,6 +62,17 @@ export async function tick(sql: postgres.Sql, at = new Date(), only: Only = {}):
     if (hour >= 7) await queueWeeklyEmails(sql, c.address, at);
     if (hour >= 7) await sendScheduledReports(sql, c.address, at);
   });
+}
+
+// The generic jobs (run.ts): every company's queued ones, each company's in turn. The worker runs this every minute, as
+// well as when a job is queued; it is safe to run twice at once (a job is claimed once).
+export async function runJobs(sql: postgres.Sql, only: Only = {}): Promise<void> {
+  await eachCompany(sql, only, async (c) => void (await runQueued(sql, c.address)));
+}
+
+// When the worker starts: jobs a stopped worker left running are marked failed.
+export async function failInterruptedJobs(sql: postgres.Sql, only: Only = {}): Promise<void> {
+  await eachCompany(sql, only, (c) => failInterrupted(sql, c.address));
 }
 
 // seq: the email's number in the outbox, for its signed reply address.

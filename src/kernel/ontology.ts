@@ -149,6 +149,8 @@ export async function ontologyInput(sql: postgres.Sql, w: Who): Promise<Ontology
       appliesTo: r.applications.filter((a) => files.has(a.capabilityId)).map((a) => `${files.get(a.capabilityId)!.name} · ${files.get(a.capabilityId)!.sheets.find((s) => s.id === a.trigger.sheet)?.name ?? ""}`),
     }));
     const people = [...call.setup.people.values()];
+    // F16 build: the public holidays a build kept from the policies (holidays.ts), with their pages.
+    const holidays = await call.tx.unsafe<{ page: number | null }[]>(`select page from ${S(call)}.holidays`);
     return {
       ...(companyRules.length ? { companyRules } : {}),
       // Teams are the manager chain's: one for each person someone reports to.
@@ -160,9 +162,9 @@ export async function ontologyInput(sql: postgres.Sql, w: Who): Promise<Ontology
       ),
       stats: {
         rules: [...files.values()].reduce((n, f) => n + f.rules.length, 0),
-        // A manager is always someone in People here, and there are no holiday pages yet.
+        // A manager is always someone in People here.
         withoutManager: [],
-        holidays: { count: 0, pages: [] },
+        holidays: { count: holidays.length, pages: [...new Set(holidays.map((h) => h.page).filter((n): n is number => n !== null))].sort((a, b) => a - b) },
         gaps,
       },
     };

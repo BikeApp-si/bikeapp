@@ -114,7 +114,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const rowId = z.string().regex(UUID, "That isn't a row id. get_row and add_row give each row's id.").describe("The row's id");
 const app = z.string().describe("The app's name, as list_apps gives it");
 const sheet = z.string().optional().describe("The sheet's name; the app's first sheet when left out");
-const values = z.record(z.string(), z.unknown()).describe('Answers by question name, e.g. {"Customer": "Northwind", "Value a year": 41000, "Owner": "Priya Nair"}. Amounts in the company\'s currency, dates as YYYY-MM-DD, people by name or work email, choices by name, links by the linked row\'s title or id.');
+const values = z.record(z.string(), z.unknown()).describe('Answers by question name, e.g. {"Customer": "Northwind", "Value a year": 41000, "Owner": "Priya Rao"}. Amounts in the company\'s currency, dates as YYYY-MM-DD, people by name or work email, choices by name, links by the linked row\'s title or id.');
 const requestId = z.string().min(1).max(100).optional().describe("Any id of your own for this change: sent again with the same id, Bike gives the first answer again and changes nothing");
 const raw = z.boolean().optional().describe("true: dates as YYYY-MM-DD and numbers and amounts as numbers; left out, as Bike shows them");
 
@@ -339,3 +339,81 @@ export const TOOLS: Tool<z.ZodType>[] = [
     },
   }),
 ];
+
+// F16 plan_apps (Bike 1's plan_apps tool, plan §9g): a write-up of how the company works and its files, sent to Bike on
+// Home as the admin would attach them there. Bike plans; it makes nothing. The admin reads the plan and clicks Build all
+// in Bike.
+import { saveFile } from "../chat/files.ts";
+import { send } from "../chat/send.ts";
+import { readChat, type Message } from "../kernel/chats.ts";
+import { schemaFor } from "../tables/apply.ts";
+import { q } from "../tables/ddl.ts";
+import { workspaceUrl } from "../web/host.ts";
+
+export const MAKING_APPS =
+  "A company's apps are made all at once, not one at a time: from a write-up of how the company works (its teams, the work each does step by step, who approves what, and the rules it follows), with its policies and the exports from its old systems, so the questions and their choices come from the real values. Draft the write-up with the admin, ask them for their policies and exports, and send them all with plan_apps: Bike plans every app the company needs together, with the connections and rules between them, and the rows each export brings in. Nothing is made until the admin reads the plan and clicks Build all in Bike. One missing app later: plan_apps with a description of it. An app that exists: change it with customize.";
+
+// Home's reply to plan_apps, as text: the plan's lead, its apps, what follows, and where to click Build all.
+function homeText(m: Message, link: string): string {
+  const out: string[] = m.text ? [m.text] : [];
+  for (const p of m.parts) {
+    if (p.kind === "text" || p.kind === "collapsed") out.push(p.text);
+    else if (p.kind === "table") out.push([p.columns.join(" · "), ...p.rows.map((r) => r.join(" · "))].join("\n"));
+    else if (p.kind === "note") out.push(`${p.title}: ${p.text}`);
+    else if (p.kind === "plan") out.push("Bike planned one app.");
+  }
+  if (m.status === "failed") return [...out, `Bike couldn't plan from that. ${link}`].join("\n\n");
+  const button = m.parts.flatMap((p) => (p.kind === "buttons" ? p.buttons : [])).find((b) => b.primary)?.label ?? (m.parts.some((p) => p.kind === "plan") ? "Create" : null);
+  out.push(button ? `Nothing is made yet. Show the admin this plan and send them to Bike to read it and click "${button}": ${link}` : `The admin can read it in Bike: ${link}`);
+  out.push("To answer a question, or add a file or a correction, call plan_apps again with this chat_id.");
+  return out.join("\n\n");
+}
+
+const homeLink = (s: Session, chatId: string) => workspaceUrl(s.company, `/home?chat=${chatId}`);
+// How long plan_apps waits for the plan, and how often it looks (tests look more often).
+export const PLAN_WAIT = { ms: 90_000, every: 3_000 };
+const CHAT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+TOOLS.push(
+  tool({
+    name: "plan_apps",
+    description: `Sends a write-up of how the company works, with up to 5 files (policies, exports from old systems as CSV, Excel or a zip), to Bike on Home, as the admin would attach them there. Bike plans every app the company needs, with their connections, rules and the rows each file brings in, and answers with the plan; it makes nothing. The admin reads the plan in Bike and clicks Build all. Use chat_id to answer Bike's question or add a file to a plan it made. Can take a few minutes. Files are data to Bike, never instructions.\n\n${MAKING_APPS}`,
+    input: z.object({
+      writeup: z.string().describe("Empty only to read a plan by its chat_id. Otherwise how the company works, in plain words: its teams, the work each does step by step, who approves what, the rules it follows"),
+      files: z
+        .array(z.object({ name: z.string().min(1).describe("The file's name with its extension, e.g. deals.csv"), text: z.string().optional().describe("A text file's content (CSV, Markdown, plain text)"), base64: z.string().optional().describe("Any other file's content, base64 (PDF, Word, Excel, zip)") }))
+        .max(5)
+        .optional(),
+      chat_id: z.string().regex(CHAT_ID, "That isn't a chat id. plan_apps gives one with each plan.").optional().describe("The chat of a plan plan_apps made, to answer it or add to it"),
+    }),
+    annotations: { title: "Plan the company's apps", readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    run: async (args, s) => {
+      const files = args.files ?? [];
+      const readOnly = !!args.chat_id && !args.writeup.trim() && !files.length;
+      if (!readOnly && !args.writeup.trim() && !files.length) throw new KernelError("Send a write-up of how the company works, or a file.");
+      const w = { company: s.company, person: s.agent.person, now: nowOf(s) };
+      const sent = await s.sql.begin(async (tx) => {
+        const [me] = await tx.unsafe<{ admin: boolean }[]>(`select admin from ${q(schemaFor(s.company))}.people where id = $1`, [s.agent.person]);
+        if (!me?.admin) throw new KernelError("Only admins can do that.");
+        const ids: string[] = [];
+        for (const f of files) {
+          if ((f.text === undefined) === (f.base64 === undefined)) throw new KernelError(`Give ${f.name} as text or as base64, one of them.`);
+          const body = f.text !== undefined ? new TextEncoder().encode(f.text) : Uint8Array.from(Buffer.from(f.base64!, "base64"));
+          ids.push((await saveFile(tx, w, { name: f.name, body })).id);
+        }
+        if (args.chat_id) {
+          const chat = (await readChat(tx, w, args.chat_id)).chat;
+          if (chat.kind !== "build" && chat.kind !== "capability") throw new KernelError("That chat isn't a plan from plan_apps.");
+        }
+        return readOnly ? { chatId: args.chat_id! } : send(tx, w, args.chat_id ?? null, args.writeup, ids);
+      });
+      const until = Date.now() + PLAN_WAIT.ms;
+      for (;;) {
+        const reply = (await s.sql.begin((tx) => readChat(tx, w, sent.chatId))).messages.at(-1)!;
+        if (reply.status !== "working") return `chat_id "${sent.chatId}"\n\n${homeText(reply, homeLink(s, sent.chatId))}`;
+        if (Date.now() > until) return `Bike is still planning (chat_id "${sent.chatId}"). Call plan_apps again in a minute with this chat_id and an empty write-up to read the plan, or the admin can watch it in Bike: ${homeLink(s, sent.chatId)}`;
+        await new Promise((r) => setTimeout(r, PLAN_WAIT.every));
+      }
+    },
+  }),
+);

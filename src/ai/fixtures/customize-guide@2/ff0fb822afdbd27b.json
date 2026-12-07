@@ -1,0 +1,16 @@
+{
+  "message": "How it reads now:\nLeads sheet\nCompany (text, required), Contact (text), Email (email), Source (Referral, Inbound, Outbound or Event), Expected value a year (money), Owner (person, whoever adds it), Next follow-up (date), Notes (long text).\n\nCompanies sheet\nName (text, required), Website (url).\n\nSteps\nNew → Contacted → Qualified → Proposal → Won or Lost\n\nWho can see and do what\nWade Wilson and Dev Kumar see every lead, add, edit and move them, and change how it works.\nLead owners see their own leads and can add, edit and move them.\nEveryone else sees nothing.\n\nConnections\nPeople fills Owner.\n\nLater\nA Contacts sheet for several people at one company\nA reminder to the owner when a follow-up date arrives\n\nComing soon\nConnections to other software\n\nThe chat so far:\nAdmin: Why can't lead owners see companies?\nBike: Lead owners can only see sheets that name them in a person column, or that link to a row they already see. Companies has just Name and Website, with no person column and no link to Leads, so Bike doesn't show its rows to them. Its access is none for now, and that's deliberate until you say who should see it. Adding an Owner column to Companies would let each owner see the companies they own. Or you could let all lead owners see every company.\nAdmin: Can Bike send a Slack message when a lead is won?\nBike: Bike can't send Slack messages yet, because connections to other software like Slack aren't in Bike. The nearest it can do is a rule that emails people in the company when a lead reaches Won, such as Wade and Dev. Slack would need to be set up separately.\nAdmin: Companies?\nBike: Should I change it, or explain first?\n\nLatest message:\nCompanies?",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"answer\":\"Companies is a plain list with a Name and a Website, and nothing links it to Leads yet. Wade and Dev see every company. Lead owners see none, because the sheet has no Owner column and no link to a lead they can already see. You can either let each owner see the companies they own, by adding an Owner column, or let all lead owners see every company.\",\"table\":null,\"section\":null,\"suggestions\":[{\"label\":\"Companies by owner\",\"changes\":[{\"kind\":\"add_column\",\"sheet\":\"Companies\",\"column\":{\"name\":\"Owner\",\"type\":\"person\",\"required\":false,\"default\":{\"kind\":\"creator\",\"value\":null},\"options\":[],\"link\":null,\"formula\":null,\"result\":null},\"explain\":\"Adds an Owner column to Companies, filled with whoever adds the company.\"},{\"kind\":\"set_sheet_access\",\"role\":\"Lead owners\",\"sheet\":\"Companies\",\"access\":{\"sees\":\"by_column\",\"column\":\"Owner\",\"via\":null},\"explain\":\"Lead owners see only the companies they own.\"}]},{\"label\":\"All companies for lead owners\",\"changes\":[{\"kind\":\"set_sheet_access\",\"role\":\"Lead owners\",\"sheet\":\"Companies\",\"access\":{\"sees\":\"all\",\"column\":null,\"via\":null},\"explain\":\"Lead owners see every company.\"}]}],\"cant\":false}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 583,
+      "tokensOut": 1063,
+      "cacheRead": 18703,
+      "cacheWrite": 0
+    },
+    "ms": 4934
+  }
+}

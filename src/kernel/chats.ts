@@ -6,6 +6,7 @@ import { schemaFor } from "../tables/apply.ts";
 import { q } from "../tables/ddl.ts";
 import { KernelError } from "./company.ts";
 import { logEvent } from "./events.ts";
+import type { CheckedFile } from "./plans/import-check.ts";
 
 type Db = postgres.TransactionSql | postgres.Sql;
 export type Who = { company: string; person: string; now?: Date };
@@ -24,7 +25,18 @@ export type Part =
   | { kind: "text"; text: string; muted?: boolean }
   | { kind: "heading"; text: string }
   | { kind: "report"; reportId: string; brief?: boolean }
-  | { kind: "collapsed"; text: string };
+  | { kind: "collapsed"; text: string }
+  // F16 · company rules: a Company rules preview, drawn from its plan's draft.
+  | { kind: "company"; planId: string }
+  // F16 · Customize: a guide answer (C2), which explains and changes nothing; section is the heading of the text it's
+  // about, refusal that it answers a change Bike couldn't make. And advice (C3): what to add first, later, and on top.
+  | { kind: "guide"; section: string | null; refusal?: boolean }
+  | { kind: "advice"; groups: { title: string; items: { title: string; why: string; fields: string[]; place: "here" | "capability" | "view" | "report" | "not_yet" }[] }[]; start: string }
+  // F16 · the import path (src/chat/import.ts, import-into.ts): a file waiting with a plan (5g); a file checked against
+  // an app that exists, with its Import button (5i, S3); and the reply that says its rows came in.
+  | { kind: "import"; planId: string }
+  | { kind: "import_rows"; capabilityId: string; sheetId?: string; capability: string; rows: { one: string; many: string }; draft: CheckedFile }
+  | { kind: "imported"; messageId: string };
 
 export type Message = { id: string; from: "person" | "bike"; text: string; parts: Part[]; status: "working" | "done" | "failed"; at: Date };
 

@@ -1,7 +1,11 @@
 // Settings (9b, M26, M36, F12), admins only (the kernel refuses everyone else too): Company (logo, name, website,
-// address), Money and dates, Admins, and MCP (keys for a person's own AI). Each row saves when it changes; every
-// change is in the Audit log in words. The open Bike's Instance and AI tabs come with the AI paths (F16).
+// address), Money and dates, Admins, MCP (keys for a person's own AI) and AI (the company's Anthropic key, the monthly
+// cap and this month's use, F16). Each row saves when it changes; every change is in the Audit log in words.
 import type { Child } from "hono/jsx";
+import { aiEdition } from "../../ai/edition.ts";
+import { checkAnthropicKey } from "../../ai/key-check.ts";
+import { aiKey, aiKeyView, removeAiKey, setAiCap, setAiKey, type AiKeyView } from "../../ai/settings.ts";
+import { aiUse, type AiUse } from "../../ai/use.ts";
 import { listAgents, makeAgent, revokeAgent } from "../../kernel/agents.ts";
 import { KernelError } from "../../kernel/company.ts";
 import { addAdmin, companyLogo, getSettings, removeAdmin, setLogo, updateSettings, type Settings, type SettingsChange } from "../../kernel/settings.ts";
@@ -9,7 +13,7 @@ import { countryChoices, currencyChoices } from "../../lib/places.ts";
 import { schemaFor } from "../../tables/apply.ts";
 import { q } from "../../tables/ddl.ts";
 import { Icon, SystemIcon } from "../icons.tsx";
-import { cn, Shell, TopBar } from "../kit.tsx";
+import { cn, PrimaryButton, Shell, TopBar } from "../kit.tsx";
 import { company, person, type Ctx, type Deps, type RouteDef } from "../routes.ts";
 import { PersonChip } from "../table/grid.tsx";
 import { shellFor } from "./frame.tsx";
@@ -26,6 +30,7 @@ const TABS = [
   { key: "money", label: "Money and dates", href: "/settings/money" },
   { key: "admins", label: "Admins", href: "/settings/admins" },
   { key: "mcp", label: "MCP", href: "/settings/mcp" },
+  { key: "ai", label: "AI", href: "/settings/ai" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -190,6 +195,171 @@ function McpTab({ keys, made, address }: { keys: Key[]; made: { key: string; nam
   );
 }
 
+// Settings › AI (Bike 1's O3, docs/design/o3/a-ai-tab.png and a2): the company's Anthropic key, shown only by its last
+// four characters, the monthly cap, and this month's AI use in dollars. The hosted service shows only the use.
+const CAP_LINE = "When this month’s use reaches it, building and changing apps stops until the 1st. Everyday work never stops.";
+const usd = (n: number) => `$${n.toFixed(2)}`;
+const capText = (n: number) => `$${n % 1 ? n.toFixed(2) : n}`;
+const FIELD = "h-9 rounded-[6px] border border-line bg-white px-3 text-[15px] text-ink outline-none placeholder:text-[#90A1B9] focus:border-primary focus:shadow-[0_0_0_3px_#DCEEFF]";
+type KeyShown = AiKeyView & { works: string | null };
+
+async function worksLine(key: string): Promise<string> {
+  const checked = await checkAnthropicKey(key);
+  if (checked === "ok") return "It works: checked just now.";
+  if (checked === "refused") return "Anthropic refused it: replace it.";
+  return "Anthropic couldn’t be asked just now.";
+}
+
+function KeyRow({ k, editing }: { k: KeyShown; editing: boolean }) {
+  if (editing || (!k.source && !k.broken))
+    return (
+      <form class={cn(ROW, "flex-col items-stretch gap-2")} hx-post="/settings/ai/key" hx-swap="none">
+        <span class="text-base font-medium">Anthropic key</span>
+        <span class="flex gap-2">
+          <input aria-label="Anthropic key" name="key" type="password" class={cn(FIELD, "flex-1 font-mono")} placeholder="sk-ant-…" autocomplete="off" spellcheck={false} required />
+          <PrimaryButton class="w-auto px-4">Save</PrimaryButton>
+          {k.source || k.broken ? (
+            <a href="/settings/ai" class={cn(OUTLINED, "h-9 text-ink")}>
+              Cancel
+            </a>
+          ) : null}
+        </span>
+        <span class="text-[14.5px] leading-normal text-muted">Your company’s own key, from console.anthropic.com. Bike checks it with Anthropic before saving it.</span>
+      </form>
+    );
+  const line = k.broken
+    ? "The key set here can’t be read: SESSION_SECRET changed since it was saved. Add it again."
+    : `${k.source === "settings" ? "Set here." : "From .env."}${k.works ? ` ${k.works}` : ""}`;
+  return (
+    <div class={ROW}>
+      <span class="flex flex-1 flex-col gap-0.5">
+        <span class="text-base font-medium">Anthropic key</span>
+        <span class={cn("text-[14.5px] leading-normal", k.broken ? "text-danger" : "text-muted")}>{line}</span>
+      </span>
+      {k.last4 ? <span class="font-mono text-[14.5px]">sk-ant-…{k.last4}</span> : null}
+      <a href="/settings/ai?edit=key" class={cn(OUTLINED, "text-ink")}>
+        Replace
+      </a>
+      {k.source === "settings" || k.broken ? (
+        <button type="button" class={cn(OUTLINED, "text-ink")} hx-post="/settings/ai/key/remove" hx-swap="none">
+          Remove
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function CapRow({ cap, editing }: { cap: number | null; editing: boolean }) {
+  return (
+    <form class={LAST_ROW} hx-post="/settings/ai/cap" hx-swap="none">
+      <span class="flex flex-1 flex-col gap-0.5">
+        <span class="text-base font-medium">Monthly cap</span>
+        <span class="text-[14.5px] leading-normal text-muted">{CAP_LINE}</span>
+      </span>
+      {editing ? (
+        <>
+          <span class="text-base">$</span>
+          <input aria-label="Monthly cap in dollars" name="usd" inputmode="decimal" value={cap === null ? "" : String(cap)} class={cn(FIELD, "w-24 text-right")} />
+          <span class="text-base">a month</span>
+          <PrimaryButton class="w-auto px-4">Save</PrimaryButton>
+        </>
+      ) : (
+        <>
+          <span class={cn("text-base whitespace-nowrap", cap === null && "text-muted")}>{cap === null ? "None" : `${capText(cap)} a month`}</span>
+          <a href="/settings/ai?edit=cap" class={cn(OUTLINED, "text-ink")}>
+            {cap === null ? "Set a cap" : "Change"}
+          </a>
+        </>
+      )}
+    </form>
+  );
+}
+
+function Month({ use, cap, now, timeZone, hasKey }: { use: AiUse; cap: number | null; now: Date; timeZone: string; hasKey: boolean | null }) {
+  const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const span = `${day.format(use.from)}–${new Intl.DateTimeFormat("en-US", { day: "numeric", timeZone: "UTC" }).format(now)}`;
+  const when = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone });
+  return (
+    <>
+      <div class={cn(LABEL, "mt-4")}>
+        This month · {span}
+        {use.usd > 0 ? <span class="text-ink">{cap === null ? usd(use.usd) : `${usd(use.usd)} of ${capText(cap)}`}</span> : null}
+      </div>
+      {cap !== null && use.usd > 0 ? (
+        <div class="mt-2 mb-1.5 h-1.5 rounded-full bg-fill">
+          <div class="h-1.5 rounded-full bg-primary" style={`width: ${Math.min(100, (use.usd / cap) * 100)}%`} />
+        </div>
+      ) : null}
+      {use.byPurpose.length ? (
+        use.byPurpose.map((p, i) => (
+          <div class={i === use.byPurpose.length - 1 ? LAST_ROW : ROW}>
+            <span class="flex-1 text-base">{p.what}</span>
+            <span class="text-[15px] text-muted">
+              {p.calls} {p.calls === 1 ? "call" : "calls"}
+            </span>
+            <span class="w-20 text-right text-base">{usd(p.usd)}</span>
+          </div>
+        ))
+      ) : (
+        <div class={LAST_ROW}>
+          <span class="text-base">No AI used yet.</span>
+        </div>
+      )}
+      {use.newest.length ? (
+        <>
+          <div class={cn(LABEL, "mt-4")}>Newest calls</div>
+          {use.newest.map((c, i) => (
+            <div class={cn(i === use.newest.length - 1 ? LAST_ROW : ROW, "text-[15px]")}>
+              <span class="w-32 shrink-0 text-muted">{when.format(c.at)}</span>
+              <span class="flex-1">{c.what}</span>
+              <span class="w-40 shrink-0 text-muted">{c.who}</span>
+              <span class="w-20 text-right">{usd(c.usd)}</span>
+            </div>
+          ))}
+          <div class="mt-3 text-[14px] text-muted">Costs at Anthropic’s list prices. Your Anthropic bill is the final word.</div>
+        </>
+      ) : null}
+      {hasKey === false ? (
+        <>
+          <div class={cn(LABEL, "mt-4")}>Without a key</div>
+          <div class="text-[15px] leading-[1.6] text-muted">
+            Everything works except what needs an AI model: building and changing apps from words or documents, reports from questions, filters in plain words, reading a dropped
+            document into a form, and each app’s How to use. Apps can come from an app set instead.
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function AiTab({ k, use, now, timeZone, edit }: { k: KeyShown | null; use: AiUse; now: Date; timeZone: string; edit: string | undefined }) {
+  return (
+    <div class={COLUMN}>
+      {k ? (
+        <>
+          <div class={LABEL}>AI</div>
+          <KeyRow k={k} editing={edit === "key"} />
+          <CapRow cap={k.cap} editing={edit === "cap"} />
+        </>
+      ) : null}
+      <Month use={use} cap={k?.cap ?? null} now={now} timeZone={timeZone} hasKey={k ? !!k.source : null} />
+    </div>
+  );
+}
+
+async function aiPage(c: Ctx, d: Deps) {
+  const { company: co, person: by } = who(c);
+  const now = d.now();
+  const use = await aiUse(d.sql, co, by, now);
+  let k: KeyShown | null = null;
+  if (aiEdition().ownKey) {
+    const view = await aiKeyView(d.sql, co);
+    const key = await aiKey(d.sql, co);
+    k = { ...view, works: key ? await worksLine(key.key) : null };
+  }
+  return page(c, d, "ai", <AiTab k={k} use={use} now={now} timeZone={company(c).timeZone} edit={c.req.query("edit")} />);
+}
+
 async function page(c: Ctx, d: Deps, tab: Tab, body: Child) {
   const shell = await shellFor(c, d);
   return c.html(
@@ -242,6 +412,28 @@ export const settingsRoutes: RouteDef[] = [
       const keys = await listAgents(d.sql, who(c).company, who(c).person);
       const address = `${new URL(c.req.url).protocol}//${c.req.header("host")}/mcp`;
       return page(c, d, "mcp", <McpTab keys={keys} made={null} address={address} />);
+    },
+  },
+  { method: "get", path: "/settings/ai", access: "admin", handle: aiPage },
+  {
+    method: "post",
+    path: "/settings/ai/key",
+    access: "admin",
+    partOf: "/settings/ai",
+    handle: async (c, d) => {
+      const key = String((await c.req.parseBody()).key ?? "");
+      return done(c, "/settings/ai", () => setAiKey(d.sql, who(c).company, who(c).person, key, checkAnthropicKey, d.now()));
+    },
+  },
+  { method: "post", path: "/settings/ai/key/remove", access: "admin", partOf: "/settings/ai", handle: (c, d) => done(c, "/settings/ai", () => removeAiKey(d.sql, who(c).company, who(c).person, d.now())) },
+  {
+    method: "post",
+    path: "/settings/ai/cap",
+    access: "admin",
+    partOf: "/settings/ai",
+    handle: async (c, d) => {
+      const text = String((await c.req.parseBody()).usd ?? "").replace(/[$,\s]/g, "");
+      return done(c, "/settings/ai", () => setAiCap(d.sql, who(c).company, who(c).person, text ? Number(text) : null, d.now()));
     },
   },
   {

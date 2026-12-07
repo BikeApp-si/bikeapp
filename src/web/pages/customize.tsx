@@ -1,14 +1,16 @@
 // An app's Customize tab (screens 6b–6j, admins only): the app's chat on the left and how the app works on the right,
 // pictured and as plain text. A change waits in the chat as a preview: what changes and where, the data it moves,
 // what today's rows say, then Apply or Change something. Nothing is live until Apply, which the kernel runs as one
-// change set; the panel then reads the new version. (Bike's answers to what an admin writes come with F16.)
+// change set; the panel then reads the new version. Bike's answers to what an admin writes are the AI paths' (F16,
+// src/chat/customize.ts): a preview, a question with choices, a guide answer or advice, each checked by the kernel.
 import type { CapabilityFile } from "../../appfile/file.ts";
-import { readChat, renameChat, addMessage, type Message, type Part } from "../../kernel/chats.ts";
-import { KernelError } from "../../kernel/company.ts";
-import { applyCustomize, previewCustomize, type Preview } from "../../kernel/customize/apply.ts";
+import { applyFromChat, sendCustomize, VIAS, type CustomizeDraft, type Via } from "../../chat/customize.ts";
+import { suggestionsFor } from "../../chat/customize-suggestions.ts";
+import { readChat, type Message, type Part } from "../../kernel/chats.ts";
+import { previewCustomize, type Preview } from "../../kernel/customize/apply.ts";
 import { moveView, type MoveView } from "../../kernel/customize/move-view.ts";
 import { renderCapabilityPicture } from "../../kernel/customize/picture.ts";
-import { customizeChat, plansOf, sayInCustomize, waitingChange, type WaitingPlan } from "../../kernel/customize/propose.ts";
+import { customizeChat, plansOf, type WaitingPlan } from "../../kernel/customize/propose.ts";
 import { renderCapabilityText, versionLine, type TextCtx } from "../../kernel/customize/text.ts";
 import { refusal } from "../../kernel/customize/words.ts";
 import { dayIn } from "../../lib/format.ts";
@@ -22,8 +24,7 @@ import { company, person, type Ctx, type Deps, type RouteDef } from "../routes.t
 import { shellFor } from "./frame.tsx";
 
 const PAGE = "/a/:app/customize";
-export const NOTHING_YET = "Nothing changes for anyone until every part is done.";
-export const CHECK_PART = "Check every connection still points at something";
+export { CHECK_PART, NOTHING_YET } from "../../chat/customize.ts";
 
 // Data | Customize on a grey track, in the app's top bar, for admins.
 export function AppTabs({ base, on }: { base: string; on: "data" | "customize" }) {
@@ -64,7 +65,7 @@ async function readApps(c: Ctx, d: Deps): Promise<{ apps: AppRow[]; people: Map<
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const applyLabel = (p: Preview, n: number) => p.moves.map((m) => moveView(m).button).find(Boolean) ?? `Apply ${plural(n, "change", "changes")}`;
+const applyLabel = (p: Preview, n: number, button?: string) => button ?? p.moves.map((m) => moveView(m).button).find(Boolean) ?? `Apply ${plural(n, "change", "changes")}`;
 
 // ---- Drawing ----
 
@@ -128,6 +129,7 @@ function ChangeReply({ plan, preview, base }: { plan: WaitingPlan; preview: Prev
       ) : (
         <>
           <Table head={["Change", "Where"]} rows={d.words.map((w) => [w.explain, w.where])} />
+          <DraftExtras draft={d as Partial<CustomizeDraft>} />
           {views.map((m) => (
             <MoveBlock move={m} />
           ))}
@@ -143,7 +145,7 @@ function ChangeReply({ plan, preview, base }: { plan: WaitingPlan; preview: Prev
               <form method="post" action={`${base}/customize/apply?plan=${plan.id}`}>
                 <button type="submit" class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[6px] bg-primary px-4 text-[15px] font-medium text-white hover:bg-primary-hover">
                   <Icon name="check" size={14} strokeWidth={2.2} />
-                  {applyLabel(preview, d.words.length)}
+                  {applyLabel(preview, d.words.length, (d as Partial<CustomizeDraft>).button)}
                 </button>
               </form>
               <button type="button" class="inline-flex h-9 cursor-pointer items-center rounded-[6px] border border-line px-3.5 text-[15px] hover:bg-fill" {...{ "@click": "document.getElementById('say').focus()" }}>
@@ -185,12 +187,12 @@ function BikeMessage({ m, plans, previews, base }: { m: Message; plans: WaitingP
   return (
     <div class="flex flex-col gap-2.5 text-base leading-[1.6]">
       {m.text ? <p class="m-0 whitespace-pre-wrap">{m.text}</p> : null}
-      {m.parts.map((p) => (p.kind === "status" ? <StatusPart part={p} /> : p.kind === "text" ? <p class={cn("m-0", p.muted && "text-muted")}>{p.text}</p> : null))}
+      {m.parts.map((p) => (p.kind === "status" ? <StatusPart part={p} /> : p.kind === "text" ? <p class={cn("m-0", p.muted && "text-muted")}>{p.text}</p> : <AnswerPart part={p} base={base} />))}
     </div>
   );
 }
 
-function Chat({ appName, messages, plans, previews, base, typed }: { appName: string; messages: Message[]; plans: WaitingPlan[]; previews: Map<string, Preview>; base: string; typed: string }) {
+function Chat({ appName, messages, plans, previews, base, typed, chips }: { appName: string; messages: Message[]; plans: WaitingPlan[]; previews: Map<string, Preview>; base: string; typed: string; chips: string[] }) {
   const waiting = plans.some((p) => p.status === "waiting");
   return (
     <section class="flex min-w-0 flex-1 flex-col" aria-label={`${appName}'s chat`}>
@@ -206,6 +208,13 @@ function Chat({ appName, messages, plans, previews, base, typed }: { appName: st
           </div>
         )}
       </div>
+      {chips.length && !messages.some((m) => m.status === "working") ? (
+        <div class="mx-auto flex w-[640px] max-w-[calc(100%-48px)] flex-wrap gap-2 pb-2">
+          {chips.map((t) => (
+            <SayButton base={base} text={t} via="plan" label={t} />
+          ))}
+        </div>
+      ) : null}
       <form method="post" action={`${base}/customize/say`} class="mx-auto mb-5 flex w-[640px] max-w-[calc(100%-48px)] items-end gap-2 rounded-[12px] border border-line bg-white p-2.5 shadow-[0_2px_8px_rgba(15,23,43,.06)] focus-within:border-primary-border">
         <textarea
           id="say"
@@ -265,7 +274,7 @@ export const customizeRoutes: RouteDef[] = [
             <AppTabs base={base} on="customize" />
           </TopBar>
           <div class="flex min-h-0 flex-1">
-            <Chat appName={app.file.name} messages={messages} plans={plans} previews={previews} base={base} typed={c.req.query("say") ?? ""} />
+            <Chat appName={app.file.name} messages={messages} plans={plans} previews={previews} base={base} typed={c.req.query("say") ?? ""} chips={await suggestionsFor(d.sql, co.address, w.person, app.id)} />
             <HowItWorks appName={app.file.name} versionLine={line} text={renderCapabilityText(file, tctx)} picture={renderCapabilityPicture(file, tctx, preview && !preview.problems.length ? app.file : null)} preview={!!(preview && !preview.problems.length)} />
           </div>
         </Shell>,
@@ -273,18 +282,24 @@ export const customizeRoutes: RouteDef[] = [
     },
   },
   {
-    // What the admin writes is kept in the app's chat; Bike's answer, a preview, comes with the AI paths (F16).
+    // What the admin writes, or a button they press: Bike answers (F16) with a preview, a question with choices, a
+    // guide answer or advice. The answer is worked out before the page comes back.
     method: "post",
     path: `${PAGE}/say`,
     access: "admin",
     partOf: PAGE,
     handle: async (c, d) => {
       const key = c.req.param("app")!;
-      const text = String((await c.req.parseBody()).text ?? "").trim();
+      const body = await c.req.parseBody();
+      const text = String(body.text ?? "").trim();
+      const via = (VIAS as readonly string[]).includes(String(body.via ?? "")) ? (String(body.via) as Via) : "typed";
       const { apps } = await readApps(c, d);
       const app = apps.find((a) => a.key === key);
       if (!app) return c.notFound();
-      if (text) await d.sql.begin((tx) => sayInCustomize(tx, { company: company(c).address, person: person(c).id, now: d.now() }, app.id, text));
+      if (text) {
+        const out = await sendCustomize(d.sql, { company: company(c).address, person: person(c).id, now: d.now() }, app.id, text, via);
+        await out.work();
+      }
       return c.redirect(`/a/${key}/customize`, 303);
     },
   },
@@ -296,33 +311,112 @@ export const customizeRoutes: RouteDef[] = [
     partOf: PAGE,
     handle: async (c, d) => {
       const key = c.req.param("app")!;
-      const co = company(c);
-      const w = { company: co.address, person: person(c).id, now: d.now() };
-      const ctx = { company: co.address, person: w.person, way: "screen" as const, today: dayIn(d.now(), co.timeZone), now: d.now() };
-      const plan = await waitingChange(d.sql, w, c.req.query("plan") ?? "");
-      if (plan.status !== "waiting") throw new KernelError("That preview has been replaced or applied.");
-      const draft = plan.draft;
-      const { apps } = await readApps(c, d);
-      const app = apps.find((a) => a.id === draft.app)!;
-      const preview = await previewCustomize(d.sql, ctx, app.id, draft.changes, draft.words.map((x) => x.explain));
-      const label = applyLabel(preview, draft.words.length);
-      const parts = [...draft.words.map((x) => x.explain), CHECK_PART];
-      let reply: Part[];
-      let text: string;
-      try {
-        const out = await applyCustomize(d.sql, ctx, app.id, draft.changes, { basedOn: draft.basedOn, words: draft.words.map((x) => x.explain), chat: plan.chatId });
-        await d.sql.unsafe(`update ${q(schemaFor(co.address))}.plans set status = 'created', change_set = $2 where id = $1`, [plan.id, out.changeSet]);
-        await renameChat(d.sql, w, plan.chatId, `${app.file.name}: ${draft.title}`);
-        text = `Applying the change${draft.words.length > 1 ? "s" : ""} to ${app.file.name}.`;
-        reply = [{ kind: "status", head: "Part", rows: parts.map((label) => ({ label, state: "done" as const })), note: NOTHING_YET }, { kind: "text", text: `Done. ${app.file.name} is at version ${out.version}.` }];
-      } catch (e) {
-        if (!(e instanceof KernelError)) throw e;
-        text = `Applying the change${draft.words.length > 1 ? "s" : ""} to ${app.file.name}.`;
-        reply = [{ kind: "status", head: "Part", rows: parts.map((label, i) => ({ label, state: i === 0 ? ("failed" as const) : ("next" as const) })), note: NOTHING_YET }, { kind: "text", text: e.message }];
-      }
-      await addMessage(d.sql, w, plan.chatId, { from: "person", text: label });
-      await addMessage(d.sql, w, plan.chatId, { from: "bike", text, parts: reply });
+      const w = { company: company(c).address, person: person(c).id, now: d.now() };
+      const planId = c.req.query("plan") ?? "";
+      const chatId = (await plansOfPlan(d, w, planId)) ?? "";
+      const out = await applyFromChat(d.sql, w, chatId, planId);
+      await out.work();
       return c.redirect(`/a/${key}/customize`, 303);
     },
   },
 ];
+
+// The chat a waiting preview is in (the Apply form names only the preview).
+async function plansOfPlan(d: Deps, w: { company: string; person: string }, planId: string): Promise<string | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(planId)) return null;
+  const [p] = await d.sql.unsafe<{ chat: string }[]>(`select chat from ${q(schemaFor(w.company))}.plans where id = $1`, [planId]);
+  return p?.chat ?? null;
+}
+
+// A button in Bike's reply that sends a message: a choice or a suggested request (straight to the planner), or the
+// answer to "Do it or explain first?".
+function SayButton({ base, text, via, label }: { base: string; text: string; via: string; label: string }) {
+  return (
+    <form method="post" action={`${base}/customize/say`}>
+      <input type="hidden" name="text" value={text} />
+      <input type="hidden" name="via" value={via} />
+      <button type="submit" class="inline-flex min-h-8 cursor-pointer items-center rounded-[8px] border border-line bg-white px-3 py-1 text-left text-[14.5px] hover:bg-fill">
+        {label}
+      </button>
+    </form>
+  );
+}
+
+// The rest of a reply's parts: buttons, links, a table, a guide answer's marker, advice.
+function AnswerPart({ part, base }: { part: Part; base: string }) {
+  switch (part.kind) {
+    case "buttons":
+      return (
+        <div class="flex flex-wrap gap-2">
+          {part.buttons.map((b) => (
+            <SayButton base={base} text={b.label} via={b.action} label={b.label} />
+          ))}
+        </div>
+      );
+    case "link":
+      return (
+        <a href={part.href} class="inline-flex h-8 w-fit items-center rounded-[6px] border border-line px-3 text-[14.5px] hover:bg-fill">
+          {part.label}
+        </a>
+      );
+    case "table":
+      return <Table head={part.columns} rows={part.rows} />;
+    case "guide":
+      return <span class="text-[13.5px] text-muted">Explaining · nothing changed</span>;
+    case "advice":
+      return (
+        <div class="flex flex-col gap-3">
+          <span class="text-[13.5px] text-muted">Advice · nothing changed</span>
+          {part.groups.map((g) => (
+            <div class="flex flex-col gap-1.5">
+              <h3 class="m-0 text-[15.5px] font-semibold">{g.title}</h3>
+              {g.items.map((i) => (
+                <div class="text-[15px]">
+                  <b class="font-medium">{i.title}.</b> {i.why}
+                  {i.fields.length ? <span class="text-muted"> {i.fields.join(", ")}.</span> : null}
+                </div>
+              ))}
+            </div>
+          ))}
+          {part.start ? <p class="m-0">{part.start}</p> : null}
+        </div>
+      );
+    default:
+      return null;
+  }
+}
+
+// What a preview shows besides its changes: a rule as When / Then with what it would have done (6f), and a renamed
+// step's rows and the rules and connections that move with it (6h).
+function DraftExtras({ draft }: { draft: Partial<CustomizeDraft> }) {
+  const r = draft.rule;
+  return (
+    <>
+      {r ? (
+        <>
+          <Table head={["When", "Then"]} rows={[[r.when, r.then]]} />
+          <p class="m-0">
+            {r.daily ? `Checked once a day, once per ${r.rows.one}. ` : ""}
+            {r.preview.rows.length ? `On your last 90 days it would have run ${r.preview.rows.length} ${r.preview.rows.length === 1 ? "time" : "times"}:` : "On your last 90 days it wouldn't have run."}
+          </p>
+          {r.preview.rows.length ? <Table head={r.preview.columns} rows={r.preview.rows} /> : null}
+        </>
+      ) : null}
+      {(draft.renames ?? []).map((x) => {
+        const uses = x.uses.filter((u) => u.kind !== "total");
+        if (!uses.length) return null;
+        const connections = uses.filter((u) => u.kind === "connection").length;
+        const rules = uses.length - connections;
+        const what = [connections ? `${connections} ${connections === 1 ? "connection" : "connections"}` : "", rules ? `${rules} ${rules === 1 ? "rule" : "rules"}` : ""].filter(Boolean).join(" and ");
+        return (
+          <div class="flex flex-col gap-2.5">
+            <p class="m-0">
+              <Rich text={`**This also affects ${what}** that start at ${x.from}. I've moved ${uses.length === 2 ? "both" : uses.length === 1 ? "it" : "them"} to ${x.to}; the text on the right shows the result:`} />
+            </p>
+            <Table head={[`Uses ${x.from}`, "Now starts at"]} rows={uses.map((u) => [`${u.kind === "connection" ? "Connection" : "Rule"}: ${u.text.replace(/\.$/, "")}`, x.to])} />
+          </div>
+        );
+      })}
+    </>
+  );
+}

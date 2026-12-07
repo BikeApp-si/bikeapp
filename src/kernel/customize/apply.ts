@@ -292,3 +292,15 @@ async function dropUnused(tx: Tx, company: string, undone: App, back: Capability
     if (empty.length) await drop(table, empty);
   }
 }
+
+// F16 · the import path: Apply inside a transaction the caller already holds, so a change made from a chat's button (S3's
+// "Add “Personal” to Type") and its reply are written together. The same checks as applyCustomize.
+export async function applyCustomizeIn(tx: Tx, ctx: Ctx, appRef: string, changes: readonly Change[], opts: { basedOn: number; words?: string[]; chat?: string | null }): Promise<{ changeSet: string; version: number }> {
+  await mustBeAdmin(tx, ctx);
+  const { app, edits } = await editsFor(tx, ctx.company, appRef, changes, opts.words ?? []);
+  if (app.version !== opts.basedOn) throw new KernelError(`${app.file.name} has changed since this preview. Send your message again to see it as it is now.`);
+  const problems = await customizeProblems(tx, ctx.company, edits, ctx.today);
+  if (problems.length) throw new KernelError(problems[0]!, problems);
+  const r = await run(tx, ctx, app.id, edits, await appsOf(tx, ctx.company), opts.chat ?? null);
+  return { changeSet: r.changeSet, version: r.versions.get(app.id)! };
+}

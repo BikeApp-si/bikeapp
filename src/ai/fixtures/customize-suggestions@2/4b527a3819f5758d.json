@@ -1,0 +1,16 @@
+{
+  "message": "(Bike 1's request; left out here because it names a private person)",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"suggestions\":[{\"text\":\"Add a Notes column to Candidates\",\"kind\":\"add_column\",\"names\":[\"Candidates\"]},{\"text\":\"Let Open roles see Candidates\",\"kind\":\"set_role_view\",\"names\":[\"Open roles\",\"Candidates\"]},{\"text\":\"Add Nina Park to Recruiting\",\"kind\":\"add_person_to_role\",\"names\":[\"Nina Park\",\"Recruiting\"]}]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 2621,
+      "tokensOut": 569,
+      "cacheRead": 1275,
+      "cacheWrite": 0
+    },
+    "ms": 3315
+  }
+}

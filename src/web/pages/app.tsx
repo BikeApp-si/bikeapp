@@ -24,6 +24,9 @@ import { BulkActions, Chips, FilterMenu, MoveChoices, OptionsMenu, ViewPicker } 
 import { deleteView, saveTablePrefs, saveView, tablePrefsFor, viewsFor, type SavedView } from "../../kernel/saved-views.ts";
 import { movesForAll } from "../../kernel/reads.ts";
 import { choicesFor, namesFor, sheetView, type Cell, type RowGroup, type SheetQuery, type SheetView, type ViewRow } from "./sheet.ts";
+// F16 · filter words: the Filter menu's words box.
+import { hasModel } from "../../ai/settings.ts";
+import { saidOf } from "./filter-words.tsx";
 
 const PAGE = "/a/:app";
 const CELL_INPUT = "h-8 w-full min-w-36 rounded-[6px] border border-primary bg-white px-2 text-[15px] outline-none shadow-[0_0_0_3px_#DCEEFF]";
@@ -284,7 +287,7 @@ function UndoBar({ text, changeSet, base, state }: { text: string; changeSet?: s
   );
 }
 
-function SheetToolbar({ v, base, views }: { v: SheetView; base: string; views: SavedView[] }) {
+function SheetToolbar({ v, base, views, words }: { v: SheetView; base: string; views: SavedView[]; words?: { said: string[]; model: boolean } | undefined }) {
   return (
     <div class={TOOLBAR}>
       <span class="inline-flex w-10 shrink-0" />
@@ -318,7 +321,7 @@ function SheetToolbar({ v, base, views }: { v: SheetView; base: string; views: S
           />
           <kbd class="rounded-[4px] border border-line px-1 text-[12px] leading-4 text-muted">/</kbd>
         </label>
-        <FilterMenu v={v} base={base} people={v.people} />
+        <FilterMenu v={v} base={base} people={v.people} {...(words ? { words } : {})} />
         <OptionsMenu v={v} base={base} />
       </span>
       <span x-cloak x-show="picked.length" class="inline-flex items-center gap-0.5">
@@ -338,7 +341,7 @@ function SheetToolbar({ v, base, views }: { v: SheetView; base: string; views: S
   );
 }
 
-function DataPage({ v, base, color, open, panel, views }: { v: SheetView; base: string; color: string; open: boolean; panel?: JSX.Element | null; views: SavedView[] }) {
+function DataPage({ v, base, color, open, panel, views, words }: { v: SheetView; base: string; color: string; open: boolean; panel?: JSX.Element | null; views: SavedView[]; words?: { said: string[]; model: boolean } }) {
   return (
     <>
       <TopBar title={v.app.file.name} icon={<Icon name={v.app.file.icon} color={color} />}>
@@ -351,7 +354,7 @@ function DataPage({ v, base, color, open, panel, views }: { v: SheetView; base: 
         ) : null}
       </TopBar>
       <div class="relative min-h-0 flex-1 overflow-auto" x-data="{ picked: [] }" {...{ "@keydown.window.slash": "if (!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)) { $event.preventDefault(); document.getElementById('search').focus() }" }}>
-        <SheetToolbar v={v} base={base} views={views} />
+        <SheetToolbar v={v} base={base} views={views} words={words} />
         <Chips v={v} base={base} people={v.people} />
         <SheetTable v={v} base={base} open={open} />
         <div id="dialog" />
@@ -434,7 +437,7 @@ const dataRoutes: RouteDef[] = [
       const rec = rowId ? await read(c, d, (call) => readRecord(call, key, rowId)).catch((e) => (e instanceof KernelError ? null : Promise.reject(e))) : null;
       return c.html(
         <Shell shell={shell} title={v.app.file.name} scripts={["table-keys.js", "board.js"]}>
-          <DataPage v={v} views={views} base={`/a/${key}`} color={color} open={c.req.query("new") === "1" && v.canAdd} panel={rec ? <RecordPanel rec={rec} base={`/a/${key}`} state={stateOf(v)} /> : null} />
+          <DataPage v={v} views={views} base={`/a/${key}`} color={color} open={c.req.query("new") === "1" && v.canAdd} panel={rec ? <RecordPanel rec={rec} base={`/a/${key}`} state={stateOf(v)} /> : null} words={{ said: saidOf(c), model: await hasModel(d.sql, company(c).address) }} />
         </Shell>,
       );
     },

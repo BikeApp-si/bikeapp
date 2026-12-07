@@ -21,9 +21,9 @@ const TEXT = new Set(["text", "long_text", "email", "phone", "url"]);
 const RANGE = new Set(["number", "money", "percent", "days", "date", "datetime"]);
 export const filterable = (c: Column) => PICKED.has(c.type) || TEXT.has(c.type) || RANGE.has(c.type);
 
-function Menu({ label, icon, children, right, active }: { label: string; icon: string; children?: unknown; right?: boolean; active?: boolean }) {
+function Menu({ label, icon, children, right, active, open }: { label: string; icon: string; children?: unknown; right?: boolean; active?: boolean; open?: boolean }) {
   return (
-    <span class="relative inline-flex" x-data="{ open: false }" {...{ "@keydown.escape": "open = false", "@click.outside": "open = false" }}>
+    <span class="relative inline-flex" x-data={`{ open: ${open ? "true" : "false"} }`} {...{ "@keydown.escape": "open = false", "@click.outside": "open = false" }}>
       <button type="button" aria-haspopup="menu" class={cn(QUIET, active && "text-ink")} {...{ "@click": "open = !open", ":aria-expanded": "open" }}>
         <Icon name={icon} size={15} />
         {label}
@@ -104,12 +104,15 @@ export function ViewPicker({ v, base, views, canShare }: { v: SheetView; base: s
   );
 }
 
-export function FilterMenu({ v, base, people }: { v: SheetView; base: string; people: { id: string; name: string }[] }) {
+// words (F16 · filter words): the box for filters in plain words above the columns, what the last request couldn't
+// use (said, which opens the menu), and whether there is a model to ask.
+export function FilterMenu({ v, base, people, words }: { v: SheetView; base: string; people: { id: string; name: string }[]; words?: { said: string[]; model: boolean } }) {
   const columns = v.sheet.columns.filter((c) => filterable(c) && !c.hintFor);
   const choicesOf = (c: Column) => (c.type === "step" ? (v.sheet.steps ?? []) : c.type === "choice" ? (c.options ?? []) : people);
   const now = (c: Column) => v.filters.find((f) => f.column === c.id);
   return (
-    <Menu label="Filter" icon="list-filter" right active={!!v.filters.length}>
+    <Menu label="Filter" icon="list-filter" right active={!!v.filters.length} open={!!words?.said.length}>
+      {words ? <FilterWords v={v} base={base} said={words.said} model={words.model} /> : null}
       <form method="get" action={base} class="flex max-h-[60vh] w-72 flex-col overflow-y-auto">
         <Keep v={v} />
         {columns.map((c) => {
@@ -147,6 +150,29 @@ export function FilterMenu({ v, base, people }: { v: SheetView; base: string; pe
         </div>
       </form>
     </Menu>
+  );
+}
+
+// F16 · filter words: "Describe the contracts…", sent with the table's state; what couldn't be used shows under it.
+function FilterWords({ v, base, said, model }: { v: SheetView; base: string; said: string[]; model: boolean }) {
+  if (!model) return <div role="note" class="w-72 border-b border-line px-2 pt-1 pb-2.5 text-[14.5px] leading-normal text-muted">Filters in plain words need an AI model. Pick a question below to filter by hand.</div>;
+  return (
+    <form method="get" action={`${base}/filter-words`} class="flex w-72 flex-col gap-1.5 border-b border-line p-1 pb-2">
+      <Keep v={v} />
+      <label class="flex h-8 items-center gap-1.5 rounded-[6px] border border-line px-2 focus-within:border-primary">
+        <span class="inline-flex shrink-0 text-primary-text">
+          <Icon name="sparkles" size={14} />
+        </span>
+        <input name="words" required maxlength={300} autocomplete="off" aria-label="Describe the rows" placeholder={`Describe the ${v.sheet.row?.many ?? "rows"}…`} class="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-[#90A1B9]" />
+      </label>
+      {said.length ? (
+        <div role="status" class="flex flex-col gap-0.5 px-1 text-[13.5px] text-nav">
+          {said.map((x) => (
+            <span>{x}</span>
+          ))}
+        </div>
+      ) : null}
+    </form>
   );
 }
 

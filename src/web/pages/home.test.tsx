@@ -45,7 +45,8 @@ describe("Home and Chats", () => {
     expect(again.html).toContain("Move Northwind to Signed");
     const list = await b.go(hostOf(address), "/chats");
     expect(list.html).toContain("Your 1 conversation with Bike. Only you see them.");
-    expect(list.html).toContain("Task");
+    // F16: an admin's chat is one Bike answers (a plan, until Create), no longer a task chat.
+    expect(list.html).toContain("Plan");
     const found = await b.part(address, "/chats/search?q=acm");
     expect(found.html).toContain("<b");
     expect((await b.part(address, "/chats/search?q=payroll")).html).not.toContain("Move Northwind");

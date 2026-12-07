@@ -4,8 +4,15 @@
 // come with the AI paths (F16); what a chat asks for is done through the kernel with the person's own access.
 import type { Sheet } from "../../appfile/file.ts";
 import { canAtAll } from "../../kernel/call.ts";
-import { listChats, searchChats, dateLines, type ChatRow, type FoundChat } from "../../kernel/chat-list.ts";
-import { addMessage, readChat, startChat, type Message } from "../../kernel/chats.ts";
+import { listChats, searchChats, type ChatRow, type FoundChat } from "../../kernel/chat-list.ts";
+import { readChat } from "../../kernel/chats.ts";
+// F16 plans and chat: Bike answers in a chat (src/chat/).
+import { ChatMessages } from "../../chat/chat-view.tsx";
+import { saveFile } from "../../chat/files.ts";
+import { reportsForChat } from "../../chat/report-view.tsx";
+import { answerBuild, startBuild } from "../../chat/build.ts";
+import { addChoicesNow, create, importNow, send } from "../../chat/send.ts";
+import { chatView, type ChatView as ChatViewData } from "../../chat/view.ts";
 import { KernelError } from "../../kernel/company.ts";
 import { appsFor, asPerson } from "../../kernel/reads.ts";
 import { dayIn } from "../../lib/format.ts";
@@ -37,12 +44,11 @@ async function actionsFor(c: Ctx, d: Deps, apps: ShellApp[]): Promise<Action[]> 
 // The message box: Enter sends, Shift+Enter is a new line; it grows with what is typed.
 function MessageBox({ chat, autofocus }: { chat?: string; autofocus?: boolean }) {
   return (
-    <form method="post" action="/home/chat" class="flex w-full flex-col gap-2 rounded-[12px] border border-line bg-white p-3 shadow-[0_2px_8px_rgba(15,23,43,.06)] focus-within:border-primary-border">
+    <form method="post" action="/home/chat" enctype="multipart/form-data" class="flex w-full flex-col gap-2 rounded-[12px] border border-line bg-white p-3 shadow-[0_2px_8px_rgba(15,23,43,.06)] focus-within:border-primary-border">
       {chat ? <input type="hidden" name="chat" value={chat} /> : null}
       <textarea
         name="text"
         rows={2}
-        required
         aria-label="Message to Bike"
         placeholder="Ask about your data, or describe what you need…"
         autofocus={autofocus}
@@ -50,7 +56,11 @@ function MessageBox({ chat, autofocus }: { chat?: string; autofocus?: boolean })
         {...{ "@keydown.enter": "if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); $el.value.trim() && $el.form.requestSubmit() }" }}
         x-data
       />
-      <div class="flex justify-end">
+      <div class="flex items-center justify-between">
+        <label class="inline-flex size-8 cursor-pointer items-center justify-center rounded-[8px] text-muted hover:bg-page" aria-label="Attach files">
+          <Icon name="paperclip" size={16} />
+          <input type="file" name="files" multiple class="hidden" accept=".pdf,.docx,.md,.csv,.xlsx,.zip,.png,.jpg,.jpeg" />
+        </label>
         <button type="submit" aria-label="Send" class="inline-flex size-8 cursor-pointer items-center justify-center rounded-[8px] bg-primary text-white hover:bg-primary-hover">
           <Icon name="arrow-right" size={16} />
         </button>
@@ -110,34 +120,27 @@ function RecentChats({ chats }: { chats: ChatRow[] }) {
   );
 }
 
-function ChatMessage({ m, line }: { m: Message; line?: string }) {
-  return (
-    <>
-      {line ? <div class="text-center text-[13.5px] text-muted">{line}</div> : null}
-      {m.from === "person" ? (
-        <div class="ml-auto max-w-[80%] rounded-[12px] bg-fill px-3.5 py-2 text-base whitespace-pre-wrap">{m.text}</div>
-      ) : (
-        <div class="max-w-full text-base whitespace-pre-wrap">{m.text}</div>
-      )}
-    </>
-  );
-}
-
-function ChatView({ messages, lines, chatId }: { messages: Message[]; lines: Record<string, string>; chatId: string }) {
+function ChatView({ view }: { view: ChatViewData }) {
   return (
     <div class="flex min-h-0 flex-1 flex-col">
       <div class="min-h-0 flex-1 overflow-y-auto">
         <div class="mx-auto flex w-[720px] max-w-full flex-col gap-4 px-6 py-8">
-          {messages.map((m) => (
-            <ChatMessage m={m} {...(lines[m.id] ? { line: lines[m.id] } : {})} />
-          ))}
+          <ChatMessages view={view} />
         </div>
       </div>
       <div class="mx-auto w-[720px] max-w-full px-6 pb-6">
-        <MessageBox chat={chatId} autofocus />
+        <MessageBox chat={view.id} autofocus />
       </div>
     </div>
   );
+}
+
+// A chat as Home draws it: its messages, plans and, in a report chat, its runs.
+async function viewOf(c: Ctx, d: Deps, chatId: string): Promise<ChatViewData | null> {
+  const co = company(c);
+  const view = await d.sql.begin((tx) => chatView(tx, who(c, d), chatId, { timeZone: co.timeZone })).catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
+  if (view?.kind === "report") view.reports = (await reportsForChat(d.sql, who(c, d), chatId)).reports;
+  return view;
 }
 
 function ChatsTable({ chats }: { chats: (ChatRow | FoundChat)[] }) {
@@ -189,13 +192,14 @@ export const homeRoutes: RouteDef[] = [
       const shell = await shellFor(c, d);
       const chatId = c.req.query("chat");
       if (chatId) {
-        const read = await d.sql.begin((tx) => readChat(tx, who(c, d), chatId)).catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
-        if (!read) return c.notFound();
+        const view = await viewOf(c, d, chatId);
+        if (!view) return c.notFound();
+        const read = await d.sql.begin((tx) => readChat(tx, who(c, d), chatId));
         const title = read.chat.title ?? read.messages.find((m) => m.from === "person")?.text.slice(0, 60) ?? "Chat";
         return c.html(
           <Shell shell={shell} title={title}>
             <TopBar title={title} icon={<SystemIcon page="chats" />} parent={{ label: "Chats", href: "/chats" }} />
-            <ChatView messages={read.messages} lines={dateLines(read.messages, co.timeZone, d.now())} chatId={read.chat.id} />
+            <ChatView view={view} />
           </Shell>,
         );
       }
@@ -217,24 +221,108 @@ export const homeRoutes: RouteDef[] = [
     },
   },
   {
-    // A message from Home starts a chat; one from a chat adds to it. Either way the chat opens on Home.
+    // A message from Home starts a chat; one from a chat adds to it, with any files attached. An admin's message is
+    // answered by Bike (a plan, a report, an import); the chat opens on Home and shows the reply as it is worked on.
     method: "post",
     path: "/home/chat",
     access: "person",
     partOf: "/home",
     handle: async (c, d) => {
-      const form = await c.req.parseBody();
+      const form = await c.req.parseBody({ all: true });
       const text = typeof form.text === "string" ? form.text : "";
       const chat = typeof form.chat === "string" ? form.chat : "";
-      if (!text.trim()) return c.redirect(chat ? `/home?chat=${encodeURIComponent(chat)}` : "/home", 303);
+      const files = ([] as unknown[]).concat(form.files ?? []).filter((f): f is File => f instanceof File && f.size > 0);
+      if (!text.trim() && !files.length) return c.redirect(chat ? `/home?chat=${encodeURIComponent(chat)}` : "/home", 303);
       const id = await d.sql
         .begin(async (tx) => {
-          if (chat) return (await addMessage(tx, who(c, d), chat, { from: "person", text }), chat);
-          return (await startChat(tx, who(c, d), "task", { text })).chatId;
+          const ids = [];
+          for (const f of files.slice(0, 5)) ids.push((await saveFile(tx, who(c, d), { name: f.name, body: new Uint8Array(await f.arrayBuffer()) })).id);
+          return (await send(tx, who(c, d), chat || null, text, ids)).chatId;
         })
         .catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
       if (!id) return c.notFound();
       return c.redirect(`/home?chat=${id}`, 303);
+    },
+  },
+  {
+    // The chat's messages again, while a reply is worked on (polled every second).
+    method: "get",
+    path: "/home/chat/view",
+    access: "person",
+    partOf: "/home",
+    handle: async (c, d) => {
+      const view = await viewOf(c, d, c.req.query("chat") ?? "");
+      if (!view) return c.notFound();
+      return c.html(<ChatMessages view={view} />);
+    },
+  },
+  {
+    // Create (5h, 5j) or Go ahead without it (5l): the click is the admin's message; the worker applies the plan.
+    method: "post",
+    path: "/home/chat/create",
+    access: "person",
+    partOf: "/home",
+    handle: async (c, d) => {
+      const form = await c.req.parseBody();
+      const chat = String(form.chat ?? "");
+      const label = String(form.label ?? "Create");
+      await d.sql
+        .begin(async (tx) => {
+          const view = await chatView(tx, who(c, d), chat);
+          const plan = view.plans[String(form.plan ?? "")];
+          if (!plan || plan.status !== "waiting") throw new KernelError("That plan has been replaced or created.");
+          await create(tx, who(c, d), chat, plan.id, label, { withImport: !!plan.import, withoutRestructure: label === "Go ahead without it" });
+        })
+        .catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
+      return c.redirect(`/home?chat=${encodeURIComponent(chat)}`, 303);
+    },
+  },
+  {
+    // A button in Bike's reply: an answer to its question sent back as a message, Build all (4c), or the build's one
+    // question answered (4c–4d). Each click is the person's message.
+    method: "post",
+    path: "/home/chat/act",
+    access: "person",
+    partOf: "/home",
+    handle: async (c, d) => {
+      const form = await c.req.parseBody();
+      const chat = String(form.chat ?? "");
+      const [action = "", ...rest] = String(form.act ?? "").split("|");
+      const label = rest.join("|");
+      await d.sql
+        .begin(async (tx) => {
+          if (action === "build") return void (await startBuild(tx, who(c, d), chat, label || "Build all"));
+          if (action.startsWith("answer:")) return void (await answerBuild(tx, who(c, d), chat, Number(action.slice(7))));
+          await send(tx, who(c, d), chat, label, []);
+        })
+        .catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
+      return c.redirect(`/home?chat=${encodeURIComponent(chat)}`, 303);
+    },
+  },
+  {
+    // Import N rows (5i), or add a choice the file uses that the app doesn't have (S3): done now, in one transaction.
+    method: "post",
+    path: "/home/chat/import",
+    access: "person",
+    partOf: "/home",
+    handle: async (c, d) => {
+      const form = await c.req.parseBody();
+      const chat = String(form.chat ?? "");
+      await d.sql.begin((tx) => importNow(tx, who(c, d), chat, String(form.message ?? ""), String(form.label ?? "Import"))).catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
+      return c.redirect(`/home?chat=${encodeURIComponent(chat)}`, 303);
+    },
+  },
+  {
+    method: "post",
+    path: "/home/chat/choices",
+    access: "person",
+    partOf: "/home",
+    handle: async (c, d) => {
+      const form = await c.req.parseBody();
+      const chat = String(form.chat ?? "");
+      const column = String(form.column ?? "");
+      await d.sql.begin((tx) => addChoicesNow(tx, who(c, d), chat, String(form.message ?? ""), column, `Add the missing choices to ${column}`)).catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
+      return c.redirect(`/home?chat=${encodeURIComponent(chat)}`, 303);
     },
   },
   {
