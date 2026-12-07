@@ -12,6 +12,7 @@ import { validateFile } from "../appfile/validate.ts";
 import { applyAppsIn, schemaFor } from "../tables/apply.ts";
 import type { App } from "../tables/compile.ts";
 import { companySql, q } from "../tables/ddl.ts";
+import { booksSql } from "../books/schema.ts";
 
 export type Person = { id: string; name: string; email: string; manager?: string | null; admin?: boolean };
 
@@ -99,6 +100,8 @@ export function kernelSql(schema: string): string[] {
     `create table if not exists ${s}.company_logo (one boolean primary key default true check (one), name text not null, mime text not null, bytes bytea not null, updated_at timestamptz not null, updated_by uuid references ${s}.people (id))`,
     `create or replace trigger change_sets_only_added before update or delete on ${s}.change_sets for each row execute function ${s}.only_added()`,
     `create or replace trigger changes_only_added before update or delete on ${s}.changes for each row execute function ${s}.only_added()`,
+    // The books (F14): accounts, journals and their lines, number series, closed months.
+    ...booksSql(s),
   ];
 }
 

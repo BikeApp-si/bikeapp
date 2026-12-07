@@ -13,6 +13,7 @@ import { appRoutes } from "./web/pages/app.tsx";
 import { customizeRoutes } from "./web/pages/customize.tsx";
 import { commandRoutes } from "./web/pages/commands.tsx";
 import { homeRoutes } from "./web/pages/home.tsx";
+import { accountsRoutes } from "./web/pages/accounts.tsx";
 import { auditRoutes } from "./web/pages/audit.tsx";
 import { inboxRoutes } from "./web/pages/inbox.tsx";
 import { ontologyRoutes } from "./web/pages/ontology.tsx";
@@ -54,7 +55,7 @@ export type AppOptions = {
 };
 
 // The pages of the open Bike; the hosted service adds its own.
-export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...inboxRoutes, ...auditRoutes, ...ontologyRoutes, ...peopleRoutes, ...settingsRoutes, ...commandRoutes, ...frameRoutes, ...customizeRoutes, ...appRoutes, ...galleryRoutes, ...emailRoutes];
+export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...inboxRoutes, ...auditRoutes, ...ontologyRoutes, ...peopleRoutes, ...accountsRoutes, ...settingsRoutes, ...commandRoutes, ...frameRoutes, ...customizeRoutes, ...appRoutes, ...galleryRoutes, ...emailRoutes];
 
 export function createApp(opts: AppOptions = {}) {
   const app = new Hono<Env>();

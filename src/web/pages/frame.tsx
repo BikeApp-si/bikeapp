@@ -18,6 +18,7 @@ export async function shellFor(c: Ctx, d: Deps): Promise<ShellProps> {
   const counts = await waitingCounts(d.sql, co.address, me.id);
   const [n] = await d.sql.unsafe<{ n: number }[]>(`select count(*)::int as n from ${q(schemaFor(co.address))}.people`);
   const order = (await d.sql.unsafe<{ id: string }[]>(`select id from ${q(schemaFor(co.address))}.apps order by position`)).map((a) => a.id);
+  const [books] = await d.sql.unsafe<{ books_role: string | null }[]>(`select books_role from ${q(schemaFor(co.address))}.people where id = $1`, [me.id]);
   return {
     company: co.name,
     peopleCount: n?.n ?? 0,
@@ -25,6 +26,7 @@ export async function shellFor(c: Ctx, d: Deps): Promise<ShellProps> {
     apps: apps.map((a) => ({ id: a.key, name: a.file.name, icon: a.file.icon, color: CAP_COLORS[CAP_COLOR_ORDER[order.indexOf(a.id) % CAP_COLOR_ORDER.length]!], waiting: counts[a.id] ?? counts[a.key] ?? 0 })),
     toDo: Object.values(counts).reduce((s, x) => s + x, 0),
     path: new URL(c.req.url).pathname,
+    books: me.admin || books?.books_role === "accountant" || books?.books_role === "viewer",
   };
 }
 

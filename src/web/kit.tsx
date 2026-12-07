@@ -178,7 +178,8 @@ export function CodeBoxes({ wrong }: { wrong?: boolean }) {
 
 export type ShellPerson = { name: string; email: string; admin: boolean };
 export type ShellApp = { id: string; name: string; icon: string; color: string; waiting: number };
-export type ShellProps = { company: string; peopleCount: number; person: ShellPerson; apps: ShellApp[]; toDo: number; path: string };
+// books: the person may see Accounts (an admin, an accountant or a viewer).
+export type ShellProps = { company: string; peopleCount: number; person: ShellPerson; apps: ShellApp[]; toDo: number; path: string; books?: boolean };
 
 function NavItem({ href, path, icon, label, count, bubble, plain }: { href: string; path: string; icon: Child; label: string; count?: number; bubble?: number; plain?: boolean }) {
   const active = !plain && (path === href || path.startsWith(`${href}/`));
@@ -198,7 +199,7 @@ function NavItem({ href, path, icon, label, count, bubble, plain }: { href: stri
 
 const Section = ({ children }: { children?: Child }) => <div class="flex h-9 items-end px-2 pb-2 text-[12.5px] font-medium text-muted">{children}</div>;
 
-export function Sidebar({ company, peopleCount, person, apps, toDo, path }: ShellProps) {
+export function Sidebar({ company, peopleCount, person, apps, toDo, path, books }: ShellProps) {
   const admin = person.admin;
   return (
     <aside class={cn("flex h-full w-[236px] shrink-0 flex-col px-2.5 pb-3", SIDEBAR_BG)}>
@@ -223,6 +224,7 @@ export function Sidebar({ company, peopleCount, person, apps, toDo, path }: Shel
         {admin ? <NavItem href="/home" path={path} icon={<Icon name="plus" />} label="Add app" plain /> : null}
         <Section>Workspace</Section>
         <NavItem href="/people" path={path} icon={<SystemIcon page="people" />} label="People" count={peopleCount} />
+        {books ? <NavItem href="/accounts" path={path} icon={<SystemIcon page="accounts" />} label="Accounts" /> : null}
         {admin ? (
           <>
             <NavItem href="/audit" path={path} icon={<SystemIcon page="audit" />} label="Audit log" />
