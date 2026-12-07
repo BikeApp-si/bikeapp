@@ -41,7 +41,7 @@ const signIn = async (b: Browser, address: string, email: string) => {
 describe("every page and part is declared with its access", () => {
   it("serves only the routes in the lists, besides the health check, the files, MCP, email replies and the server-sent events", () => {
     const declared = new Set([...openRoutes, boom, adminOnly, adminPart].map((r) => `${r.method.toUpperCase()} ${r.path}`));
-    const infra = new Set(["GET /healthz", "GET /healthz/full", "GET /assets/:file", "POST /mcp", "GET /mcp", "DELETE /mcp", "POST /email/inbound"]);
+    const infra = new Set(["GET /healthz", "GET /healthz/full", "GET /healthz/tls", "GET /assets/:file", "POST /mcp", "GET /mcp", "DELETE /mcp", "POST /email/inbound"]);
     const served = app.routes.filter((r) => r.method !== "ALL").map((r) => `${r.method} ${r.path}`);
     expect(served.filter((r) => !declared.has(r) && !infra.has(r))).toEqual([]);
   });
@@ -177,6 +177,21 @@ describe("the ways in that aren't pages", () => {
     const { address } = await freshCompany(sql, "tweb");
     for (const [host, path] of [[ROOT, "/ws/acme/home"], [hostOf(address), "/ws/acme/home"], [hostOf(address), "/site/signup"], [hostOf(address), "/signup"]] as const)
       expect((await new Browser().go(host, path)).status, `${host}${path}`).toBe(404);
+  });
+
+  it("Caddy gets a certificate only for the root address and a company that exists", async () => {
+    const { address } = await freshCompany(sql, "tweb");
+    const ask = async (domain: string | null) => (await app.request(domain === null ? "/healthz/tls" : `/healthz/tls?domain=${encodeURIComponent(domain)}`, { headers: { host: "web:3000" } })).status;
+    expect(await ask("localhost")).toBe(200);
+    expect(await ask("www.localhost")).toBe(200);
+    expect(await ask(`${address}.localhost`)).toBe(200);
+    expect(await ask(`${address.toUpperCase()}.LOCALHOST`)).toBe(200);
+    expect(await ask("nobody-here.localhost")).toBe(404);
+    expect(await ask(`a.${address}.localhost`)).toBe(404);
+    expect(await ask("elsewhere.test")).toBe(404);
+    expect(await ask(`${address}.elsewhere.test`)).toBe(404);
+    expect(await ask("")).toBe(404);
+    expect(await ask(null)).toBe(404);
   });
 
   it("the health check says ok and nothing else", async () => {

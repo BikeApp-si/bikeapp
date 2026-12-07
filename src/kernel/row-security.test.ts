@@ -323,7 +323,7 @@ describe("the record stays as written", () => {
   it("can't switch row security off", async () => {
     await expect(as(SA, "system", (tx) => tx.unsafe(`alter table ${SA}.people disable row level security`))).rejects.toThrow(/must be owner/);
     await expect(as(SA, "system", (tx) => tx.unsafe(`set local row_security = off; select * from ${SA}.people`).simple())).rejects.toThrow(/row-level security/);
-    await expect(as(SA, "system", (tx) => tx.unsafe(`set local role freewheel`).simple())).rejects.toThrow(/permission denied/);
+    await expect(as(SA, "system", (tx) => tx.unsafe(`set local role "${decodeURIComponent(new URL(process.env.FREEWHEEL_TEST_DATABASE_URL!).username)}"`).simple())).rejects.toThrow(/permission denied/);
     await expect(as(SA, "system", (tx) => tx.unsafe(`drop policy fw_company on ${SA}.people`))).rejects.toThrow(/must be owner/);
   });
 });

@@ -193,6 +193,9 @@ importers:
       read-excel-file:
         specifier: 9.3.12
         version: 9.3.12
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
       unpdf:
         specifier: 1.8.1
         version: 1.8.1
@@ -212,9 +215,6 @@ importers:
       tailwindcss:
         specifier: 4.3.3
         version: 4.3.3
-      tsx:
-        specifier: 4.23.15
-        version: 4.23.15
       typescript:
         specifier: 7.0.2
         version: 7.0.2

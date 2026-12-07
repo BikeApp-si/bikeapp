@@ -102,6 +102,13 @@ export function createApp(opts: AppOptions = {}) {
   if (!opts.sql) return app;
   const sql = guard(opts.sql);
   if (opts.owner) withOwner(sql, guard(opts.owner));
+  // Caddy asks before it gets a certificate for an address (on_demand_tls, ?domain=): yes for the root address and a
+  // company that exists, no for anything else. Caddy's addresses carry no port.
+  app.get("/healthz/tls", async (c) => {
+    const domain = (c.req.query("domain") ?? "").toLowerCase();
+    const place = domain ? await placeOf(sql, domain, rootHost.replace(/:\d+$/, "")) : null;
+    return place?.kind === "root" || place?.kind === "company" ? c.text("ok") : c.text("Not here.", 404);
+  });
   const deps = { sql, rootHost, now: opts.now ?? (() => new Date()), production: opts.production ?? false, ...(opts.live ? { live: opts.live } : {}) };
 
   app.post("/mcp", mcpRoute(sql, { rootHost, ...(opts.readSql ? { read: opts.readSql } : {}), ...(opts.now ? { now: opts.now } : {}) }));
