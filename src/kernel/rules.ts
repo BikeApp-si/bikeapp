@@ -1,4 +1,6 @@
-import type { Action, Rule, Sheet } from "../appfile/file.ts";
+import { booksExprs, type Action, type Rule, type Sheet } from "../appfile/file.ts";
+import type { Expr } from "../appfile/expr.ts";
+import { draftFromRule } from "../books/drafts.ts";
 import { evaluate } from "../expr/evaluate.ts";
 import { q } from "../tables/ddl.ts";
 import { titleOf, tryLoad, type Call, type Data } from "./call.ts";
@@ -172,8 +174,34 @@ async function act(call: Call, app: LoadedApp, sheet: Sheet, rule: Rule, a: Acti
       await call.tx.unsafe(`insert into ${s}.ai_steps (app, rule, row_id, question, column_id) values ($1, $2, $3, $4, $5)`, [app.id, rule.id, rowId, a.question, a.column ?? null]);
       return "queued an AI step";
 
+    case "draft_in_books": {
+      const env = await envFor(call, app, sheet, rowId, data, booksExprs(a));
+      const text = (e: Expr) => {
+        const v = evaluate(e, env);
+        return v === null || v === undefined ? "" : String(v);
+      };
+      const made = await draftFromRule(
+        call.tx,
+        call.ctx.company,
+        {
+          app: app.id,
+          appName: app.file.name,
+          rowId,
+          row: await titleOf(call, app, sheet, data),
+          rule: rule.id,
+          document: a.document,
+          party: text(a.party),
+          date: a.date !== undefined ? text(a.date) : call.ctx.today,
+          reference: a.reference !== undefined ? text(a.reference) : "",
+          lines: a.lines.map((l) => ({ description: text(l.description), amount: evaluate(l.amount, env), account: l.account, hsn: l.hsn, taxRate: l.gstRate })),
+        },
+        call.ctx.now,
+      );
+      return made.did;
+    }
+
     default:
-      // A digest acts on many rows at once from the daily job; the books' drafts come with the books.
+      // A digest acts on many rows at once from the daily job.
       return null;
   }
 }

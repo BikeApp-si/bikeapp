@@ -102,6 +102,8 @@ export function kernelSql(schema: string): string[] {
     `create or replace trigger changes_only_added before update or delete on ${s}.changes for each row execute function ${s}.only_added()`,
     // The books (F14): accounts, journals and their lines, number series, closed months.
     ...booksSql(s),
+    // The drafts rules raised in the books (books/drafts.ts): one per rule and row; a draft deleted lets it be raised again.
+    `create table if not exists ${s}.book_rule_drafts (document uuid primary key references ${s}.book_documents (id) on delete cascade, app text not null, row_id uuid not null, rule text not null, unique (app, row_id, rule))`,
   ];
 }
 

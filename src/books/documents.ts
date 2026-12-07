@@ -18,10 +18,10 @@ import { convert, isKnownCurrency, minorWord, moneyText, readRate } from "./mone
 import type { Place } from "./packs/format.ts";
 import { partyRow, type PartyRow } from "./parties.ts";
 import { booksSetup, regionName, type BooksSetup } from "./setup.ts";
-import { computeTax, milli, rateLabel, ratesOn, TaxError, taxPostings, withholdingSection, type Taxed } from "./tax.ts";
+import { computeTax, milli, rateLabelFor, ratesOn, TaxError, taxPostings, withholdingSection, type Taxed } from "./tax.ts";
 
 export type DocKind = "invoice" | "credit_note" | "bill" | "debit_note";
-// price: per unit, in the document currency's minor units; taxRate: in hundredths of a per cent (1800 is 18%).
+// price: per unit, in the document currency's minor units; taxRate: in the pack's rate scale (India: 1800 is 18%).
 export type DocLineInput = { description: string; itemCode?: string; quantity: number | string; unit?: string; price: number; taxRate: number; accountId?: string | null };
 // place: the region of supply, when not the party's; rate: company currency per one unit of the document's currency.
 export type DocInput = {
@@ -119,7 +119,7 @@ async function checkDocument(tx: Tx, w: Who, b: BooksSetup, input: DocInput, pos
     const q = milli(l.quantity);
     if (q === null || q === 0) problems.push(`${n}: a quantity is a number above zero, with up to 3 decimals.`);
     if (!Number.isSafeInteger(l.price) || l.price < 0) problems.push(`${n}: a rate is a whole number of ${minorWord(currency)}, not below zero.`);
-    if (pack.tax.pattern !== "none" && !rates.includes(l.taxRate)) problems.push(`${n}: ${pack.tax.name} is one of ${rates.map(rateLabel).join(", ")} on that date.`);
+    if (pack.tax.pattern !== "none" && !rates.includes(l.taxRate)) problems.push(`${n}: ${pack.tax.name} is one of ${rates.map(rateLabelFor(pack)).join(", ")} on that date.`);
     const codeProblem = posting && code ? checkProblem(code.check, l.itemCode ?? "") : null;
     if (codeProblem) problems.push(`${n}: ${codeProblem}`);
     if (l.accountId) {
@@ -150,7 +150,7 @@ async function checkDocument(tx: Tx, w: Who, b: BooksSetup, input: DocInput, pos
   try {
     figures = computeTax(
       pack,
-      { date: input.date, side: PARTY_OF[input.kind] === "customer" ? "sale" : "purchase", place: placeKind, lines: input.lines.map((l) => ({ quantity: l.quantity, price: l.price, rate: l.taxRate })), withholding: section ? { section, amount: given } : undefined, foreign: currency !== b.currency },
+      { date: input.date, side: PARTY_OF[input.kind] === "customer" ? "sale" : "purchase", place: placeKind, lines: input.lines.map((l) => ({ quantity: l.quantity, price: l.price, rate: l.taxRate })), withholding: section ? { section, amount: given } : undefined, foreign: currency !== b.currency, region: place || undefined, nexus: b.nexus },
       b.rates,
     );
   } catch (e) {
@@ -165,6 +165,16 @@ async function checkDocument(tx: Tx, w: Who, b: BooksSetup, input: DocInput, pos
 // A draft document, new or changed. It takes no number and moves nothing.
 export async function saveDocument(tx: Tx, w: Who, input: DocInput & { id?: string }): Promise<{ id: string }> {
   await mustPost(tx, w);
+  return writeDraft(tx, w, input, w.person);
+}
+
+// A new draft a company rule raises (drafts.ts): with the authority the admin gave the rule by saving it, and no
+// creator, for a person who may post to check and post.
+export async function saveRuleDraft(tx: Tx, w: Who, input: DocInput): Promise<{ id: string }> {
+  return writeDraft(tx, w, input, null);
+}
+
+async function writeDraft(tx: Tx, w: Who, input: DocInput & { id?: string }, creator: string | null): Promise<{ id: string }> {
   const b = await booksSetup(tx, w);
   const c = await checkDocument(tx, w, b, input, false);
   const f = c.figures;
@@ -179,7 +189,7 @@ export async function saveDocument(tx: Tx, w: Who, input: DocInput & { id?: stri
     await tx.unsafe(`delete from ${S(w)}.book_document_lines where document = $1`, [id]);
     await tx.unsafe(`update ${S(w)}.book_documents set (${cols}) = (${head.map((_, i) => `$${i + 2}`).join(", ")}) where id = $1`, [id, ...head] as never[]);
   } else {
-    const [made] = await tx.unsafe<{ id: string }[]>(`insert into ${S(w)}.book_documents (${cols}, created_by) values (${head.map((_, i) => `$${i + 1}`).join(", ")}, $${head.length + 1}) returning id`, [...head, w.person] as never[]);
+    const [made] = await tx.unsafe<{ id: string }[]>(`insert into ${S(w)}.book_documents (${cols}, created_by) values (${head.map((_, i) => `$${i + 1}`).join(", ")}, $${head.length + 1}) returning id`, [...head, creator] as never[]);
     id = made!.id;
   }
   for (const [i, l] of input.lines.entries())

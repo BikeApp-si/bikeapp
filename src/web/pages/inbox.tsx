@@ -1,6 +1,8 @@
 // The Inbox (Bike 1's M31, F12): To do | Waiting on others | Updates, for everyone. Every item opens its row in its
 // app. Opening Updates marks what it shows as seen; the dots stay for this visit.
 import type { Child } from "hono/jsx";
+import { inBooks } from "../../books/access.ts";
+import { draftsToPost } from "../../books/drafts.ts";
 import { markUpdatesSeen, toDo, updatesFor, waitingOnOthers } from "../../kernel/inbox.ts";
 import { appsFor, asPerson } from "../../kernel/reads.ts";
 import { dayIn, formatDay } from "../../lib/format.ts";
@@ -42,17 +44,42 @@ export const inboxRoutes: RouteDef[] = [
       const colours = new Map(shell.apps.map((a) => [a.id, a]));
       const apps = await asPerson(d.sql, co.address, me.id, d.now(), (call) => appsFor(call));
       const looks = new Map<string, Look>(apps.map((a) => [a.id, { key: a.key, name: a.file.name, icon: <Icon name={a.file.icon} size={16} color={colours.get(a.key)?.color} /> }]));
-      const [todos, waits, updates] = await Promise.all([toDo(d.sql, who), waitingOnOthers(d.sql, who), updatesFor(d.sql, who)]);
+      const [todos, waits, updates, drafts] = await Promise.all([toDo(d.sql, who), waitingOnOthers(d.sql, who), updatesFor(d.sql, who), inBooks(d.sql, who, draftsToPost)]);
       if (tab === "updates") await markUpdatesSeen(d.sql, who);
       const today = dayIn(d.now(), co.timeZone);
       const fresh = updates.filter((u) => u.isNew).length;
       const count = (n: number, label?: string) => (n ? <span class={label ? "font-normal text-primary" : "font-normal text-muted"}>{label ? `${n} ${label}` : n}</span> : null);
-      const counts: Record<Tab, Child> = { todo: count(todos.length), waiting: count(waits.length), updates: count(fresh, "new") };
+      const counts: Record<Tab, Child> = { todo: count(todos.length + drafts.length), waiting: count(waits.length), updates: count(fresh, "new") };
       let body: Child;
       if (tab === "todo") {
         const groups = apps.map((a) => [a.id, todos.filter((t) => t.app === a.id)] as const).filter(([, list]) => list.length);
-        body = groups.length ? (
-          groups.map(([id, list]) => (
+        // A6: drafts rules raised in the books wait on those who may post them, under Accounts, after the apps.
+        const accounts = drafts.length ? (
+          <section aria-label="Accounts" class="flex flex-col gap-2">
+            <h2 class="m-0 mt-2.5 flex items-center gap-2 px-1 text-[12.5px] font-medium text-muted">
+              <span class="inline-flex">
+                <SystemIcon page="accounts" />
+              </span>
+              Accounts
+            </h2>
+            <Box>
+              {drafts.map((t, i) => (
+                <a href={`/accounts/${t.kind === "invoice" ? "sales" : "purchases"}/${t.id}`} class={cn(rowClass(i), "min-h-14 py-2")}>
+                  <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span class="flex items-center gap-2 text-[14.5px]">
+                      <span class="font-medium text-ink">{`${t.kind === "invoice" ? "Invoice to" : "Bill from"} ${t.party}`}</span>
+                      <span class="text-ink">· Check and post</span>
+                    </span>
+                    <span class="truncate text-[13px] text-muted">{[t.totalText, t.memo].filter(Boolean).join(" · ")}</span>
+                  </span>
+                  <Chevron />
+                </a>
+              ))}
+            </Box>
+          </section>
+        ) : null;
+        body = groups.length || accounts ? (
+          [...groups.map(([id, list]) => (
             <section aria-label={looks.get(id)?.name} class="flex flex-col gap-2">
               <h2 class="m-0 mt-2.5 flex items-center gap-2 px-1 text-[12.5px] font-medium text-muted">
                 <span class="inline-flex">{looks.get(id)?.icon}</span>
@@ -74,7 +101,7 @@ export const inboxRoutes: RouteDef[] = [
                 ))}
               </Box>
             </section>
-          ))
+          )), accounts]
         ) : (
           <Empty>Nothing waits on you.</Empty>
         );

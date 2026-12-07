@@ -85,9 +85,13 @@ export async function change(c: Ctx, d: Deps, fn: (tx: Tx, w: Who) => Promise<st
 }
 
 const TABS = [
+  { label: "Sales", href: "/accounts/sales", on: (p: string) => p.startsWith("/accounts/sales") },
+  { label: "Purchases", href: "/accounts/purchases", on: (p: string) => p.startsWith("/accounts/purchases") },
   { label: "Chart of accounts", href: "/accounts", on: (p: string) => p === "/accounts" || p.startsWith("/accounts/a/") },
   { label: "Journals", href: "/accounts/journals", on: (p: string) => p.startsWith("/accounts/journals") },
+  { label: "Statements", href: "/accounts/statements", on: (p: string) => p.startsWith("/accounts/statements") },
   { label: "Months", href: "/accounts/months", on: (p: string) => p.startsWith("/accounts/months") },
+  { label: "Setup", href: "/accounts/setup", on: (p: string) => p.startsWith("/accounts/setup") },
 ];
 
 // The frame of every Accounts page: the top bar with the pages and the page's own actions, then the page, or before

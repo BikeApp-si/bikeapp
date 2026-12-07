@@ -13,6 +13,7 @@ import { JournalEditor, JournalList, JournalSheet } from "../accounts/journals.t
 import { BooksFrame, booksPage, change, isId, notFound, parseAmount, PRIMARY } from "../accounts/kit.tsx";
 import { Ledger } from "../accounts/ledger.tsx";
 import { Months } from "../accounts/months.tsx";
+import { salesRoutes } from "../accounts/side-routes.tsx";
 import type { Ctx, RouteDef } from "../routes.ts";
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -259,4 +260,5 @@ export const accountsRoutes: RouteDef[] = [
       return change(c, d, async (tx, w) => (await reopenPeriod(tx, w, c.req.query("month") ?? "", str(form.why)), "/accounts/months"));
     },
   },
+  ...salesRoutes,
 ];

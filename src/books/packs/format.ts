@@ -43,6 +43,9 @@ export const Pack = z.object({
   yearStart: z.number().int().min(1).max(12),
   grouping: z.enum(["standard", "indian"]).default("standard"),
   checked: z.object({ by: z.string(), on: day }).nullable(),
+  // What 100% is in the pack's rates: 10000 counts in hundredths of a per cent (1800 is 18%); 100000 in thousandths,
+  // for rates like New Jersey's 6.625% (6625). Every rate in the pack, a document's and the company's own use it.
+  rateScale: z.number().int().refine((n) => [10000, 100000, 1000000].includes(n), "A rate scale is 10000, 100000 or 1000000.").default(10000),
   // The country's two-letter code, for telling a party abroad from one at home.
   country: z.string().length(2).optional(),
   // The country's regions (India's states with their GST codes); empty where place doesn't change the tax.
@@ -57,14 +60,22 @@ export const Pack = z.object({
     pattern: z.enum(["credit", "no_credit", "none"]),
     // The company sets its own rates (the Everywhere pack): they are allowed besides the pack's.
     companyRates: z.boolean().default(false),
-    // The rates allowed on a date, in hundredths of a per cent (1800 is 18%); the newest period that has begun applies.
+    // The rates allowed on a date, in the pack's rate scale; the newest period that has begun applies.
     rates: z.array(z.object({ from: day, rates: z.array(z.number().int().min(0)) })).default([]),
+    // Where the rate is set by where the customer is (US sales tax): each region's rate from a date, the newest that
+    // has begun applying. A sale into a region takes that region's rate (or 0, or one of the company's own rates).
+    regionRates: z.array(z.object({ region: z.string(), from: day, rate: z.number().int().min(0) })).default([]),
+    // Tax is collected only where the company must collect it: its own region and the regions it names (TaxIn's
+    // nexus). A sale into any other region carries none.
+    nexus: z.boolean().default(false),
     // How the tax splits by place; a place not listed is taxed as abroad, and abroad with no row is untaxed.
     split: z.array(z.object({ place: Place, parts: z.array(Part).min(1) })).default([]),
     lineRounding: z.number().int().positive().default(1), // each part of each line, in minor units
     totalRounding: z.number().int().positive().default(1), // the document's total; the difference is kept as round off
     roundRole: role.optional(),
     itemCode: z.object({ name: z.string(), check: z.string() }).nullable().default(null), // HSN or SAC
+    // Lines the law asks for on every invoice, printed under its totals (India: "Tax payable on reverse charge: No").
+    invoiceLines: z.array(z.string()).default([]),
   }),
   withholding: z
     .object({
@@ -104,12 +115,17 @@ export const TaxIn = z.object({
   withholding: z.object({ section: z.string(), amount: z.number().int().optional() }).optional(),
   // In another currency than the pack's: the total isn't rounded to the pack's rounding, only to the minor unit.
   foreign: z.boolean().optional(),
+  // The region of supply's code (where the customer is), where the pack's rates are by region.
+  region: z.string().optional(),
+  // The other regions where the company collects tax, where the pack's tax.nexus is on; it always does in its own.
+  nexus: z.array(z.string()).optional(),
 });
 export type TaxIn = z.infer<typeof TaxIn>;
 
 const Example = z.object({
   name: z.string(),
   input: TaxIn,
+  own: z.array(z.number().int().min(0)).optional(), // the company's own rates, where the pack lets it set them
   expect: z.object({
     lines: z.array(z.record(z.string(), z.number())).optional(), // per line: taxable and each part
     parts: z.record(z.string(), z.number()).optional(),

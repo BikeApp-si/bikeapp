@@ -10,9 +10,11 @@ import { checkProblem } from "./checks.ts";
 import { PREFIXES } from "./journals.ts";
 import type { Pack } from "./packs/format.ts";
 import { packOf } from "./packs/index.ts";
+import { rateLabelFor } from "./tax.ts";
 
-export type BookSettings = { pack: string; taxNumber: string; region: string; withholdingNumber: string; prefixes: Record<string, string> };
-export type SettingsChange = Partial<Pick<BookSettings, "taxNumber" | "region" | "withholdingNumber">> & { prefix?: { kind: string; value: string } };
+// nexus: the other regions where the company collects tax, for a pack that taxes by where the customer is (the USA).
+export type BookSettings = { pack: string; taxNumber: string; region: string; withholdingNumber: string; nexus: string[]; ownRates: number[]; prefixes: Record<string, string> };
+export type SettingsChange = Partial<Pick<BookSettings, "taxNumber" | "region" | "withholdingNumber" | "nexus" | "ownRates">> & { prefix?: { kind: string; value: string } };
 
 type Row = { prefixes: Record<string, string> | null; pack: string | null; details: Record<string, unknown> | null };
 
@@ -32,7 +34,7 @@ async function readRow(tx: Tx, w: Who, lock = false): Promise<Row | undefined> {
 
 function settingsOf(s: Row | undefined): BookSettings {
   const d = s?.details ?? {};
-  return { pack: s?.pack ?? "india", taxNumber: text(d.taxNumber), region: text(d.region), withholdingNumber: text(d.withholdingNumber), prefixes: { ...PREFIXES, ...s?.prefixes } };
+  return { pack: s?.pack ?? "india", taxNumber: text(d.taxNumber), region: text(d.region), withholdingNumber: text(d.withholdingNumber), nexus: Array.isArray(d.nexus) ? (d.nexus as string[]) : [], ownRates: Array.isArray(d.rates) ? (d.rates as number[]) : [], prefixes: { ...PREFIXES, ...s?.prefixes } };
 }
 
 export async function getBookSettings(tx: Tx, w: Who): Promise<BookSettings> {
@@ -62,7 +64,7 @@ export async function changeBookSettings(tx: Tx, w: Who, change: SettingsChange)
   const word = pack.regionWord;
   const n = pack.numbers.company;
   const name = (code: string) => regionName(pack, code) ?? code;
-  const next = { ...now, prefixes: { ...now.prefixes } };
+  const next = { ...now, nexus: [...now.nexus], ownRates: [...now.ownRates], prefixes: { ...now.prefixes } };
   if (change.taxNumber !== undefined) {
     const g = change.taxNumber.trim().toUpperCase();
     if (g) {
@@ -91,6 +93,19 @@ export async function changeBookSettings(tx: Tx, w: Who, change: SettingsChange)
     if (problem) throw new KernelError(problem);
     next.withholdingNumber = t;
   }
+  if (change.nexus !== undefined) {
+    if (!pack.tax.nexus) throw new KernelError(`${pack.tax.name} doesn't depend on where the company collects in this country.`);
+    const list = [...new Set(change.nexus.map((c) => c.trim().toUpperCase()).filter(Boolean))].sort();
+    const unknown = list.find((c) => !regionName(pack, c));
+    if (unknown) throw new KernelError(`Pick a ${word}.`);
+    next.nexus = list.filter((c) => c !== next.region);
+  }
+  if (change.ownRates !== undefined) {
+    if (!pack.tax.companyRates) throw new KernelError(`${pack.tax.name} rates are set by law in this country.`);
+    const max = pack.rateScale;
+    if (change.ownRates.some((r) => !Number.isSafeInteger(r) || r < 0 || r > max)) throw new KernelError(`A ${pack.tax.name} rate is a per cent from 0 to 100.`);
+    next.ownRates = [...new Set(change.ownRates)].sort((a, b) => a - b);
+  }
   if (change.prefix) {
     const { kind, value } = change.prefix;
     if (!(kind in PREFIXES)) throw new KernelError("There's no such kind of document.");
@@ -106,8 +121,12 @@ export async function changeBookSettings(tx: Tx, w: Who, change: SettingsChange)
   const prefixChanges = Object.keys(PREFIXES)
     .filter((k) => next.prefixes[k] !== now.prefixes[k])
     .map((k) => ({ what: `${k.replace(/_/g, " ")} prefix`, from: now.prefixes[k]!, to: next.prefixes[k]! }));
+  const names = (l: string[]) => l.map(name).join(", ");
+  if (next.nexus.join() !== now.nexus.join()) changes.push({ what: `where ${pack.tax.name.toLowerCase()} is collected`, from: names(now.nexus), to: names(next.nexus) });
+  const label_ = rateLabelFor(pack);
+  if (next.ownRates.join() !== now.ownRates.join()) changes.push({ what: `${pack.tax.name} rates`, from: now.ownRates.map(label_).join(", "), to: next.ownRates.map(label_).join(", ") });
   if (!changes.length && !prefixChanges.length) return { changed: false };
-  const details = { ...(row?.details ?? {}), taxNumber: next.taxNumber, region: next.region, withholdingNumber: next.withholdingNumber };
+  const details = { ...(row?.details ?? {}), taxNumber: next.taxNumber, region: next.region, withholdingNumber: next.withholdingNumber, nexus: next.nexus, rates: next.ownRates };
   await tx.unsafe(`insert into ${S(w)}.book_settings (one, prefixes, details) values (true, $1, $2) on conflict (one) do update set prefixes = excluded.prefixes, details = excluded.details`, [
     tx.json(next.prefixes as never),
     tx.json(details as never),

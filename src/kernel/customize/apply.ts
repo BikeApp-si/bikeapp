@@ -4,6 +4,8 @@
 // says so. Undoing that change set puts the earlier versions back. Admins only; nothing is live until Apply.
 import type postgres from "postgres";
 import type { CapabilityFile, Sheet } from "../../appfile/file.ts";
+import { booksProblems, changedRules } from "../../books/drafts.ts";
+import { dayIn } from "../../lib/format.ts";
 import { sameJson } from "../../lib/same-json.ts";
 import { schemaFor } from "../../tables/apply.ts";
 import { compileCompany, tableName, type TableSpec } from "../../tables/compile.ts";
@@ -113,14 +115,18 @@ async function stepCounts(tx: Tx, company: string, apps: App[], edits: Edits): P
 }
 
 // The kernel's checks on a change without showing or saving anything (the AI's retry loop asks this too).
-export async function customizeProblems(tx: Tx, company: string, edits: Edits): Promise<string[]> {
+// today: for the books' tax rates (a rule that drafts in Accounts); the company's own day when left out.
+export async function customizeProblems(tx: Tx, company: string, edits: Edits, today?: string): Promise<string[]> {
   const apps = await appsOf(tx, company);
   const before = new Map(apps.map((a) => [a.id, a.file] as const));
   const after = new Map([...edits].map(([id, e]) => [id, e.after] as const));
   const people = new Set((await tx.unsafe<{ id: string }[]>(`select id from ${S(company)}.people`)).map((p) => p.id));
   const [saved] = await tx.unsafe<{ version: number; rules: never }[]>(`select version, rules from ${S(company)}.company_rules order by version desc limit 1`);
   const facts = await rowFacts(tx, company, apps, edits);
-  return [...facts.problems, ...checkCustomize(before, after, people, await stepCounts(tx, company, apps, edits), companyRuleSet(saved ?? null), facts.empty)];
+  const problems = [...facts.problems, ...checkCustomize(before, after, people, await stepCounts(tx, company, apps, edits), companyRuleSet(saved ?? null), facts.empty)];
+  // A6: a rule new or changed here that drafts in the books, checked against the chart of accounts as it is now.
+  const day = today ?? dayIn(new Date(), (await tx.unsafe<{ time_zone: string }[]>(`select time_zone from ${S(company)}.company`))[0]?.time_zone ?? "UTC");
+  return [...problems, ...(await booksProblems(tx, company, changedRules(edits.values()), day))];
 }
 
 function worldOf(apps: App[], edits: Edits, company: string): World {
@@ -144,7 +150,7 @@ export async function previewCustomize(sql: postgres.Sql, ctx: Ctx, appRef: stri
       await mustBeAdmin(tx, ctx);
       const { app, edits } = await editsFor(tx, ctx.company, appRef, changes, words);
       const main = edits.get(app.id)!;
-      const problems = await customizeProblems(tx, ctx.company, edits);
+      const problems = await customizeProblems(tx, ctx.company, edits, ctx.today);
       const base = { version: app.version + 1, access: accessLines(main.before, main.after), before: main.before, after: main.after };
       if (problems.length) return void (out = { problems, moves: [], ...base });
       const apps = await appsOf(tx, ctx.company);
@@ -230,7 +236,7 @@ export async function applyCustomize(sql: postgres.Sql, ctx: Ctx, appRef: string
     await mustBeAdmin(tx, ctx);
     const { app, edits } = await editsFor(tx, ctx.company, appRef, changes, opts.words ?? []);
     if (app.version !== opts.basedOn) throw new KernelError(`${app.file.name} has changed since this preview. Send your message again to see it as it is now.`);
-    const problems = await customizeProblems(tx, ctx.company, edits);
+    const problems = await customizeProblems(tx, ctx.company, edits, ctx.today);
     if (problems.length) throw new KernelError(problems[0]!, problems);
     const r = await run(tx, ctx, app.id, edits, await appsOf(tx, ctx.company), opts.chat ?? null);
     return { changeSet: r.changeSet, version: r.versions.get(app.id)! };

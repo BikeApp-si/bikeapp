@@ -3,7 +3,8 @@ import { knownCheck } from "./checks.ts";
 import { Pack } from "./packs/format.ts";
 import { INDIA } from "./packs/india.ts";
 import { PACKS, packForCountry } from "./packs/index.ts";
-import { computeTax, runExamples, sectionRef, taxPostings } from "./tax.ts";
+import { computeTax, rateLabel, rateLabelFor, ratesOn, runExamples, sectionRef, taxPostings } from "./tax.ts";
+import { US_STATES } from "./packs/usa-states.ts";
 
 // The tax engine and the packs (plan §9j, Accounts): one engine for every country, each country's law as data, and
 // every pack's example cases run on every change. Bike 1's GST and TDS tests are India's example cases now.
@@ -33,6 +34,7 @@ describe("every pack", () => {
 describe("the pack a company starts on", () => {
   it("is its country's, else Everywhere", () => {
     expect(packForCountry("IN").id).toBe("india");
+    expect(packForCountry("US").id).toBe("usa");
     expect(packForCountry("DE").id).toBe("everywhere");
     expect(packForCountry(null).id).toBe("everywhere");
   });
@@ -89,5 +91,64 @@ describe("TDS by section", () => {
   it("names the law in force on the date", () => {
     expect(sectionRef(india, "professional", "2026-03-31")).toBe("Section 194J");
     expect(sectionRef(india, "professional", "2026-04-01")).toBe("Section 393(1) table 6(iii)(b)");
+  });
+});
+
+describe("the USA", () => {
+  const usa = PACKS.usa!;
+  const sale = (region: string, rate: number, extra: Partial<Parameters<typeof computeTax>[1]> = {}, own: number[] = []) =>
+    computeTax(usa, { date: "2026-06-10", side: "sale", place: "other_region", region, nexus: [region], lines: [{ quantity: 1, price: 199_99, rate }], ...extra }, own);
+
+  it("counts rates in thousandths of a per cent, and India's stay in hundredths", () => {
+    expect(usa.rateScale).toBe(100000);
+    expect(india.rateScale).toBe(10000);
+    expect(rateLabelFor(usa)(6625)).toBe("6.625%");
+    expect(rateLabelFor(india)(1800)).toBe(rateLabel(1800));
+  });
+
+  it("has every state and DC, each with its statewide rate", () => {
+    expect(usa.regions).toHaveLength(51);
+    expect(ratesOn(usa, "2026-06-10", [], { side: "sale", place: "other_region", region: "NJ", nexus: ["NJ"] })).toEqual([0, 6625]);
+    expect(ratesOn(usa, "2026-06-10", [], { side: "sale", place: "same_region", region: "MN" })).toEqual([0, 6875]);
+    expect(ratesOn(usa, "2026-06-10", [], { side: "sale", place: "same_region", region: "MO" })).toEqual([0, 4225]);
+    expect(ratesOn(usa, "2026-06-10", [], { side: "sale", place: "same_region", region: "NM" })).toEqual([0, 4875]);
+    for (const s of US_STATES) expect(ratesOn(usa, "2026-06-10", [], { side: "sale", place: "same_region", region: s.code }), s.code).toContain(Math.round(s.rate * 10));
+  });
+
+  it("taxes a sale at the customer's state's rate, rounded per line to the cent", () => {
+    expect(sale("NJ", 6625)).toMatchObject({ taxable: 199_99, parts: { "Sales tax": 13_25 }, total: 213_24 });
+    expect(() => sale("NJ", 7250)).toThrow("Line 1: Sales tax in New Jersey is one of 0%, 6.625% on that date.");
+  });
+
+  it("collects only at home and in the states the company names", () => {
+    expect(() => sale("TX", 6250, { nexus: [] })).toThrow("Line 1: the company doesn't collect sales tax in Texas, so the rate is 0%.");
+    expect(sale("TX", 0, { nexus: [] }).total).toBe(199_99);
+    expect(sale("TX", 6250, { place: "same_region", nexus: [] }).parts["Sales tax"]).toBe(12_50);
+    expect(() => sale("ZZ", 0)).toThrow("Pick a state.");
+  });
+
+  it("allows the company's own combined rates where it collects, and nowhere it doesn't", () => {
+    expect(sale("NY", 8875, {}, [8875]).parts["Sales tax"]).toBe(17_75);
+    expect(() => sale("NY", 8875, { nexus: [] }, [8875])).toThrow(/doesn't collect/);
+  });
+
+  it("puts the sales tax on a purchase into its cost, and tags sales tax for the report", () => {
+    const bill = computeTax(usa, { date: "2026-06-10", side: "purchase", place: "same_region", lines: [{ quantity: 1, price: 1000_00, rate: 7250 }] });
+    expect(taxPostings(usa, "purchase", "same_region", bill)).toEqual([{ role: null, amount: 72_50, tag: "purchase:sales_tax", part: "Sales tax" }]);
+    const t = sale("NJ", 6625);
+    expect(taxPostings(usa, "sale", "other_region", t)).toEqual([{ role: "sales_tax_payable", amount: 13_25, tag: "sale:sales_tax", part: "Sales tax" }]);
+    expect(usa.returns[0]!.boxes.map((b) => b.tags)).toEqual([["sale:sales_tax"]]);
+  });
+
+  it("takes a state's rate on the date, and has none before the pack's rates begin", () => {
+    expect(ratesOn(usa, "2027-07-01", [], { side: "sale", place: "same_region", region: "SD" })).toEqual([0, 4500]);
+    expect(ratesOn(usa, "2027-06-30", [], { side: "sale", place: "same_region", region: "SD" })).toEqual([0, 4200]);
+    expect(ratesOn(usa, "2024-12-31", [], { side: "sale", place: "same_region", region: "CA" })).toEqual([0]);
+  });
+
+  it("withholds nothing, and checks the company's EIN", () => {
+    expect(usa.withholding).toBeNull();
+    expect(usa.numbers.company).toMatchObject({ name: "EIN", check: "ein" });
+    expect(() => computeTax(usa, { date: "2026-06-10", side: "purchase", place: "same_region", lines: [{ quantity: 1, price: 100_00, rate: 0 }], withholding: { section: "x" } })).toThrow("Nothing is withheld in this country.");
   });
 });

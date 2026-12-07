@@ -63,6 +63,7 @@ export const INDIA: PackInput = {
     totalRounding: 100,
     roundRole: "round_off",
     itemCode: { name: "HSN or SAC", check: "hsn" },
+    invoiceLines: ["Tax payable on reverse charge: No"],
   },
   withholding: {
     name: "TDS",

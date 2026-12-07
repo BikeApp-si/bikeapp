@@ -2,8 +2,9 @@
 import { Pack } from "./format.ts";
 import { EVERYWHERE } from "./everywhere.ts";
 import { INDIA } from "./india.ts";
+import { USA } from "./usa.ts";
 
-export const PACKS: Record<string, Pack> = Object.fromEntries([INDIA, EVERYWHERE].map((p) => [p.id, Pack.parse(p)]));
+export const PACKS: Record<string, Pack> = Object.fromEntries([INDIA, USA, EVERYWHERE].map((p) => [p.id, Pack.parse(p)]));
 
 export function packOf(id: string): Pack {
   const p = PACKS[id];
