@@ -1,0 +1,16 @@
+{
+  "message": "The chat so far:\nAdmin: Make Data stack in Companies plain text instead of a choice\nBike: (sent a preview)\nAdmin: Not every activity has a deal, so make Deal optional in Activities\nBike: (sent a preview)\n\nLatest message:\nKeep CRM id unique in People, so we can match rows when we import",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"way\":\"change\"}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 113,
+      "tokensOut": 10,
+      "cacheRead": 631,
+      "cacheWrite": 0
+    },
+    "ms": 1038
+  }
+}

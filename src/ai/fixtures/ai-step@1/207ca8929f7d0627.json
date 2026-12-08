@@ -1,0 +1,16 @@
+{
+  "message": "The expense:\n{\"What for\":\"AWS, September\",\"Who\":\"Kim Tran\",\"Date\":\"30 Sep 2026\",\"Amount\":\"₹1,240\",\"Status\":\"Submitted\"}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"value\":\"Cloud\",\"reason\":\"“AWS, September” is Amazon’s cloud hosting, so it fits Cloud.\",\"confidence\":0.92,\"flags\":[]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 66,
+      "tokensOut": 62,
+      "cacheRead": 777,
+      "cacheWrite": 0
+    },
+    "ms": 1724
+  }
+}

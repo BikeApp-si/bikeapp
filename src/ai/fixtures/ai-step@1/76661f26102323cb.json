@@ -1,0 +1,16 @@
+{
+  "message": "The expense:\n{\"What for\":\"Office plants\",\"Who\":\"Krishna\",\"Date\":\"4 Sep 2026\",\"Amount\":\"₹75\",\"Status\":\"Submitted\"}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"value\":\"Office\",\"reason\":\"“Office plants” for ₹75 looks like a small office supply purchase.\",\"confidence\":0.8,\"flags\":[]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 61,
+      "tokensOut": 54,
+      "cacheRead": 777,
+      "cacheWrite": 0
+    },
+    "ms": 1792
+  }
+}

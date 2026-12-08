@@ -1,0 +1,16 @@
+{
+  "message": "The chat so far:\nAdmin: How can I add a company sheet? Tell me the steps.\nBike: 1. Open Customize for Sales leads.\n\n2. In the chat, ask: \"Add a Companies sheet with a Name and an Owner.\"\n\n3. Check the preview on the right. It should show a new Companies sheet with Name and Owner columns, filled with whoever adds each company.\n\n4. Click Apply.\n\n5. To connect leads to companies, ask for a Company link on Leads. Then pick companies from the list instead of typing them. Bike will match each typed name and show any it can't match before you apply.\n\nThe Owner column means Lead owners can see the companies they add. Sales managers see every company.\nAdmin: Add a Companies sheet with an Owner\nBike: (sent a preview)\n\nLatest message:\nAdd a Companies sheet with just a name and a website. No owner.",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"way\":\"change\"}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 287,
+      "tokensOut": 10,
+      "cacheRead": 620,
+      "cacheWrite": 10
+    },
+    "ms": 1447
+  }
+}

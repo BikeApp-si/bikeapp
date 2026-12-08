@@ -1,0 +1,16 @@
+{
+  "message": "The expense:\n{\"What for\":\"Amazon order 114-2290\",\"Who\":\"Jon Bell\",\"Date\":\"19 Sep 2026\",\"Amount\":\"₹89\",\"Status\":\"Submitted\"}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"value\":\"Office\",\"reason\":\"Row says “Amazon order 114-2290” with no detail; Amazon orders are often office supplies, but could be anything bought online.\",\"confidence\":0.4,\"flags\":[\"Row only says Amazon order; no receipt details to confirm what was bought.\"]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 69,
+      "tokensOut": 96,
+      "cacheRead": 777,
+      "cacheWrite": 0
+    },
+    "ms": 1863
+  }
+}

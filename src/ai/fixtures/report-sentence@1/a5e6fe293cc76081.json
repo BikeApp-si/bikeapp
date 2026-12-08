@@ -1,0 +1,16 @@
+{
+  "message": "{\"today\":\"2026-10-26\",\"rows_read\":\"41 purchases\",\"table\":{\"columns\":[\"Month\",\"Spent\"],\"rows\":[[\"2026-07\",18200],[\"2026-08\",21500],[\"2026-09\",19800],[\"2026-10\",49200]],\"totals\":{\"Spent\":108700}},\"previous\":null}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"sentence\": \"Engineering has spent **$108,700** since July, and October is the highest month at $49,200 so far (Oct 1–26), more than double September's $19,800.\"}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 106,
+      "tokensOut": 60,
+      "cacheRead": 588,
+      "cacheWrite": 102
+    },
+    "ms": 1853
+  }
+}

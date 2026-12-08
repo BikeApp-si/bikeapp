@@ -1,0 +1,16 @@
+{
+  "message": "Today is 2026-10-26. Rows and dates in each sheet:\n[{\"capability\":\"Customer contracts\",\"sheet\":\"Contracts\",\"rows\":2,\"dates\":{\"Start\":[\"2025-02-03\",\"2025-11-15\"],\"Renews on\":[\"2026-02-03\",\"2026-11-15\"]}},{\"capability\":\"Spend\",\"sheet\":\"Purchases\",\"rows\":226,\"dates\":{\"Date\":[\"2026-07-05\",\"2026-10-26\"]}},{\"capability\":\"Spend\",\"sheet\":\"Expenses\",\"rows\":16,\"dates\":{\"Date\":[\"2026-07-03\",\"2026-10-24\"]}},{\"capability\":\"Tools and budgets\",\"sheet\":\"Budgets\",\"rows\":10,\"dates\":{}},{\"capability\":\"Onboarding\",\"sheet\":\"Plans\",\"rows\":3,\"dates\":{\"Start date\":[\"2026-11-02\",\"2026-11-16\"]}},{\"capability\":\"Onboarding\",\"sheet\":\"Tasks\",\"rows\":12,\"dates\":{}}]\n\nLatest message from Wade Wilson:\nWho starts in November, and are their onboarding and laptop ready?",
+  "retry": null,
+  "response": {
+    "model": "claude-sonnet-5-5",
+    "text": "{\"title\":\"November starters: onboarding and laptop\",\"query\":{\"from\":[{\"capability\":\"Onboarding\",\"sheet\":\"Plans\"},{\"capability\":\"Onboarding\",\"sheet\":\"Tasks\"},{\"capability\":\"Spend\",\"sheet\":\"Purchases\"}],\"join\":[{\"source\":\"Tasks\",\"kind\":\"link\",\"left\":\"Tasks.Plan\",\"right\":null},{\"source\":\"Purchases\",\"kind\":\"names\",\"left\":\"Purchases.What\",\"right\":\"Plans.Name\"}],\"where\":\"{\\\"op\\\":\\\"and\\\",\\\"args\\\":[{\\\"op\\\":\\\"between\\\",\\\"args\\\":[{\\\"col\\\":\\\"Plans.Start date\\\"},\\\"2026-11-01\\\",\\\"2026-11-30\\\"]}]}\",\"group_by\":[{\"column\":\"Plans.Name\",\"by\":\"value\"},{\"column\":\"Plans.Start date\",\"by\":\"value\"}],\"measures\":[{\"fn\":\"count\",\"source\":\"Tasks\",\"column\":null,\"where\":null,\"as\":\"Tasks\",\"hidden\":true},{\"fn\":\"count\",\"source\":\"Tasks\",\"column\":null,\"where\":\"{\\\"op\\\":\\\"eq\\\",\\\"args\\\":[{\\\"col\\\":\\\"Tasks.Status\\\"},\\\"Done\\\"]}\",\"as\":\"Done\",\"hidden\":true},{\"fn\":\"first\",\"source\":\"Purchases\",\"column\":\"Purchases.What\",\"where\":null,\"as\":\"Item\",\"hidden\":true},{\"fn\":\"first\",\"source\":\"Purchases\",\"column\":\"Purchases.Status\",\"where\":null,\"as\":\"Item status\",\"hidden\":true}],\"computed\":[{\"as\":\"Onboarding\",\"expr\":null,\"template\":\"{Done} of {Tasks} tasks done\",\"empty\":\"Not started\",\"format\":\"text\"},{\"as\":\"Laptop\",\"expr\":null,\"template\":\"{Item} ({Item status})\",\"empty\":\"No laptop purchase found\",\"format\":\"text\"}],\"order_by\":[{\"column\":\"Plans.Start date\",\"dir\":\"asc\"}],\"limit\":null},\"chart\":{\"kind\":\"none\",\"series\":[]},\"how\":[\"Who starts: onboarding plans in Onboarding with a start date in November 2026 (Nov 1–30).\",\"Onboarding: onboarding tasks marked Done out of all tasks for that person's plan.\",\"Laptop: a purchase in Spend whose item names the person, with its current status.\"],\"missing\":null}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 371,
+      "tokensOut": 1450,
+      "cacheRead": 4183,
+      "cacheWrite": 0
+    },
+    "ms": 9760
+  }
+}

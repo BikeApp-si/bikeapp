@@ -1,0 +1,16 @@
+{
+  "message": "How it reads now:\nCompanies sheet\nCompany (text, required), Website (text), Data stack (Snowflake, BigQuery or Postgres).\n\nPeople sheet\nName (text, required), CRM id (text), Email (email), Role (Founder, Engineer or Analyst), Company (one row from Companies).\n\nDeals sheet\nDeal (text, required), Company (one row from Companies), Plan (Starter or Growth), Value (money).\n\nActivities sheet\nSubject (text, required), Type (Call, Email or Meeting), Deal (one row from Deals, required), Date (date).\n\nSteps\nNew → Trial → Won or Lost\n\nWho can see and do what\nWade Wilson sees every company, add, edit and move them, and change how it works.\nEveryone else sees nothing.\n\nComing soon\nConnections to other software\n\nLatest message from Wade Wilson:\nAdd Scale to the plans in Deals",
+  "retry": null,
+  "response": {
+    "model": "claude-sonnet-5-5",
+    "text": "{\"reply\":\"I'll add Scale as a third plan on Deals. Starter and Growth stay as they are, and so do the plans on existing deals.\",\"title\":\"Scale plan\",\"changes\":[{\"kind\":\"add_choices\",\"sheet\":\"Deals\",\"new_sheet\":null,\"column\":null,\"step\":null,\"after\":null,\"rename\":null,\"movers\":null,\"role\":null,\"person\":null,\"rule\":null,\"view\":null,\"labels\":null,\"hint\":null,\"sort\":null,\"check\":null,\"form\":null,\"show_when\":null,\"access\":null,\"link\":null,\"explain\":\"Adds Scale to the choices for Plan on Deals.\",\"part\":\"Plan: Scale added\",\"choices\":{\"column\":\"Plan\",\"names\":[\"Scale\"]}}],\"clarify\":null,\"type\":\"change\"}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 300,
+      "tokensOut": 360,
+      "cacheRead": 12814,
+      "cacheWrite": 2602
+    },
+    "ms": 2882
+  }
+}

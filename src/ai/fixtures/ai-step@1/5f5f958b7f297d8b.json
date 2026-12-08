@@ -1,0 +1,16 @@
+{
+  "message": "The expense:\n{\"What for\":\"Lyft, Aug 27\",\"Who\":\"Dev Kumar\",\"Date\":\"27 Aug 2026\",\"Amount\":\"₹31\",\"Status\":\"Submitted\"}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"value\":\"Travel\",\"reason\":\"Expense is “Lyft, Aug 27”, a ride-share trip, so it is travel.\",\"confidence\":0.95,\"flags\":[]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 70,
+      "tokensOut": 62,
+      "cacheRead": 777,
+      "cacheWrite": 0
+    },
+    "ms": 1891
+  }
+}

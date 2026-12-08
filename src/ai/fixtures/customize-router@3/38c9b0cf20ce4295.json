@@ -1,0 +1,16 @@
+{
+  "message": "Latest message:\nAdd Champion and Economic buyer to the roles in People, and Scale to the plans in Deals",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"way\":\"change\"}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 41,
+      "tokensOut": 10,
+      "cacheRead": 620,
+      "cacheWrite": 11
+    },
+    "ms": 1964
+  }
+}

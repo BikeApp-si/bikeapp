@@ -1,0 +1,16 @@
+{
+  "message": "The expense:\n{\"What for\":\"Uber, Oct 3\",\"Who\":\"Dev Kumar\",\"Date\":\"3 Oct 2026\",\"Amount\":\"₹46\",\"Status\":\"Submitted\"}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"value\":\"Travel\",\"reason\":\"The expense is “Uber, Oct 3” for ₹46, a ride-hailing trip.\",\"confidence\":0.92,\"flags\":[]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 69,
+      "tokensOut": 62,
+      "cacheRead": 777,
+      "cacheWrite": 0
+    },
+    "ms": 1437
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "message": "The expense:\n{\"What for\":\"Parking, Austin\",\"Who\":\"Rita Gomez\",\"Date\":\"3 Aug 2026\",\"Amount\":\"₹18\",\"Status\":\"Submitted\"}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"value\":\"Travel\",\"reason\":\"Row says “Parking, Austin”, which is a travel cost (parking on a trip).\",\"confidence\":0.85,\"flags\":[\"Amount is in rupees though the trip is in Austin; worth checking the currency.\"]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 67,
+      "tokensOut": 85,
+      "cacheRead": 777,
+      "cacheWrite": 0
+    },
+    "ms": 1837
+  }
+}

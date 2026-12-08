@@ -1,0 +1,16 @@
+{
+  "message": "How it reads now:\nCompanies sheet\nCompany (text, required), Website (text), Data stack (Snowflake, BigQuery or Postgres).\n\nPeople sheet\nName (text, required), CRM id (text), Email (email), Role (Founder, Engineer or Analyst), Company (one row from Companies).\n\nDeals sheet\nDeal (text, required), Company (one row from Companies), Plan (Starter or Growth), Value (money), Next action (date).\n\nActivities sheet\nSubject (text, required), Type (Call, Email or Meeting), Deal (one row from Deals, required), Date (date).\n\nSteps\nNew → Trial → Won or Lost\n\nWhat happens by itself\nEmail Wade on every new deal\nWhen a deal is added, ask Wade to set its next action\n\nWho can see and do what\nWade Wilson sees every company, add, edit and move them, and change how it works.\nEveryone else sees nothing.\n\nComing soon\nConnections to other software\n\nThis chat so far:\nWade Wilson: Every morning at 7, email Wade one list of the open deals whose next action is today or earlier\nBike: (sent a preview)\nWade Wilson: Pause the rule that emails Wade on every new deal\nBike: (sent a preview)\n\nLatest message from Wade Wilson:\nStop asking for the next action once a deal is won",
+  "retry": null,
+  "response": {
+    "model": "claude-sonnet-5-5",
+    "text": "{\"type\":\"clarify\",\"reply\":\"Bike already does this. When a deal reaches Won or Lost, the request to Wade to set its next action stops by itself. It also stops once Wade fills in the next action, or once the deal moves on from the step it waits at. You don't need to change anything for that. If you want something different, pick one below.\",\"title\":null,\"changes\":[],\"clarify\":{\"question\":\"Do you want to change when Wade is asked for the next action?\",\"options\":[{\"label\":\"Pause asking for the next action\",\"changes\":[{\"kind\":\"rule_on_off\",\"sheet\":null,\"new_sheet\":null,\"column\":null,\"step\":null,\"after\":null,\"rename\":null,\"movers\":null,\"role\":null,\"person\":null,\"rule\":null,\"view\":null,\"labels\":null,\"hint\":null,\"sort\":null,\"check\":null,\"form\":null,\"show_when\":null,\"access\":null,\"link\":null,\"rule_on_off\":{\"rule\":\"When a deal is added, ask Wade to set its next action\",\"on\":false},\"explain\":\"Turns off the rule that asks Wade to set a deal's next action. The rule is kept as it is.\",\"part\":\"Pause: ask Wade to set the next action\"}]},{\"label\":\"Ask only when a deal enters Trial\",\"changes\":[{\"kind\":\"rule\",\"sheet\":null,\"new_sheet\":null,\"column\":null,\"step\":null,\"after\":null,\"rename\":null,\"movers\":null,\"role\":null,\"person\":null,\"rule\":{\"sentence\":\"When a deal enters Trial, ask Wade to set its next action\",\"replaces\":\"When a deal is added, ask Wade to set its next action\"},\"view\":null,\"labels\":null,\"hint\":null,\"sort\":null,\"check\":null,\"form\":null,\"show_when\":null,\"access\":null,\"link\":null,\"rule_on_off\":null,\"explain\":\"Asks Wade for the next action when a deal enters Trial, instead of when it is added.\",\"part\":\"Ask Wade for the next action at Trial\"}]}],\"hint\":\"Or reply in your own words, with the step where the asking should stop.\"}}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 439,
+      "tokensOut": 1309,
+      "cacheRead": 15361,
+      "cacheWrite": 0
+    },
+    "ms": 8985
+  }
+}
