@@ -3,6 +3,7 @@
 // FILES_S3_BUCKET is set. The database keeps each file's name, kind and who uploaded it (kernel/uploads.ts).
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { AwsClient } from "aws4fetch";
 
 export type Stored = { body: Uint8Array; mime: string };
 export type Storage = {
@@ -51,15 +52,53 @@ export function diskStorage(dir: string): Storage {
   };
 }
 
-// S3 needs a signing client, and Freewheel adds no package for it yet: with FILES_S3_BUCKET set, every file is refused
-// in plain words rather than kept somewhere it can't be read back.
-export function s3Storage(bucket: string, region: string): Storage {
-  const refuse = () => Promise.reject(new Error(`Keeping files in S3 (${bucket}) isn't built yet. Leave FILES_S3_BUCKET unset to keep them on this server's disk.`));
-  return { put: refuse, get: refuse, remove: refuse, place: () => `in ${bucket} (${region})` };
+// An S3 bucket (AWS, or any S3-compatible store at FILES_S3_ENDPOINT), each request signed with S3_ACCESS_KEY_ID and
+// S3_SECRET_ACCESS_KEY (or AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY). The file's type is kept with the object.
+export type S3Settings = { bucket: string; region: string; endpoint: string; accessKeyId: string; secretAccessKey: string };
+
+export function s3Settings(env: Env): S3Settings {
+  const bucket = env.FILES_S3_BUCKET!;
+  const region = env.FILES_S3_REGION ?? env.AWS_REGION ?? "us-east-1";
+  const accessKeyId = env.S3_ACCESS_KEY_ID ?? env.AWS_ACCESS_KEY_ID ?? "";
+  const secretAccessKey = env.S3_SECRET_ACCESS_KEY ?? env.AWS_SECRET_ACCESS_KEY ?? "";
+  const endpoint = (env.FILES_S3_ENDPOINT ?? `https://s3.${region}.amazonaws.com`).replace(/\/+$/, "");
+  return { bucket, region, endpoint, accessKeyId, secretAccessKey };
+}
+
+const clients = new Map<string, AwsClient>();
+export function s3Storage(s: S3Settings): Storage {
+  const client = () => {
+    if (!s.accessKeyId || !s.secretAccessKey) throw new Error("Set S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY to keep files in S3.");
+    const id = `${s.accessKeyId} ${s.region}`;
+    let c = clients.get(id);
+    if (!c) clients.set(id, (c = new AwsClient({ accessKeyId: s.accessKeyId, secretAccessKey: s.secretAccessKey, service: "s3", region: s.region })));
+    return c;
+  };
+  const url = (key: string) => {
+    if (!key || key.startsWith("/") || key.split("/").some((p) => p === "" || p === "." || p === "..")) throw new Error(`Not a file key: ${key}`);
+    return `${s.endpoint}/${s.bucket}/${key.split("/").map(encodeURIComponent).join("/")}`;
+  };
+  return {
+    async put(key, body, mime) {
+      const res = await client().fetch(url(key), { method: "PUT", body: body as BodyInit, headers: { "content-type": mime, "content-length": String(body.byteLength) } });
+      if (!res.ok) throw new Error(`The file store refused the file (${res.status}).`);
+    },
+    async get(key) {
+      const res = await client().fetch(url(key));
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`The file store couldn't read the file (${res.status}).`);
+      return { body: new Uint8Array(await res.arrayBuffer()), mime: res.headers.get("content-type") ?? "application/octet-stream" };
+    },
+    async remove(key) {
+      const res = await client().fetch(url(key), { method: "DELETE" });
+      if (!res.ok && res.status !== 404) throw new Error(`The file store couldn't remove the file (${res.status}).`);
+    },
+    place: () => `in ${s.bucket} (${s.region})`,
+  };
 }
 
 export function storageFrom(env: Env = process.env): Storage {
-  return env.FILES_S3_BUCKET ? s3Storage(env.FILES_S3_BUCKET, env.FILES_S3_REGION ?? env.AWS_REGION ?? "us-east-1") : diskStorage(filesDir(env));
+  return env.FILES_S3_BUCKET ? s3Storage(s3Settings(env)) : diskStorage(filesDir(env));
 }
 
 // Read when used, so a test (or a change of settings) is seen at once.

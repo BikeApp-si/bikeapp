@@ -14,7 +14,8 @@ import { lastCode } from "../auth/test-helpers.ts";
 import { appUrl } from "../../test/app-role.ts";
 
 const base = process.env.FREEWHEEL_TEST_DATABASE_URL!;
-const DB = "freewheel_single_test";
+// Its own name per run, so two runs at once (two working copies) never share or drop each other's.
+const DB = `freewheel_single_test_${process.pid}`;
 const urlOf = (u: string) => Object.assign(new URL(u), { pathname: `/${DB}` }).toString();
 let owner: postgres.Sql;
 let app: postgres.Sql;
@@ -34,6 +35,9 @@ afterAll(async () => {
   vi.unstubAllEnvs();
   await app.end();
   await owner.end();
+  const admin = connect(base);
+  await admin.unsafe(`drop database if exists ${DB} with (force)`);
+  await admin.end();
 });
 
 const ANA = { company: "Acme Ltd", name: "Ana Ruiz", email: "Ana@Acme.example", timeZone: "Asia/Kolkata" };
