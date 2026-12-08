@@ -187,6 +187,20 @@ describe("the app's role", () => {
   });
 });
 
+describe("row security stays fast", () => {
+  // A policy that calls fw_person(), fw_system() or fw_here() bare reads the settings again for every row: on 200,000
+  // rows a page took 370 ms in place of 27 (Dec 8). Each must be read once per query, as a sub-select.
+  it("every policy reads who and where once per query", async () => {
+    const policies = await owner.unsafe<{ t: string; p: string; e: string }[]>(
+      `select tablename as t, policyname as p, coalesce(qual, '') || ' ' || coalesce(with_check, '') as e from pg_policies where schemaname = $1`,
+      [SA],
+    );
+    expect(policies.length).toBeGreaterThan(20);
+    const bare = policies.filter(({ e }) => /(?<!SELECT )\b\w+\.fw_(person|system|here)\(\)/.test(e.replace(/\(\s*SELECT\s+/gi, "(SELECT ")));
+    expect(bare.map(({ t, p }) => `${t}.${p}`)).toEqual([]);
+  });
+});
+
 describe("one company never sees another's", () => {
   it("as the system, a company sees its own rows and none of the other's", async () => {
     const own = await as(SA, "system", (tx) => tx.unsafe(`select count(*)::int as n from ${SA}.people`));

@@ -13,7 +13,7 @@ import { applyAppsIn, schemaFor } from "../tables/apply.ts";
 import type { App } from "../tables/compile.ts";
 import { companySql, q } from "../tables/ddl.ts";
 import { booksSql } from "../books/schema.ts";
-import { chatPolicySql, guardSql, lockSql } from "../tables/security.ts";
+import { chatPolicySql, guardSql, lockSql, sheetPolicySql } from "../tables/security.ts";
 import { building } from "../tenancy.ts";
 
 export type Person = { id: string; name: string; email: string; manager?: string | null; admin?: boolean };
@@ -153,7 +153,10 @@ export function kernelSql(schema: string): string[] {
 }
 
 // Which kernel tables a company's schema was last brought up to: a hash of the statements, the same for every company.
-export const KERNEL = createHash("sha256").update(kernelSql("x").join("\n")).digest("hex").slice(0, 16);
+// The sheets' policies are made with their apps (tables/apply.ts); a change to how they are written is named here, so
+// ensureKernel makes them again for every company's apps as they are.
+const SHEET_POLICIES = "who and where read once per query (Dec 8)";
+export const KERNEL = createHash("sha256").update(kernelSql("x").join("\n") + SHEET_POLICIES).digest("hex").slice(0, 16);
 
 // Brings a company's own tables up to this version of the kernel: every statement only adds (if not exists), so it is
 // safe to run again; it runs only when the kernel has changed since. The hourly job calls it before each company.
@@ -164,6 +167,10 @@ export async function ensureKernel(sql: postgres.Sql, company: string): Promise<
   await building(sql).begin(async (tx) => {
     await tx.unsafe(`select pg_advisory_xact_lock(hashtext($1))`, [schema]);
     for (const st of kernelSql(schema)) await tx.unsafe(st);
+    const apps = await tx.unsafe<{ id: string; key: string; file: CapabilityFile }[]>(
+      `select a.id, a.key, v.file from ${q(schema)}.apps a join ${q(schema)}.app_versions v on v.app = a.id and v.version = a.version where a.removed_at is null order by a.position`,
+    );
+    if (apps.length) await tx.unsafe(sheetPolicySql(schema, apps.map((a) => ({ key: a.key, id: a.id, file: a.file }))).join(";\n")).simple();
     await tx.unsafe(`alter table ${q(schema)}.company add column if not exists kernel text`);
     await tx.unsafe(`update ${q(schema)}.company set kernel = $1`, [KERNEL]);
   });

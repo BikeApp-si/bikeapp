@@ -79,8 +79,10 @@ begin
   if to_regclass(${lit(`${s}.__tables`)}) is not null then select coalesce(array_agg(name), '{}') into sheets from ${s}.__tables; end if;
   for t in select tablename from pg_tables where schemaname = ${sl} loop
     execute format('alter table %I.%I enable row level security, force row level security', ${sl}, t);
-    if not exists (select 1 from pg_policies where schemaname = ${sl} and tablename = t and policyname = 'fw_company') then
-      execute format('create policy fw_company on %I.%I as restrictive using (%I.fw_here()) with check (%I.fw_here())', ${sl}, t, ${sl}, ${sl});
+    -- Made again when it still calls fw_here() for every row (before Dec 8), not once per query.
+    if not exists (select 1 from pg_policies where schemaname = ${sl} and tablename = t and policyname = 'fw_company' and qual ilike '%select%') then
+      execute format('drop policy if exists fw_company on %I.%I', ${sl}, t);
+      execute format('create policy fw_company on %I.%I as restrictive using ((select %I.fw_here())) with check ((select %I.fw_here()))', ${sl}, t, ${sl}, ${sl});
     end if;
     if not (t = any(sheets)) and not (t = any(${lit(`{${PRIVATE.join(",")}}`)}::text[])) and not exists (select 1 from pg_policies where schemaname = ${sl} and tablename = t and policyname = 'fw_open') then
       execute format('create policy fw_open on %I.%I using (true) with check (true)', ${sl}, t);
@@ -109,7 +111,7 @@ end $fw$`;
 // Chats, their messages and plans: their author's alone (as Bike 1's), and the kernel's own work.
 export function chatPolicySql(schema: string): string[] {
   const s = q(schema);
-  const author = `${s}.fw_system() or author = ${s}.fw_person()`;
+  const author = `${once(s, "fw_system")} or author = ${once(s, "fw_person")}`;
   const ofChat = `exists (select 1 from ${s}.chats c where c.id = chat)`;
   return [
     ...["chats", "messages", "plans"].map((t) => `drop policy if exists fw_author on ${s}.${t}`),
@@ -159,6 +161,10 @@ export function directorySecuritySql(): string[] {
   ];
 }
 
+// Who and where, read once per query: a policy that calls fw_person() bare reads the settings again for every row
+// (Postgres inlines it), which made a 200,000-row sheet 40–70 times slower than without row security (Dec 8).
+const once = (s: string, fn: "fw_here" | "fw_person" | "fw_system") => `(select ${s}.${fn}())`;
+
 // --- a sheet's rows: the kernel's roles and scopes, as SQL ---------------------------------------------------------
 
 // The rows of the deciding sheet one role gives, over columns prefixed by p ("" or "d."); null when it gives none.
@@ -170,7 +176,7 @@ function roleSql(schema: string, apps: App[], app: App, decider: Sheet, role: Ro
       ? "true"
       : m.kind === "people"
         ? m.people.length
-          ? `${s}.fw_person() = any(${lit(`{${m.people.join(",")}}`)}::uuid[])`
+          ? `${once(s, "fw_person")} = any(${lit(`{${m.people.join(",")}}`)}::uuid[])`
           : "false"
         : `(select ${s}.fw_named(${lit(tableName(app.key, m.sheet))}, ${lit(m.column)}))`;
   if (role.scope === "all") return member;
@@ -183,7 +189,7 @@ function roleSql(schema: string, apps: App[], app: App, decider: Sheet, role: Ro
     if (!link || !target) return null;
     value = `${s}.fw_hop(${lit(tableName(target.key, link.sheet))}, ${lit(sc.column)}, ${p}${q(sc.via)})`;
   }
-  return `(${member} and ${value} ${role.scope === "own" ? `= ${s}.fw_person()` : `= any((select ${s}.fw_team())::uuid[])`})`;
+  return `(${member} and ${value} ${role.scope === "own" ? `= ${once(s, "fw_person")}` : `= any((select ${s}.fw_team())::uuid[])`})`;
 }
 
 function permSql(schema: string, apps: App[], app: App, decider: Sheet, perms: Permission[], p: string): string {
@@ -212,7 +218,7 @@ export function sheetPolicySql(schema: string, apps: App[]): string[] {
         const parent = `${s}.${q(tableName(app.key, decider.id))}`;
         return `exists (select 1 from ${parent} d where d.__id = __parent and (${permSql(schema, apps, app, decider, perms, "d.")}))`;
       };
-      const may = (perms: Permission[]) => `${s}.fw_system() or ${rows(perms)}`;
+      const may = (perms: Permission[]) => `${once(s, "fw_system")} or ${rows(perms)}`;
       const change: Permission[] = lines ? ["edit"] : ["edit", "move_steps"];
       for (const name of ["fw_see", "fw_add", "fw_edit", "fw_delete"]) out.push(`drop policy if exists ${name} on ${table}`);
       out.push(
