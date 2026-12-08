@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { host, signIn } from "./helpers.ts";
 import { pickLayout } from "./lib/table.ts";
+import { openCustomize } from "./lib/customize.ts";
 
 // pnpm site:shots: the whole file in a 2× window, for the website.
 const SITE_SHOTS = process.env.SITE_SHOTS === "1";
@@ -142,3 +143,58 @@ test("0.7: a draft bill from Spend waits in the Inbox", async ({ page }) => {
   await page.mouse.move(0, 0);
   await page.screenshot({ path: hd("drafts") });
 });
+
+// Dec 8 (the actual app’s screenshots everywhere on the site): every main page as it opens, for the site's
+// pages and docs. Nothing is changed. Copied into the site's files as JPEGs (sips) when the pictures are renewed.
+const PAGES: [string, string, string][] = [
+  ["home", "fernwood-shots", "/home"],
+  ["inbox", "fernwood-shots", "/inbox"],
+  ["chats", "fernwood-shots", "/chats"],
+  ["reports", "fernwood-shots", "/reports"],
+  ["ontology-page", "fernwood-shots", "/ontology"],
+  ["people", "fernwood-shots", "/people"],
+  ["settings", "fernwood-shots", "/settings"],
+  ["settings-ai", "fernwood-shots", "/settings/ai"],
+  ["settings-mcp", "fernwood-shots", "/settings/mcp"],
+  ["audit-all", "fernwood-shots", "/audit"],
+  ["books-home", BOOKS, "/accounts"],
+  ["profit-loss", BOOKS, "/accounts/statements/profit-and-loss?from=2026-10-01&to=2026-10-31"],
+  ["balance-sheet", BOOKS, "/accounts/statements/balance-sheet?to=2026-10-31"],
+  ["journals", BOOKS, "/accounts/journals"],
+  ["sales", BOOKS, "/accounts/sales"],
+  ["months", BOOKS, "/accounts/months"],
+];
+for (const [name, company, path] of PAGES)
+  test(`site page: ${name}`, async ({ page }) => {
+    await signIn(page, company, "wade@fernwood.dev");
+    await page.goto(host(company, path));
+    await page.waitForLoadState("networkidle");
+    await page.mouse.move(0, 0);
+    await page.screenshot({ path: hd(name) });
+  });
+
+test("site page: Maya's Home", async ({ page }) => {
+  await signIn(page, "fernwood-shots", "maya@fernwood.dev");
+  await page.goto(host("fernwood-shots", "/home"));
+  await page.waitForLoadState("networkidle");
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: hd("employee-home") });
+});
+
+test("site page: Customize beside Customer contracts", async ({ page }) => {
+  await signIn(page, "fernwood-shots", "wade@fernwood.dev");
+  await openCustomize(page, "fernwood-shots", "Customer contracts");
+  await page.waitForLoadState("networkidle");
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: hd("customize-chat") });
+});
+
+for (const [name, app] of [["spend", /^Spend/], ["hiring", /^Hiring/], ["timeoff-admin", /^Time off/], ["onboarding", /^Onboarding/]] as const)
+  test(`site page: the ${name} app`, async ({ page }) => {
+    await signIn(page, "fernwood-shots", "wade@fernwood.dev");
+    await page.goto(host("fernwood-shots", "/home"));
+    await page.getByRole("complementary").getByRole("link", { name: app }).first().click();
+    await page.waitForLoadState("networkidle");
+    await page.mouse.move(0, 0);
+    await page.screenshot({ path: hd(name) });
+  });

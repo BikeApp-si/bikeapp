@@ -8,6 +8,15 @@ applies and records every change, from a person or an agent, and can undo it.
 This is Bike 2: a new core, built from zero, that runs the hosted Bike at [bikeapp.si](https://bikeapp.si) and the
 Bike a company runs on its own server. Bike 1 is in its tags (the last is `v0.7.0`).
 
+![Customize beside an app: say what should change, and read how the app works now, pictured and as plain text](docs/screenshots/customize.jpg)
+
+![Customer contracts as a board by step, each card with its value and dates](docs/screenshots/board.jpg)
+
+![Operating Bike from Claude Code: this week's follow-ups, with what is waiting on an approval](docs/screenshots/claude-code.jpg)
+
+<sub>From top: Customize beside an app; an app as a board; everyday work from Claude Code over MCP. A test company
+with sample data.</sub>
+
 - **Built from your documents, not from templates.** Bike reads how you already work and drafts connected apps
   (contracts, hiring, spend, time off) with their steps, roles and rules.
 - **Change an app by describing the change.** An admin types the change beside the app and sees it as a picture and
