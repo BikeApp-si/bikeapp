@@ -8,9 +8,9 @@ import type { Context, Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import type postgres from "postgres";
 import { personForSession, SESSION_COOKIE, type SignedIn } from "../auth/session.ts";
-import { companyAt, type Company } from "../kernel/directory.ts";
+import { companyAt, onlyCompany, type Company } from "../kernel/directory.ts";
 import type { Live } from "../live.ts";
-import { parseHost } from "./host.ts";
+import { parseHost, singleMode } from "./host.ts";
 import { askingAs } from "../tenancy.ts";
 
 // root: a page of the root address; company: a company's address, anyone (the sign-in pages); person: signed in at
@@ -45,6 +45,12 @@ export const person = (c: Ctx): SignedIn => {
 };
 
 export async function placeOf(sql: postgres.Sql, host: string | undefined, rootHost: string): Promise<Place> {
+  // The Bike on a company's own server: its one company at every address, or none before first run.
+  if (singleMode()) {
+    const address = await onlyCompany(sql);
+    const co = address ? await companyAt(sql, address) : null;
+    return co ? { kind: "company", co } : { kind: "nowhere", address: "" };
+  }
   const h = parseHost(host, rootHost);
   if (h.kind === "root") return { kind: "root" };
   if (h.kind === "unknown") return { kind: "unknown" };

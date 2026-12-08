@@ -15,13 +15,25 @@ export function parseHost(host: string | null | undefined, root = rootHost()): H
   return { kind: "unknown" };
 }
 
+// BIKE_MODE=single: the Bike a company runs on its own server, one company at INSTANCE_URL (https://bike.example.com).
+// Every address that reaches it is that company's; there are no subdomains and no root address.
+export const singleMode = (env: Record<string, string | undefined> = process.env) => env.BIKE_MODE === "single";
+
+export function instanceUrl(env: Record<string, string | undefined> = process.env): string {
+  const url = URL.parse(env.INSTANCE_URL ?? "");
+  if (!url || !/^https?:$/.test(url.protocol)) throw new Error("Set INSTANCE_URL to Bike's address, such as https://bike.example.com.");
+  return url.origin;
+}
+
 export function workspaceUrl(subdomain: string, path = "/"): string {
+  if (singleMode()) return `${instanceUrl()}${path}`;
   const root = rootHost();
   const scheme = root.startsWith("localhost") || root.includes(".localhost") ? "http" : "https";
   return `${scheme}://${subdomain}.${root}${path}`;
 }
 
 export function rootUrl(path = "/"): string {
+  if (singleMode()) return `${instanceUrl()}${path}`;
   const root = rootHost();
   const scheme = root.startsWith("localhost") ? "http" : "https";
   return `${scheme}://${root}${path}`;

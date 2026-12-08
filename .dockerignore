@@ -1,0 +1,17 @@
+node_modules
+dist
+tmp
+e2e
+test
+open-repo
+scripts
+!scripts/first-run.ts
+!scripts/app-login.ts
+install
+test-results
+playwright-report
+.env
+.env.*
+**/*.test.ts
+**/*.test.tsx
+src/ai/fixtures

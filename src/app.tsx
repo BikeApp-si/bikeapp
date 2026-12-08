@@ -22,7 +22,8 @@ import { inboxRoutes } from "./web/pages/inbox.tsx";
 import { ontologyRoutes } from "./web/pages/ontology.tsx";
 import { peopleRoutes } from "./web/pages/people.tsx";
 import { settingsRoutes } from "./web/pages/settings.tsx";
-import { ErrorCard, frameRoutes, NoCompanyCard, NotFoundCard } from "./web/pages/frame.tsx";
+import { ErrorCard, frameRoutes, NoCompanyCard, NotFoundCard, NotSetUpCard } from "./web/pages/frame.tsx";
+import { singleMode } from "./web/host.ts";
 import { signInRoutes } from "./web/pages/signin.tsx";
 import { emailRoutes, mountInbound } from "./web/pages/email.tsx";
 import type { Reader } from "./kernel/replies.ts";
@@ -131,6 +132,7 @@ export function createApp(opts: AppOptions = {}) {
 
   const notFound = (c: Ctx) => {
     const place = c.get("place");
+    if (place?.kind === "nowhere" && singleMode()) return c.html(<NotSetUpCard />, 404);
     if (place?.kind === "nowhere" || place?.kind === "unknown") return c.html(<NoCompanyCard />, 404);
     if (place?.kind === "company") return c.html(<NotFoundCard home={{ href: "/home", label: "Go to Home" }} />, 404);
     if (opts.hosted?.notFound) return opts.hosted.notFound(c);

@@ -58,6 +58,15 @@ export function NoCompanyCard() {
   );
 }
 
+// The Bike on a company's own server before first run (install/README.md): no company yet.
+export function NotSetUpCard() {
+  return (
+    <Document title="Bike isn’t set up yet">
+      <MessageCard title="Bike isn’t set up yet" text="Whoever installed Bike makes your company and its first admin on Bike’s server, with first run." />
+    </Document>
+  );
+}
+
 export function ErrorCard({ signIn }: { signIn: boolean }) {
   return (
     <Document title="Something went wrong">

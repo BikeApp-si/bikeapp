@@ -1,9 +1,10 @@
+import { createServer, type AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EmailError, emailProvider, mailRelay, NO_RELAY, orUnsent, send } from "./send.ts";
 
 // From Bike 1's email/send.test.ts: Postmark in production, with a stand-in for its API: what is sent, and a refusal
-// as an EmailError that a code-sending action turns into plain words. Freewheel has no SMTP relay: Postmark when its
-// key is set, nothing otherwise (plan §9j, F13).
+// as an EmailError that a code-sending action turns into plain words. Postmark when its key is set; the company's own
+// mail relay (SMTP_URL) on its own server (F20); nothing otherwise.
 
 const EMAIL = { to: "maya@fernwood.dev", subject: "Your Bike code: K7P-2QX", text: "K7P-2QX", html: "<b>K7P-2QX</b>" };
 const ok = () => vi.fn(async () => new Response(JSON.stringify({ ErrorCode: 0, Message: "OK" }), { status: 200 }));
@@ -65,8 +66,8 @@ describe("sending email through Postmark", () => {
   });
 
   it("refuses a provider it doesn't know, and Postmark without its key", async () => {
-    vi.stubEnv("EMAIL_PROVIDER", "smtp");
-    await expect(send(EMAIL)).rejects.toThrow("Email provider smtp isn't set up");
+    vi.stubEnv("EMAIL_PROVIDER", "sendgrid");
+    await expect(send(EMAIL)).rejects.toThrow("Email provider sendgrid isn't set up");
     vi.stubEnv("EMAIL_PROVIDER", "postmark");
     vi.stubEnv("EMAIL_API_KEY", "");
     await expect(send(EMAIL)).rejects.toThrow("Set EMAIL_API_KEY (the Postmark server token)");
@@ -78,6 +79,7 @@ describe("no mail relay", () => {
     // Freewheel: no relay until Postmark's key is set, in every edition and in development.
     expect(emailProvider({})).toBe("none");
     expect(emailProvider({ EMAIL_API_KEY: "server-token" })).toBe("postmark");
+    expect(emailProvider({ SMTP_URL: "smtp://relay:587" })).toBe("smtp");
     expect(emailProvider({ EMAIL_PROVIDER: "memory" })).toBe("memory");
     expect(mailRelay({})).toBe(false);
     expect(mailRelay({ EMAIL_PROVIDER: "memory" })).toBe(true);
@@ -86,5 +88,69 @@ describe("no mail relay", () => {
   it("sends nothing and says so, as an EmailError", async () => {
     vi.stubEnv("EMAIL_PROVIDER", "none");
     await expect(send({ to: "a@b.dev", subject: "s", text: "t", html: "h" })).rejects.toThrow(new EmailError(NO_RELAY));
+  });
+});
+
+// A mail relay that takes every message and keeps what it was sent (enough SMTP for one plain, unencrypted send).
+async function relay(refuse = false) {
+  const got: string[] = [];
+  const server = createServer((socket) => {
+    let data = false;
+    let body = "";
+    socket.write("220 relay ready\r\n");
+    socket.on("data", (chunk) => {
+      for (const line of chunk.toString().split("\r\n")) {
+        if (data) {
+          if (line === ".") {
+            data = false;
+            got.push(body);
+            socket.write("250 queued\r\n");
+          } else body += `${line}\n`;
+          continue;
+        }
+        const verb = line.slice(0, 4).toUpperCase();
+        if (verb === "EHLO" || verb === "HELO") socket.write("250 relay\r\n");
+        else if (verb === "MAIL") socket.write(refuse ? "550 not allowed to send for this domain\r\n" : "250 ok\r\n");
+        else if (verb === "RCPT") socket.write("250 ok\r\n");
+        else if (verb === "DATA") (data = true), socket.write("354 go on\r\n");
+        else if (verb === "QUIT") socket.end("221 bye\r\n");
+        else if (line) socket.write("250 ok\r\n");
+      }
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  return { got, url: `smtp://127.0.0.1:${(server.address() as AddressInfo).port}?ignoreTLS=true`, close: () => server.close() };
+}
+
+describe("sending email through the company's own mail relay (SMTP)", () => {
+  it("sends the email from EMAIL_FROM, with its reply address and headers", async () => {
+    const r = await relay();
+    vi.stubEnv("EMAIL_PROVIDER", "");
+    vi.stubEnv("EMAIL_API_KEY", "");
+    vi.stubEnv("SMTP_URL", r.url);
+    vi.stubEnv("EMAIL_FROM", "Bike <bike@acme.example>");
+    try {
+      await send({ ...EMAIL, replyTo: "fernwood.12.0123456789abcdef@reply.acme.example", headers: { "In-Reply-To": "<a@b>" } });
+      expect(r.got).toHaveLength(1);
+      const msg = r.got[0]!;
+      expect(msg).toMatch(/^From: Bike <bike@acme\.example>$/m);
+      expect(msg).toMatch(/^To: maya@fernwood\.dev$/m);
+      expect(msg).toMatch(/^Subject: Your Bike code: K7P-2QX$/m);
+      expect(msg).toMatch(/^Reply-To: fernwood\.12\.0123456789abcdef@reply\.acme\.example$/m);
+      expect(msg).toMatch(/^In-Reply-To: <a@b>$/m);
+    } finally {
+      r.close();
+    }
+  });
+
+  it("a refusal is an EmailError, in words", async () => {
+    const r = await relay(true);
+    vi.stubEnv("EMAIL_PROVIDER", "smtp");
+    vi.stubEnv("SMTP_URL", r.url.replace("smtp://", "smtp://x@"));
+    try {
+      await expect(send(EMAIL)).rejects.toThrow(/The mail relay refused the email/);
+    } finally {
+      r.close();
+    }
   });
 });

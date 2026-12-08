@@ -1,0 +1,117 @@
+# Bike on your own server: one company at one address (install/README.md). In this folder, copy env.example to .env,
+# fill it in, then `docker compose up -d --build` (with HTTPS from Caddy: `docker compose --profile https up -d
+# --build`). Make your company once with first run (README.md). Your data stays in the volumes below, on this
+# machine, and a database backup is written to ./backups every night.
+name: bike
+
+services:
+  # Bike: the pages, the kernel, MCP and the job worker, in one process. Exactly one: a second would send the same
+  # emails twice.
+  bike:
+    build: { context: .., target: open }
+    image: bike-open:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      BIKE_MODE: single
+      NODE_ENV: production
+      PORT: "3000"
+      WORKER: "on"
+      # The owner builds and changes tables; Bike works as its own role, under row security.
+      FREEWHEEL_DATABASE_URL: postgres://bike:${DB_PASSWORD:?Set DB_PASSWORD in .env}@postgres:5432/bike
+      FREEWHEEL_APP_DATABASE_URL: postgres://freewheel_app:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}@postgres:5432/bike
+      FILES_DIR: /data/files
+      CLAMD_HOST: clamav
+      CLAMD_PORT: "3310"
+      AI_MODEL_LARGE: claude-sonnet-5-5
+      AI_MODEL_SMALL: claude-haiku-5-5
+    # The app's database role gets its password, then Bike starts and brings its tables up to date.
+    command: ["sh", "-c", "node --import tsx scripts/app-login.ts && exec node --import tsx src/main.ts"]
+    ports: ["${BIKE_PORT:-3000}:3000"]
+    volumes:
+      - files:/data/files
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz/full').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bike
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      POSTGRES_DB: bike
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "bike"]
+      interval: 2s
+      retries: 30
+
+  # Every upload is checked for viruses before it is kept. Its first start downloads the virus list (a few minutes);
+  # until then uploads are refused. Needs about 1.5 GB of memory.
+  clamav:
+    image: clamav/clamav-debian:1.5.1
+    restart: unless-stopped
+    entrypoint: ["sh", "-c", "grep -q '^ConcurrentDatabaseReload no' /etc/clamav/clamd.conf || echo 'ConcurrentDatabaseReload no' >> /etc/clamav/clamd.conf; exec /init"]
+    volumes:
+      - clamdb:/var/lib/clamav
+
+  # The database, dumped to ./backups as it starts and then once a day, each dump under its own time, so a restart never
+# writes over an older one; 14 days of them are kept. Uploaded files are in the `files` volume.
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    entrypoint:
+      - sh
+      - -c
+      - |
+        while true; do
+          f=/backups/bike-$$(date +%Y-%m-%d-%H%M).dump
+          pg_dump -h postgres -U bike -Fc bike > $$f.part && mv $$f.part $$f
+          find /backups -name 'bike-*.dump' -mtime +13 -delete
+          sleep 86400
+        done
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # HTTPS for Bike's address, off unless asked for (`--profile https`): Caddy gets a certificate for INSTANCE_URL's
+  # name and renews it. Needs that name pointing at this server, and ports 80 and 443 open to the internet.
+  caddy:
+    image: caddy:2.10.2
+    profiles: [https]
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      INSTANCE_URL: ${INSTANCE_URL:?Set INSTANCE_URL in .env}
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      bike: { condition: service_healthy }
+
+configs:
+  caddyfile:
+    content: |
+      {$$INSTANCE_URL} {
+      	reverse_proxy bike:3000
+      }
+
+volumes:
+  db:
+  files:
+  clamdb:
+  caddy_data:
+  caddy_config:

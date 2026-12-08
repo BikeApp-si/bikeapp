@@ -6,6 +6,8 @@ import { agentForKey, countCall } from "../kernel/agents.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { handle } from "./protocol.ts";
 import { askingAs, inCompany, SYSTEM } from "../tenancy.ts";
+import { onlyCompany } from "../kernel/directory.ts";
+import { singleMode } from "../web/host.ts";
 
 const rpcError = (c: Context, status: 401 | 403 | 429, message: string, headers: Record<string, string> = {}) => {
   for (const [k, v] of Object.entries(headers)) c.header(k, v);
@@ -29,7 +31,8 @@ async function exists(sql: postgres.Sql, company: string): Promise<boolean> {
 export function mcpRoute(sql: postgres.Sql, opts: { rootHost: string; read?: postgres.Sql; now?: () => Date }) {
   return async (c: Context) => {
     const host = c.req.header("host");
-    const company = companyOf(host, opts.rootHost);
+    // On a company's own server, its one company at any address (web/host.ts).
+    const company = singleMode() ? await onlyCompany(sql) : companyOf(host, opts.rootHost);
     if (!company) return c.body(null, 404);
     // Everything the call does is for this company, as its agent's person once the key names them (tenancy.ts).
     return inCompany(company, SYSTEM, () => answer(c, company));

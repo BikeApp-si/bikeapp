@@ -7,6 +7,7 @@ import { ensureKernel } from "./kernel/company.ts";
 import { ensureDirectory } from "./kernel/directory.ts";
 import { startWorker } from "./jobs/worker.ts";
 import { Live } from "./live.ts";
+import { instanceUrl, singleMode } from "./web/host.ts";
 // F16 · AI steps
 import { registerAiSteps } from "./ai-step/run.ts";
 // F16 · reply reader
@@ -57,7 +58,8 @@ export async function start(extra: Pick<Parameters<typeof createApp>[0] & object
     // F16 · reply reader: email replies read by the AI (NO_READER without a database).
     ...(sql ? { reader: replyReaderFor(sql) } : {}),
     ...extra,
-    rootHost: process.env.ROOT_HOST ?? `localhost:${port}`,
+    // On a company's own server (BIKE_MODE=single), INSTANCE_URL's address; there are no subdomains.
+    rootHost: singleMode() ? new URL(instanceUrl()).host : (process.env.ROOT_HOST ?? `localhost:${port}`),
     production: process.env.NODE_ENV === "production",
   });
   serve({ fetch: app.fetch, port }, () => console.log(`Freewheel on http://localhost:${port}`));

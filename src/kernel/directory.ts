@@ -49,6 +49,13 @@ export async function companyAt(sql: Db, address: string): Promise<Company | nul
   return { address, name, shortName: c.short_name ?? shortName(name), timeZone: c.time_zone ?? "UTC", trial: c.trial ?? null };
 }
 
+// The Bike on a company's own server holds one company (web/host.ts, singleMode): the first one made, or none yet.
+export async function onlyCompany(sql: postgres.Sql): Promise<string | null> {
+  await ensureDirectory(sql);
+  const [c] = await sql.unsafe<{ address: string }[]>(`select address from bike.companies order by created_at, address limit 1`);
+  return c?.address ?? null;
+}
+
 export async function addressAvailable(sql: postgres.Sql, address: string): Promise<{ ok: true } | { ok: false; reason: string }> {
   const check = checkAddress(address);
   if (!check.ok) return check;
