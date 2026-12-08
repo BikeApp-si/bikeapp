@@ -6,7 +6,7 @@ them; after that, any admin can change an app by describing the change. The AI o
 applies and records every change, from a person or an agent, and can undo it.
 
 This is Bike 2: a new core, built from zero, that runs the hosted Bike at [bikeapp.si](https://bikeapp.si) and the
-Bike a company runs on its own server. Bike 1 (0.7.0) stays on the `main` branch and its tags.
+Bike a company runs on its own server. Bike 1 is in its tags (the last is `v0.7.0`).
 
 - **Built from your documents, not from templates.** Bike reads how you already work and drafts connected apps
   (contracts, hiring, spend, time off) with their steps, roles and rules.
