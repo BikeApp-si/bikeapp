@@ -21,6 +21,8 @@ A few things are shared across the whole service, such as the list of companies 
 
 Separate schemas make some things simple that are otherwise hard: one company's tables can be changed, backed up or moved without touching anyone else's, and a mistake in a query can't wander into another company's data, because those tables aren't in the space it's looking at. On top of that, row security, below, refuses any row unless the work in hand names its company.
 
+![One company, one schema: each company’s apps are real tables in a schema of its own](blog-stack-2-schemas.png "Sample companies, invented.")
+
 ## Real tables, built from the app file
 
 Every app in Bike is described by an app file: its sheets, their questions, the steps, who can do what, and the rules. When an admin creates or changes an app, Bike compiles that file into real PostgreSQL tables.
@@ -58,6 +60,8 @@ It works like this:
 The same rules are checked by the kernel before anything reaches the database. So there are two locks: the kernel decides, and the database checks the kernel. The AI and every agent see only what their person may, because they read through the same doors.
 
 The record itself is protected the same way. The tables that hold the history, every change set, every change, the Audit log's events, notes, app versions and the log of AI calls, can only be added to. Bike's own role isn't allowed to edit or remove them.
+
+![Row security: on one time-off table, Maya sees her own requests and her manager sees the team’s](blog-stack-2-rows.png "A sample company, invented.")
 
 ## One door for every change
 

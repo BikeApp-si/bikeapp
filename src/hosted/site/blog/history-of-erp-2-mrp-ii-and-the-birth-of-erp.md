@@ -19,6 +19,8 @@ Closed-loop systems also added a check on capacity. Capacity requirements planni
 
 Above it all sat the master production schedule: the statement of what the company intended to build, week by week, which everything else was worked out from. Getting that schedule agreed between sales, production and finance became a discipline of its own.
 
+![MRP II closed the loop: plan, do, feed back what really happened, then add the money](blog-history-2-loop.png "The ideas in this post, drawn by Bike.")
+
 ## MRP II: adding the money
 
 The American consultant Oliver Wight was the loudest voice of this period. With colleagues such as George Plossl he had spent the 1970s teaching manufacturers MRP, through the professional society now known as ASCM (then APICS), in what became known as the "MRP crusade". Around 1980 he is generally credited with naming the next step: Manufacturing Resource Planning, written MRP II to show it was the successor, not a rival.
@@ -60,6 +62,8 @@ Others, such as Lawson, did well in particular industries. Together these compan
 Many older systems stored years as two digits, to save what was then expensive memory and storage. To them, the year after 1999 was 1900. As the decade went on, companies faced a choice: find and fix every date in decades of home-grown code, or replace the systems altogether.
 
 Many chose replacement. An ERP package that was already ready for the year 2000 looked safer than patching programs whose authors had long since left. The deadline could not move, so projects that might have waited were started in the late 1990s, and ERP vendors had some of their busiest years. When the date passed without disaster, sales slowed sharply in the years that followed, partly because so many companies had just bought.
+
+![From MRP II to the year 2000](blog-history-2-timeline.png "The dates in this post.")
 
 ## Long, costly projects
 

@@ -17,6 +17,8 @@ Through the late 1990s, the web browser went from a way to read pages to a way t
 
 At first the software itself still ran where it always had: on the company's own servers, looked after by its own IT team, upgraded in projects of their own. The browser changed how people reached ERP, not who ran it.
 
+![ERP moves online, 1992 to 2016](blog-history-3-timeline.png "The dates in this post.")
+
 ## Software as a service
 
 The bigger change was in who ran the software. In the "software as a service" model, often shortened to SaaS, the vendor runs one system on its own servers for many customers, and each customer pays a subscription and signs in through the browser. There is nothing to install, and upgrades arrive for everyone at once.
@@ -49,6 +51,8 @@ Microsoft entered the market by acquisition. It bought Great Plains Software, an
 SAP, for its part, reached down toward smaller companies, buying the Israeli company TopManage in 2002 and selling its product as SAP Business One.
 
 For customers, consolidation meant fewer, larger vendors, and products that lived on under new owners, sometimes for many years, with the question of what would replace them always in the air.
+
+![The big vendors buy each other: who bought whom, and when](blog-history-3-buyers.png "The purchases named in this post.")
 
 ## Point tools and the spreadsheet
 

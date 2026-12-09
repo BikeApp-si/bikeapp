@@ -5,7 +5,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app.tsx";
 import { connect } from "../../db.ts";
 import { hostedRoutes } from "../web.tsx";
-import { allPosts, parsePost, publishedPosts, today } from "./blog.tsx";
+import { hasArt } from "./blog-art.ts";
+import { allPosts, banner, parsePost, publishedPosts, socialCard, today } from "./blog.tsx";
 
 // The blog: every post reads (a date, a series, a title, a lead), its screenshots are real files of the site, and a
 // post shows from its day on, India's date.
@@ -23,6 +24,29 @@ describe("the blog", () => {
       expect(p.lead, p.slug).not.toBe("");
       for (const part of p.parts) if (part.kind === "shot") expect(existsSync(fileURLToPath(new URL(`./files/${part.src}`, import.meta.url))), part.src).toBe(true);
     }
+  });
+
+  it("every post has its own banner and social card, drawn for it, and its figures say where they come from", () => {
+    const file = (f: string) => existsSync(fileURLToPath(new URL(`./files/${f}`, import.meta.url)));
+    for (const p of allPosts()) {
+      expect(hasArt(p.slug), `${p.slug}: no drawing in blog-art.ts`).toBe(true);
+      expect(file(banner(p.slug)), banner(p.slug)).toBe(true);
+      expect(file(socialCard(p.slug)), socialCard(p.slug)).toBe(true);
+      const shots = p.parts.filter((x) => x.kind === "shot");
+      expect(shots.length, `${p.slug}: at least two pictures`).toBeGreaterThanOrEqual(2);
+      for (const f of shots) if (f.kind === "shot" && f.src.startsWith("blog-")) expect(f.source, f.src).toBeTruthy();
+    }
+  });
+
+  it("a post's page has its card, its article facts, what's on the page and numbered figures", async () => {
+    const p = publishedPosts().find((x) => x.slug === "history-of-erp-1-from-ledgers-to-mrp") ?? publishedPosts()[0]!;
+    const html = await (await get(`/blog/${p.slug}`)).text();
+    expect(html).toContain(`<meta property="og:image" content="https://bikeapp.si/site/${socialCard(p.slug)}"`);
+    expect(html).toContain('<meta property="og:type" content="article"');
+    expect(html).toContain('"@type":"BlogPosting"');
+    expect(html).toContain(`/site/${banner(p.slug)}`);
+    expect(html).toContain('aria-label="On this page"');
+    expect(html).toContain("Figure 1.");
   });
 
   it("a post shows from the start of its day in India, not before", () => {

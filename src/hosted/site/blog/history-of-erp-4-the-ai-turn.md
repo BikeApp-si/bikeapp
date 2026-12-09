@@ -11,6 +11,8 @@ In [part 3](/blog/history-of-erp-3-erp-moves-online) we saw ERP move into the br
 
 By 2020, a small company had more software than ever, and often less of a single picture.
 
+![The AI turn, 2020 to 2024](blog-history-4-timeline.png "The dates in this post.")
+
 ## Low-code and no-code
 
 The first answer of the decade wasn't AI. It was tools that let people who aren't developers build their own software.
@@ -51,6 +53,8 @@ The safest pattern for AI in a company's records is simple to say.
 4. **Everything is recorded.** Who asked, how it came in, what it changed, before and after, and a way to undo it.
 
 This matters for three reasons. It makes mistakes visible before they happen, not after. It keeps the AI inside the same limits as the person it works for, so an agent can't see or change more than its person may. And it means the everyday work doesn't depend on the AI being right, or even being there: the system runs the rules, the AI only suggests them.
+
+![AI proposes, the system checks, a person confirms](blog-history-4-loop.png "The idea in this post, drawn by Bike.")
 
 ## Where Bike fits
 

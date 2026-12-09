@@ -11,6 +11,8 @@ For most of the twentieth century, a company's memory lived in ledgers, card fil
 
 Punched-card machines arrived in the early 1900s and spread through the 1930s and 1940s. They could sort, count and total cards far faster than clerks, so large companies used them for payroll, billing and inventory counts. But each job was separate. The payroll cards knew nothing about the inventory cards.
 
+![From the first business computer to the companies that would sell ERP, 1951 to 1978](blog-history-1-timeline.png "The dates in this post.")
+
 ## The 1950s: the first business computers
 
 In 1951 a British catering company, J. Lyons and Co., ran what is often called the first business application on a computer of its own design, LEO, working out bakery orders and later payroll. In the United States, the UNIVAC I and then IBM's machines moved into large companies and government offices through the 1950s.
@@ -36,6 +38,8 @@ This is also the decade when many of the companies that would later sell ERP wer
 - Oracle was founded in 1977 around a relational database, a different kind of foundation that would matter a great deal later.
 
 MRP changed what a computer did for a company. It no longer only recorded what had happened; it planned what should happen next. But it planned materials only. Money, people, sales and capacity lived elsewhere.
+
+![How MRP works out an order: demand, the bill of materials, what is on hand, then what to order and when](blog-history-1-mrp.png "A worked example, made up for this post.")
 
 ## What carried forward
 

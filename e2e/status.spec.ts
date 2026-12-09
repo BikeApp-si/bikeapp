@@ -45,16 +45,20 @@ test("Wade moves a contract on from the panel's status, and an end step asks fir
 test("Wade moves a contract from its status in the table, without opening it", async ({ page }) => {
   await signIn(page, SUB, "wade@fernwood.dev");
   await openContracts(page);
-  const row = page.getByRole("row", { name: /Kova/ });
-  // Freewheel: the status cell's button is named for what it does ("Move Kova on") and shows the step.
-  const status = row.getByRole("button", { name: "Move Kova on" });
+  // Freewheel: the status cell's button is named for what it does ("Move Kova on") and shows the step. Which contracts
+  // are still Active depends on today's date (a rule moves them to Renewal due ahead of their renewal), so the test
+  // takes the first one that is.
+  const active = page.getByRole("button", { name: /^Move .+ on$/ }).filter({ hasText: /^Active$/ }).first();
+  const name = /^Move (.+) on$/.exec((await active.getAttribute("aria-label"))!)![1]!;
+  const row = page.getByRole("row", { name: new RegExp(name) });
+  const status = row.getByRole("button", { name: `Move ${name} on` });
   await expect(status).toHaveText("Active");
   await status.click();
   await expect(page.getByRole("menuitem", { name: "Renewal due" })).toBeVisible();
   await shot(page, "e-table-status-open");
   await page.getByRole("menuitem", { name: "Renewal due" }).click();
-  await expect(row.getByRole("button", { name: "Move Kova on" })).toHaveText("Renewal due");
-  await expect(page.getByRole("complementary", { name: "Kova" })).toHaveCount(0);
+  await expect(row.getByRole("button", { name: `Move ${name} on` })).toHaveText("Renewal due");
+  await expect(page.getByRole("complementary", { name })).toHaveCount(0);
 });
 
 test("a new contract is filled from the keyboard only, and says it was created", async ({ page }) => {
