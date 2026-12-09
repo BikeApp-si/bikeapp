@@ -58,4 +58,13 @@ pnpm typecheck && pnpm test
 pnpm seed:dev && pnpm dev   # a company to look at: http://fernwood.localhost:3200
 ```
 
-Licensed under Apache-2.0 (see `LICENSE`). Bike takes issues, not pull requests, for now.
+## Licences
+
+- **The open core**, everything outside `src/hosted/`: Apache License 2.0 (`LICENSE`). Run it on your own server, free.
+- **The hosted edition** that runs bikeapp.si, in `src/hosted/`: the Bike Enterprise License (`src/hosted/LICENSE`).
+  Free to read, study, and run for development and testing; production use needs a Bike Enterprise subscription.
+
+## Contributing
+
+Issues and pull requests are welcome. Contributors sign the [CLA](CLA.md) once; a bot asks on your first pull request.
+See [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -1,0 +1,82 @@
+# Bike Enterprise License
+
+Version 1.0 · Copyright © 2026 Unni Krishnan Koroth, an individual doing business as Bike (bikeapp.si)
+(**the Licensor**). All rights reserved.
+
+## 1. What this license covers
+
+This license applies only to the files in the `src/hosted/` folder of this repository (the hosted edition that runs
+bikeapp.si: its website, sign-up, pricing and AI credits, docs, app sets and hosted-only features) and to any file
+whose header says it is under the Bike Enterprise License (together, **the Enterprise Software**). Everything else in this repository
+stays under the Apache License 2.0, in `LICENSE`. Where the two disagree about a file, the file's own header decides.
+
+## 2. What you may do without a subscription
+
+You may, at no cost:
+
+- read the Enterprise Software and copy it to read, study and audit it;
+- run it, and change it, for **development and testing** only, on non-production systems, with no real company's
+  data and no users other than your own developers;
+- send us changes (see section 6).
+
+## 3. What needs a subscription
+
+You may use the Enterprise Software **in production**, meaning with real data, real users, or for a business, only
+while you or your company hold a current, paid **Bike Enterprise subscription** from the Licensor covering at least
+the number of people using it. You may change it for your own use under that subscription; your changes stay under
+this license.
+
+## 4. What you may not do
+
+Unless the Licensor agrees in writing, you may not:
+
+1. provide the Enterprise Software, or anything built from it, to anyone else as a hosted or managed service, or
+   offer it as part of a product that competes with Bike;
+2. sell, rent, sublicense or give away the Enterprise Software, or copies or changed versions of it;
+3. remove, turn off or work around any license check, limit or subscription key, or help anyone do so;
+4. remove or change any notice of copyright, license or trademark in it;
+5. use it in production after your subscription ends.
+
+## 5. Names and marks
+
+This license gives no right to use the names "Bike" or "bikeapp.si", or Bike's logos, except to say truthfully
+where the software came from.
+
+## 6. Your contributions
+
+If you send us a change to the Enterprise Software (a pull request, a patch or code in any other form), you give the
+Licensor a perpetual, worldwide, royalty-free, irrevocable license to use, change, license and distribute it under
+any terms, and you confirm you have the right to give it. You keep your own copyright in it.
+
+## 7. Patents
+
+Each contributor gives you a license under their patents that cover their contribution, for the uses this license
+allows. That patent license ends for you if you claim in court that the Enterprise Software infringes a patent.
+
+## 8. Ending
+
+This license ends for you automatically if you break it. If you fix the breach within 30 days of first being told of
+it in writing, it comes back, once. When it ends you must stop using the Enterprise Software in production and delete
+your copies that are used in production.
+
+## 9. No warranty
+
+The Enterprise Software is provided "as is", without warranty of any kind, express or implied, including
+merchantability, fitness for a particular purpose and non-infringement, except as a signed subscription agreement
+says otherwise.
+
+## 10. Limit of liability
+
+To the extent the law allows, the Licensor and the contributors are not liable for any damages arising from this
+license or the Enterprise Software, whatever the cause, except as a signed subscription agreement says otherwise.
+
+## 11. Subscription agreement
+
+If you and the Licensor sign a subscription agreement, it governs where it differs from this license.
+
+## 12. Law
+
+This license is governed by the laws of India. The courts of Bengaluru, Karnataka, have exclusive jurisdiction over
+any dispute about it.
+
+Questions about subscriptions: uk@bikeapp.si.
