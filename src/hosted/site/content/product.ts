@@ -66,7 +66,7 @@ export const PRODUCT: Topic[] = [
     eyebrow: "Customize",
     title: "Change an app",
     second: "by saying what should change",
-    lead: "Open an app, click Customize beside Data, and write the change. Bike shows how the app will read afterwards, as a picture and as plain text, with what it does to today’s rows. Nothing is live until an admin clicks Apply.",
+    lead: "Open an app, click Customize beside Data, and write the change. Bike shows how the app will read afterwards, as a picture and as plain text, with what it does to today’s rows. Nothing is live until an admin clicks Apply, or, if an admin allows it, says yes in their own AI.",
     shot: SHOTS.customize,
     sections: [
       {

@@ -41,7 +41,7 @@ export const SHOTS = {
   months: { src: "app-months.jpg", alt: "Months: each month open or closed, closed by an admin", address: at("/accounts/months") },
   ccImport: cc("cc-import-waits.jpg", "Claude Code brings in the old CRM: 12 companies is over its limit, so the import waits for a person, and it lists the gaps it found in the new app"),
   ccCheck: cc("cc-import-check.jpg", "Claude Code checks every row against the old CRM’s exports: companies, contacts, deals and activities all match"),
-  ccCustomize: cc("cc-customize.jpg", "Claude Code asks Bike to swap the per-deal reminders for one 7:00 team digest; Bike makes a preview and nothing changes until the admin clicks Apply"),
+  ccCustomize: cc("cc-customize.jpg", "Claude Code asks Bike to swap the per-deal reminders for one 7:00 team digest; Bike makes a preview and nothing changes until the admin clicks Apply or says yes"),
   ccDaily: cc("cc-daily.jpg", "Everyday work from Claude Code: this week’s follow-ups, with what is waiting on an approval"),
   ccPlan: { src: "bike-plan.jpg", alt: "The Sales CRM Bike planned from the write-up Claude Code sent: what happens by itself, who sees what, and Create", address: at("/home") },
   ccApprove: { src: "bike-inbox-agent.jpg", alt: "Claude Code’s import waiting in the admin’s Inbox: approve or decline", address: at("/inbox") },
@@ -49,7 +49,7 @@ export const SHOTS = {
   caiFiles: cai("cai-files.jpg", "In claude.ai: the team’s write-up and four exports from the old CRM, with the ask to plan the sales CRM in Bike"),
   caiPlan: cai("cai-plan.jpg", "claude.ai reads back the Sales CRM Bike planned: sheets, steps, next actions, the approval gate and who sees what; nothing is made until Create"),
   caiDaily: cai("cai-followups.jpg", "Everyday work from claude.ai: this week’s follow-ups, read from the Sales CRM in Bike"),
-  caiDigest: cai("cai-digest.jpg", "claude.ai asks Bike to swap the per-deal reminders for a 7:00 digest; Bike’s preview, and nothing changes until the admin clicks Apply"),
+  caiDigest: cai("cai-digest.jpg", "claude.ai asks Bike to swap the per-deal reminders for a 7:00 digest; Bike’s preview, and nothing changes until the admin clicks Apply or says yes"),
   drafts: { src: "app-drafts.jpg", alt: "A draft bill raised by Spend’s rule, waiting in the Inbox to be checked and posted", address: at("/inbox") },
 } satisfies Record<string, ShotSpec>;
 

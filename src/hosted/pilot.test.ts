@@ -21,10 +21,10 @@ describe("who may create a company", () => {
 
 // Trial links (M10b): codes listed in SIGNUP_INVITES; one taken off the list no longer works.
 describe("trial links", () => {
-  const env = { SIGNUP_INVITES: " demo-q4w8z1, Investors-3hd8a2 " };
+  const env = { SIGNUP_INVITES: " demo-q4w8z1, Partners-x7m2k9 " };
   it("takes a listed code in any case, and nothing else", () => {
     expect(trialCode("demo-q4w8z1", env)).toBe("demo-q4w8z1");
-    expect(trialCode("INVESTORS-3HD8A2", env)).toBe("investors-3hd8a2");
+    expect(trialCode("PARTNERS-X7M2K9", env)).toBe("partners-x7m2k9");
     expect(trialCode("yc-wrong", env)).toBeNull();
     expect(trialCode("yc", env)).toBeNull();
     expect(trialCode("", env)).toBeNull();
@@ -32,7 +32,7 @@ describe("trial links", () => {
   });
   it("records a link by its label, the code without its random end", () => {
     expect(trialLabel("demo-q4w8z1")).toBe("demo");
-    expect(trialLabel("seed-investors-3hd8a2")).toBe("seed-investors");
+    expect(trialLabel("seed-partners-x7m2k9")).toBe("seed-partners");
     expect(trialLabel("plain")).toBe("plain");
   });
 });

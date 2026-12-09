@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { schemaFor } from "../src/tables/apply.ts";
 import { q } from "../src/tables/ddl.ts";
-import { db, host, signIn } from "./helpers.ts";
+import { db, host, signIn, choose } from "./helpers.ts";
 
 // The employee's pilot day, on its own copy of Fernwood (fernwood-pilot): Maya signs in by email code and
 // asks for time off; Priya signs in, finds it waiting on her with its bubble, and approves; Maya sees it
@@ -30,8 +30,8 @@ test("Maya asks for time off, Priya approves it, Maya sees it approved", async (
   // To) are asked in the row and Enter adds it, so there is no note and no "It goes to Priya Nair, your manager" line.
   await page.getByRole("button", { name: "Request time off" }).first().click();
   const form = page.getByRole("row", { name: "New request" });
-  if (await form.getByLabel("Who").count()) await form.getByLabel("Who").selectOption({ label: "Maya Chen" });
-  await form.getByLabel("Type").selectOption({ label: "Vacation" });
+  if (await form.getByLabel("Who").count()) await choose(form.getByLabel("Who"), "Maya Chen");
+  await choose(form.getByLabel("Type"), "Vacation");
   await form.getByLabel("From").fill("Dec 7, 2026");
   await form.getByLabel("To").fill("Dec 9, 2026");
   await form.getByLabel("To").press("Enter");

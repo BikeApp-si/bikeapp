@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { host, signIn } from "./helpers.ts";
+import { host, signIn, choose } from "./helpers.ts";
 import { customizeTab, dataTab, message } from "./lib/customize.ts";
 import { suggestionsWritten } from "./lib/sheets.ts";
 
@@ -78,7 +78,7 @@ test.describe("from Customize, on fernwood-30", () => {
       const form = page.locator("tr#new-row");
       await expect(form.getByRole("combobox").or(form.getByRole("textbox")).first()).toBeFocused();
       await settled(form);
-      await form.getByRole("combobox", { name: /categor/i }).selectOption({ label: "Meals" });
+      await choose(form.getByLabel(/categor/i), "Meals");
       // The plan names the questions: the day it starts (From, Starts on) and the limit.
       await form.getByRole("textbox", { name: /from|start|effective/i }).first().fill(from!);
       await form.getByRole("textbox", { name: /limit|amount/i }).first().fill(limit!);
@@ -104,7 +104,7 @@ test.describe("from Customize, on fernwood-30", () => {
     await form.getByLabel("What for").fill("Client dinner, Kova");
     await form.getByLabel("Date").fill("Oct 20, 2026");
     await form.getByLabel("Amount").fill("85");
-    await form.getByLabel("Category").selectOption({ label: "Meals" });
+    await choose(form.getByLabel("Category"), "Meals");
     await form.getByLabel("Amount").press("Enter");
     await expect(form.getByText(/: it needs .*in force on Date\.$/)).toBeVisible();
     await expect(form).toBeVisible();
@@ -156,7 +156,7 @@ test.describe("on fernwood-30s", () => {
     await page.getByRole("button", { name: /^(Add|New)/ }).first().click();
     const form = page.locator("tr#new-row");
     await settled(form);
-    await form.getByRole("combobox", { name: "Category" }).selectOption({ label: "Travel" });
+    await choose(form.getByLabel("Category"), "Travel");
     await form.getByRole("textbox", { name: "From" }).fill("Jan 1, 2099");
     await form.getByRole("textbox", { name: "Limit" }).fill("600");
     await form.getByRole("textbox", { name: "Limit" }).press("Enter");
@@ -176,7 +176,7 @@ test.describe("on fernwood-30s", () => {
     await form.getByLabel("What for").fill("Client dinner, Kova");
     await form.getByLabel("Date").fill("Oct 20, 2026");
     await form.getByLabel("Amount").fill("85");
-    await form.getByLabel("Category").selectOption({ label: "Meals" });
+    await choose(form.getByLabel("Category"), "Meals");
     // Freewheel: Paid with isn't asked in the new row (it is in the form's Payment tab, read by no check).
     await form.getByLabel("Amount").press("Enter");
     await expect(form.getByText(/^Within the limit: it needs .* in force on Date\.$/)).toBeVisible();

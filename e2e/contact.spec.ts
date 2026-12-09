@@ -10,10 +10,8 @@ const shot = (name: string) => test.info().outputPath(name);
 test("the contact form emails the message to Wade, ready to answer with Reply", async ({ page }) => {
   const run = Date.now().toString(36);
   const before = new Set((await mailTo("wade@bikeapp.si")).map((m) => m.id));
-  // The dark home page's footer has only its own words (plan §9j F17, default 3); the site's menu of pages, with
-  // Contact, is on every inner page.
   await page.goto(`${ROOT}/why-bike`);
-  await page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "Contact" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Contact" }).click();
   await page.waitForURL(`${ROOT}/contact`);
   await expect(page.getByRole("heading", { level: 1, name: "Contact us" })).toBeVisible();
   await page.getByLabel("Your name").fill("Rosa Park");

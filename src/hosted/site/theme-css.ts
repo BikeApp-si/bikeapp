@@ -100,9 +100,10 @@ h1.hero{margin:24px auto 0;font-size:clamp(40px,6vw,68px);line-height:1.02;lette
 .meetwin{margin:56px calc(50% - min(660px, 50vw - 24px)) 0;text-align:left;box-shadow:0 30px 80px rgba(15,23,43,0.14)}
 #erp .erpcard{display:flex;align-items:center;gap:14px;padding:22px 24px}#erp .erpcard svg{flex:none}#erp .erpwide{grid-column:1/-1;justify-content:center;flex-wrap:wrap;background:#F7FAFF;border-color:#BBDDFF}#erp .erpwide .sb{margin:0}
 h2.big.meeth{max-width:none;font-size:clamp(40px,6vw,68px);line-height:1.02;letter-spacing:-0.04em;font-weight:600}
-.meetfast{display:inline-flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 12px;margin:28px auto 0;padding:10px 22px;border:1px solid #BBDDFF;border-radius:999px;background:#EFF7FF;font-size:16px;line-height:1.5;color:#0F5CA8}
-.meetfast b{font-weight:600;color:#1673D1}
-@media (max-width:640px){.meetfast{border-radius:16px;padding:12px 18px}}
+.meetline{margin:36px auto 0;max-width:1200px;font-size:clamp(28px,3.6vw,44px);line-height:1.12;font-weight:600;letter-spacing:-.035em;color:#0F172B}.meetline .grad{white-space:nowrap}.meetsmall{margin:14px auto 0;max-width:760px;font-size:16.5px;line-height:1.55;color:#62748E}.meetsmall a{color:#1673D1;font-weight:600}.meetsmall a:hover{text-decoration:underline}
+
+
+
 .erpby{margin:28px 0 0;font-size:16px;color:#62748E}
 .foldb{position:relative;overflow:hidden}.foldb #top{position:relative;z-index:1;padding-bottom:320px !important}
 .dashlets{position:absolute;inset:0;pointer-events:none;z-index:0}

@@ -18,6 +18,7 @@ const PAGES = [
   { path: "/how-it-works", h1: "AI designs your ERP. Bike’s kernel runs it.", shots: ["plan.png", "app-ontology-page.jpg"], links: ["/features", "/performance", "/security"] },
   { path: "/features", h1: "Everything Bike does, in one place", shots: ["app-customize-chat.jpg", "app-board.jpg", "app-invoice.jpg"], links: ["/how-it-works", "/security", "/performance"] },
   { path: "/performance", h1: "Built to stay fast as your company grows", shots: [], links: ["/how-it-works"] },
+  { path: "/minimum-ai", h1: "Built to run with minimum AI. Keep your AI bill small.", shots: ["app-form.jpg", "app-board.jpg"], links: ["/how-it-works", "/pricing"] },
 ];
 
 // What a reader sees of a piece of a page: no tags, entities read, whitespace as one space.
@@ -57,16 +58,24 @@ describe("the site's inner pages", () => {
     expect(html).toContain("Admins connect their own Claude Code, or any AI that speaks MCP");
   });
 
-  it("Performance: from Features, with its actions as a table, [measured] until Freewheel's benchmarks run, and how it was measured", async () => {
+  it("Performance: from Features, with its actions as a table, the measures of 10 million rows (G4), and how it was measured", async () => {
     const features = await (await get("/features")).text();
     expect(features).toMatch(/<a href="\/performance"[^>]*>\s*See the numbers\s*<\/a>/);
     const html = await (await get("/performance")).text();
     expect(html).toContain("Median time for each action, in milliseconds.");
-    expect(visibleText(html)).toContain("[measured] everyday actions answer in under 100 ms");
+    expect(visibleText(html)).toContain("39 of 40 everyday actions answer in under 100 ms");
+    expect(visibleText(html)).not.toContain("[measured]");
     expect(html).toContain("<table");
-    expect(visibleText(html)).not.toMatch(/(?<!under )\b\d+ ms/); // no number but the 100 ms aimed for
-    expect(html).toMatch(/<td[^>]*>Open your team&#39;s candidates<\/td>|<td[^>]*>Open your team's candidates<\/td>/);
     expect(visibleText(html)).toContain("How we measured.");
+  });
+
+  it("Minimum AI: linked from the home page's first fold, with where AI is used and where it isn't (Dec 9)", async () => {
+    const home = await (await get("/")).text();
+    expect(home).toMatch(/Works great with no AI, too\. <a href="\/minimum-ai"[^>]*>Know how →<\/a>/);
+    const text = visibleText(await (await get("/minimum-ai")).text());
+    expect(text).toContain("Where AI is used, and where it isn’t");
+    expect(text).toContain("Fill in a form, approve, move a step No Never");
+    expect(text).toContain("Works just as well with no AI");
   });
 
   it("a company's address doesn't show the site's pages", async () => {

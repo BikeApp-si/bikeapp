@@ -32,14 +32,14 @@ export const START_LINE = "Set up in a few minutes. No credit card needed.";
 // page's own classes (theme-css.ts).
 const CSS = `@font-face{font-family:Geist;src:url(/site/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:'Geist Mono';src:url(/site/GeistMono-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
-html{overflow-x:clip}body{margin:0;background:${GROUND};overflow-x:clip}
+html{scroll-padding-top:80px;overflow-x:clip}body{margin:0;background:${GROUND};overflow-x:clip}
 a{color:${LINK};text-decoration:none}a:hover{color:#0F5CA8}
 .fold a:hover,.horizon a:hover,.site-head a:hover,.site-foot a:hover,.agents a:hover{color:#FFFFFF}
 .card:hover{border-color:#BBDDFF}
 .prose ul{list-style:disc}.prose ol{list-style:decimal}
 input::placeholder{color:${DIM}}
 .fold,.horizon,.agents{color:#FFFFFF}
-.site-head{position:absolute;left:0;right:0;top:0;z-index:30;border-bottom:1px solid rgba(255,255,255,.1)}
+.site-head{position:fixed;left:0;right:0;top:0;z-index:30;border-bottom:1px solid rgba(255,255,255,.1);background:rgba(5,7,13,.92);-webkit-backdrop-filter:saturate(160%) blur(14px);backdrop-filter:saturate(160%) blur(14px)}
 .site-head a{color:rgba(255,255,255,.9)}
 .nav-group{position:relative}
 .nav-menu{display:none;position:absolute;left:-16px;top:100%;z-index:20;padding-top:12px}

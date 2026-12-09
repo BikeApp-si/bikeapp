@@ -4,16 +4,14 @@ import { ROOT, host } from "./helpers.ts";
 // bikeapp.si's pages: Why Bike, How it works and Features, reached from every page's menu and
 // footer, each with its heading and its images loaded through the host routing. Not on a company's address.
 //
-// Freewheel's site is the dark one chosen on Dec 6 (plan §9j F17): the home page word for word from its design, with
-// its own header (Product, Agents, How it's built, Security, Accounts, Pricing) and footer; the inner pages keep Bike
-// 1's words, and the site's other pages are in a row under their footer (the "Site" menu below). Checks that read the
-// old white home page are adapted to that decision and say so.
+// The header's "Main" menu has Product, Solutions and Resources, each opening its pages on hover, then Videos, Open
+// source, Pricing and Contact; every page, the home page too, has the same footer with every page by group (nav.ts).
 
 const PAGES = [
-  { path: "/why-bike", menu: "Why Bike", h1: "One system for how your company works", shot: "why-bike" },
-  { path: "/apps", menu: "Apps", h1: "Every other software gives you a list of features. Bike asks how you work.", shot: "apps" },
-  { path: "/how-it-works", menu: "How it works", h1: "AI designs your ERP. Bike’s kernel runs it.", shot: "how-it-works" },
-  { path: "/features", menu: "Features", h1: "Everything Bike does, in one place", shot: "features" },
+  { path: "/why-bike", group: "Resources", menu: "Why Bike", h1: "One system for how your company works", shot: "why-bike" },
+  { path: "/apps", group: "Solutions", menu: "App sets", h1: "Every other software gives you a list of features. Bike asks how you work.", shot: "apps" },
+  { path: "/how-it-works", group: "Resources", menu: "How it works", h1: "AI designs your ERP. Bike’s kernel runs it.", shot: "how-it-works" },
+  { path: "/features", group: "Product", menu: "Every feature", h1: "Everything Bike does, in one place", shot: "features" },
   { path: "/pricing", menu: "Pricing", h1: "Pay per person The AI to set up is on us", shot: "pricing" },
   { path: "/contact", menu: "Contact", h1: "Contact us", shot: "contact" },
 ];
@@ -27,14 +25,18 @@ async function imagesLoaded(page: Page) {
   }
 }
 
+// A page in the header's menu: straight there, or by hovering its group to open the group's pages (each
+// group's link reads its label, then a line on the page).
+async function fromMenu(page: Page, menu: string, group?: string) {
+  const main = page.getByRole("navigation", { name: "Main" });
+  if (group) await main.getByRole("link", { name: group, exact: true }).hover();
+  await main.getByRole("link", { name: group ? new RegExp(`^${menu} `) : menu, exact: !group }).click();
+}
+
 for (const p of PAGES) {
   test(`${p.menu}: from the landing page's menu, with its heading and images`, async ({ page }) => {
     await page.goto(ROOT);
-    // The landing page's header has Pricing (F17's header); the other pages are in the menu of pages under every
-    // inner page's footer, so they're reached through Pricing.
-    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Pricing" }).click();
-    await page.waitForURL(`${ROOT}/pricing`);
-    if (p.path !== "/pricing") await page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: p.menu }).click();
+    await fromMenu(page, p.menu, p.group);
     await page.waitForURL(`${ROOT}${p.path}`);
     await expect(page.getByRole("heading", { level: 1, name: p.h1 })).toBeVisible();
     await expect(page.getByRole("link", { name: /^Start free/ }).first()).toHaveAttribute("href", "/signup");
@@ -45,33 +47,30 @@ for (const p of PAGES) {
 }
 
 test("every site page has the menu and footer, and the footer reaches every page", async ({ page }) => {
-  for (const from of ["/why-bike", "/apps", "/how-it-works", "/features", "/performance", "/security", "/privacy", "/terms"]) {
+  const LABELS = ["Why Bike", "App sets", "How it works", "Every feature", "Docs", "Pricing", "Contact", "Performance", "Security", "Privacy", "Terms", "llms.txt"];
+  for (const from of ["/", "/why-bike", "/apps", "/how-it-works", "/features", "/performance", "/security", "/privacy", "/terms"]) {
     await page.goto(`${ROOT}${from}`);
     const footer = page.getByRole("contentinfo");
-    for (const label of ["Why Bike", "Apps", "How it works", "Features", "Docs", "Contact", "Performance", "Security", "Privacy", "Terms"]) await expect(footer.getByRole("link", { name: label }).first(), `${from} footer: ${label}`).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Pricing" })).toBeVisible();
+    for (const label of LABELS) await expect(footer.getByRole("link", { name: label, exact: true }).first(), `${from} footer: ${label}`).toBeVisible();
+    const main = page.getByRole("navigation", { name: "Main" });
+    for (const label of ["Product", "Solutions", "Resources", "Pricing", "Contact"]) await expect(main.getByRole("link", { name: label, exact: true })).toBeVisible();
   }
-  // The home page's footer has only its own words (F17, default 3): its columns, with Pricing, Security,
-  // Performance and Docs; Bike's other pages are reached from those.
+  // The header's Product opens the product overview.
   await page.goto(ROOT);
-  const footer = page.getByRole("contentinfo");
-  for (const label of ["Pricing", "Performance", "Docs", "llms.txt"]) await expect(footer.getByRole("link", { name: label }), `/ footer: ${label}`).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Pricing" })).toBeVisible();
-  // Its "See how it works" is the header's Product, down to the Build section.
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Product" }).click();
-  await page.waitForURL(`${ROOT}/#build`);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Product", exact: true }).click();
+  await page.waitForURL(`${ROOT}/product`);
 });
 
-test("Performance: from Features, with its chart, its numbers as a table, and how it was measured", async ({ page }) => {
+test("Performance: from Features, with its numbers as a table, and how it was measured", async ({ page }) => {
   await page.goto(`${ROOT}/features`);
   await page.getByRole("link", { name: "See the numbers" }).click();
   await page.waitForURL(`${ROOT}/performance`);
   await expect(page.getByRole("heading", { level: 1, name: "Built to stay fast as your company grows" })).toBeVisible();
-  // site made true of Freewheel (dea3f40): no chart until Freewheel's benchmarks run; the table shows, numbers [measured].
-  await expect(page.getByRole("img", { name: "Median time for each everyday action at 10,000 and 100,000 records" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Everyday actions, at 10,000 and 100,000 records" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "Open your team's candidates" })).toBeVisible();
-  await expect(page.getByRole("row", { name: /Open your team's candidates/ }).getByRole("cell", { name: "[measured]" })).toHaveCount(3);
+  // Measured on one sheet of 10 million rows: each action's time for a manager and for someone who sees their own.
+  await expect(page.getByRole("heading", { name: "Everyday actions, on 10 million rows" })).toBeVisible();
+  await expect(page.getByRole("columnheader")).toHaveText(["Action", "Sees every row", "Sees only their own"]);
+  const open = page.getByRole("row", { name: /^Open the table: the first 100 rows/ });
+  await expect(open.getByRole("cell", { name: /^\d+(\.\d+)? ms$/ })).toHaveCount(2);
   await expect(page.getByText("How we measured.")).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: shot("performance-site.png"), fullPage: true });
@@ -88,11 +87,11 @@ test("a company's address doesn't show the site's pages", async ({ page }) => {
 // and the punchier home kept off the menus and out of search engines.
 test("the home page shows the apps Bike builds, and its sections link to the pages that say more", async ({ page }) => {
   await page.goto(ROOT);
-  // The dark home page chosen Dec 6 (F17), word for word: its heading, and the Build section in place of the old
-  // app gallery, whose apps are on the Apps page.
-  await expect(page.getByRole("heading", { level: 1, name: "The ERP built for AI to run, and for you to control" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /^Say how you work\. Bike builds the apps/ })).toBeVisible();
-  for (const href of ["/security", "/pricing", "/features#mcp"]) await expect(page.locator(`a[href="${href}"]`).first()).toBeVisible();
+  // Its heading, the apps section, and its sections' links onward (home-words.txt).
+  await expect(page.getByRole("heading", { level: 1, name: "The first ERP built for AI to run. And for you to control." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Every app your company runs on, built your way/ })).toBeVisible();
+  for (const href of ["/minimum-ai", "/product/agents", "/product/build-from-documents", "/features", "/product/customize", "/product/accounts", "/why-bike", "/security", "/open-source"])
+    await expect(page.locator(`a[href="${href}"]:not(header a):not(footer a)`).first(), href).toBeVisible();
   await page.goto(`${ROOT}/apps`);
   for (const app of ["CRM", "Expenses", "Recruitment", "Purchasing", "Helpdesk"]) await expect(page.getByRole("listitem").filter({ hasText: new RegExp(`^${app}$`) }).first()).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: /^Accounting$/ })).toHaveCount(0);
@@ -120,12 +119,12 @@ test("/llms.txt says what Bike is, in plain text, with its pages", async ({ requ
   expect(text.startsWith("# Bike\n")).toBe(true);
   expect(text).toContain("[How it works](https://bikeapp.si/how-it-works)");
   expect(text).toContain("Not yet: payroll, stock and its valuation, filing GST returns and e-invoices");
-  // site made true of Freewheel (dea3f40): Accounts for India, the USA and everywhere; the open Bike after launch.
   expect(text).toContain("Accounts, for companies in India, the USA and everywhere else (beta)");
   expect(text).toContain("[Docs](https://bikeapp.si/docs)");
-  expect(text).toContain("The open-source Bike (Apache-2.0), which a company runs on its own server for free, comes after launch.");
-  expect(text).not.toContain("https://github.com/BikeApp-si/bikeapp");
-  expect(text).not.toContain("with on-premise and your own AI model coming");
+  // The open Bike is out (Apache-2.0), with its repo and install guide.
+  expect(text).toContain("The open-source Bike (Apache-2.0), which a company runs on its own server for free, is out: Bike 2.0.0, at https://github.com/BikeApp-si/bikeapp");
+  expect(text).toContain("[Open source](https://bikeapp.si/open-source)");
+  expect(text).not.toContain("comes after launch");
 });
 
 // Not carried over: F17 moved Bike 1's pages to the dark look by name (pricing, the app gallery, how it works, why
@@ -172,9 +171,9 @@ for (const path of ["/", "/home-b", "/why-bike", "/apps", "/how-it-works", "/fea
 }
 
 test("the Apps page: the way there from the home page, schools among its industries, and that Bike is early", async ({ page }) => {
-  // The dark home page has no app gallery (F17); the way to the Apps page is the menu of pages under an inner page.
-  await page.goto(`${ROOT}/pricing`);
-  await page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "Apps" }).click();
+  // The Apps page is App sets under the header's Solutions.
+  await page.goto(ROOT);
+  await fromMenu(page, "App sets", "Solutions");
   await page.waitForURL(`${ROOT}/apps`);
   await expect(page.getByRole("heading", { name: "Schools" })).toBeVisible();
   await expect(page.getByText("Bike is in early development and running a pilot", { exact: false })).toBeVisible();
@@ -182,56 +181,50 @@ test("the Apps page: the way there from the home page, schools among its industr
   await expect(page.getByRole("link", { name: "Features page" })).toHaveAttribute("href", "/features");
 });
 
-// Pricing (Nov 5): a tab for businesses and one for educational institutions; India in rupees and everywhere else in
-// dollars; a 30-day trial; Enterprise with on-premise and your own AI model coming; every plan leading to Start free.
-// Freewheel draws the page on the server, so "Prices for" is two links (the one shown marked current), not radios.
-test("Pricing: Business (Educational institutions hidden for now), India and Everywhere, each plan with Start free", async ({ page }) => {
+// Pricing: per person a month in dollars (since Dec 8 the India prices are gone, and an old ?region= link still
+// opens the page); a 30-day trial; Business and Enterprise each leading to Start free.
+test("Pricing: Business (Educational institutions hidden for now), in dollars, each plan with Start free", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${ROOT}/pricing`);
   const plans = page.getByRole("region", { name: "Plans" });
-  const where = plans.getByRole("navigation", { name: "Prices for" });
   // Educational institutions' tab is hidden for now (Nov 13), and with one audience there are no tabs.
   await expect(plans.getByRole("navigation", { name: "Plans for" })).toHaveCount(0);
   await expect(plans).not.toContainText("Educational institutions");
-  await expect(where.getByRole("link", { name: "India" })).toHaveAttribute("aria-current", "true");
+  await expect(plans.getByRole("navigation", { name: "Prices for" })).toHaveCount(0);
   for (const name of ["Business", "Enterprise"]) await expect(plans.getByRole("heading", { name, exact: true })).toBeVisible();
   await expect(plans.getByRole("heading", { name: "Free trial", exact: true })).toHaveCount(0);
   await expect(plans).toContainText("30 days free");
   await expect(plans).toContainText("1,000 AI credits in the 30-day free trial");
   await expect(plans.getByRole("heading", { name: "On-premise", exact: true })).toHaveCount(0);
-  await expect(plans).toContainText("₹50");
-  await expect(plans).toContainText("per person a month (taxes included)");
+  await expect(plans).toContainText("$1");
+  await expect(plans).toContainText("per person a month (plus taxes)");
+  await expect(plans).not.toContainText("₹");
   await expect(plans).toContainText("Any number of people");
   await expect(plans).toContainText("On your own servers (on-premise), if you choose");
   await expect(plans).toContainText("Your own AI model, if you choose");
-  // Business and Enterprise start free; support for the open Bike (O5b) is Contact us.
+  // Business and Enterprise start free; support for the open Bike is Contact us.
   const starts = plans.getByRole("link", { name: /^Start free/ });
   await expect(starts).toHaveCount(2);
   for (const a of await starts.all()) await expect(a).toHaveAttribute("href", "/signup");
   await page.screenshot({ path: shot("pricing.png") });
   await page.screenshot({ path: shot("pricing-full.png"), fullPage: true });
 
-  await where.getByRole("link", { name: "Everywhere" }).click();
-  await expect(where.getByRole("link", { name: "Everywhere" })).toHaveAttribute("aria-current", "true");
-  await expect(plans).toContainText("$1");
+  await page.goto(`${ROOT}/pricing?region=india`);
   await expect(plans).toContainText("per person a month (plus taxes)");
-  await page.screenshot({ path: shot("pricing-everywhere.png") });
+  await expect(plans).not.toContainText("₹");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: shot("pricing-phone.png"), fullPage: true });
 });
 
-// O5b: the site says Bike is open source: the header's badge and the footer lead to the repo, Pricing offers it free
-// with paid support, and the docs say how to run it. The first fold's pill says what Bike is (Nov 22).
-// Freewheel: the dark header and the home page's footer have only the design's words, with no GitHub stars (plan
-// §9j F17, default 3), and the first fold's pill is the design's "Bike 2 is here"; the open Bike is on Pricing and
-// in the docs.
+// The open Bike (Bike 2.0.0, Apache-2.0): GitHub in the header, the first fold and the footer; Pricing offers it free
+// with paid support; the docs say how to install it.
 test("the open Bike: GitHub in the header and footer, the first fold's pill, Pricing and the docs", async ({ page }) => {
   const REPO = "https://github.com/BikeApp-si/bikeapp";
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${ROOT}/`);
-  await expect(page.getByRole("banner").getByRole("link", { name: /^Bike on GitHub/ })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /Bike 2 is here: rebuilt from zero for people and agents/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Open source · Apache-2.0" })).toHaveCount(0);
+  await expect(page.getByRole("banner").getByRole("link", { name: /^Bike on GitHub/ })).toHaveAttribute("href", REPO);
+  await expect(page.getByRole("link", { name: /^Open source: Bike on GitHub/ })).toHaveAttribute("href", REPO);
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Bike on GitHub" })).toHaveAttribute("href", REPO);
   await page.screenshot({ path: shot("o5b-home.png") });
 
   await page.goto(`${ROOT}/pricing`);
@@ -239,25 +232,16 @@ test("the open Bike: GitHub in the header and footer, the first fold's pill, Pri
   // Open source first in the row, left of the hosted plans; support in its own box under them (Nov 13).
   const cards = plans.getByRole("heading", { level: 2 });
   await expect(cards).toHaveText(["Open source", "Business", "Enterprise", "Support"]);
-  await expect(plans).not.toContainText("for one company");
-  await expect(plans).not.toContainText("a year, for the open Bike");
+  await expect(plans).toContainText("Apache-2.0, Bike 2.0.0");
+  await expect(plans.getByRole("link", { name: "Get it on GitHub" })).toHaveAttribute("href", REPO);
   await expect(plans.getByRole("group", { name: "Support" }).getByRole("link", { name: "Contact us" })).toHaveAttribute("href", "/contact");
   await expect(page.getByRole("columnheader")).toHaveText(["", "Open source", "Business", "Enterprise"]);
-  // site made true of Freewheel (dea3f40): the open Bike comes after launch, so its card leads to Contact us, with no
-  // GitHub link or install guide, and on-premise is coming again.
-  await expect(plans).toContainText("Apache-2.0, coming after launch");
-  await expect(plans.getByRole("link", { name: "Contact us" }).first()).toHaveAttribute("href", "/contact");
-  await expect(plans.locator(`a[href^="${REPO}"]`)).toHaveCount(0);
-  await expect(plans.getByRole("link", { name: "How to install it" })).toHaveCount(0);
-  await expect(plans).toContainText(/Coming\s*On your own servers/);
   await page.screenshot({ path: shot("o5b-pricing.png") });
   await page.screenshot({ path: shot("o5b-pricing-full.png"), fullPage: true });
 
   await page.goto(`${ROOT}/docs/install`);
   await expect(page.getByRole("heading", { level: 1, name: "Install" })).toBeVisible();
-  // site made true of Freewheel (dea3f40): one page saying the open Bike comes after launch, and a way to write to us.
-  await expect(page.getByText(/^The open-source Bike, which runs the same on your own server, comes after launch/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Write to us" })).toBeVisible();
+  await expect(page.getByText(`git clone --branch v2.0.0 ${REPO}.git`)).toBeVisible();
 });
 
 // Not built: the dark header chosen Dec 6 (plan §9j F17) wraps its links on a phone and has no Menu button. No §9j

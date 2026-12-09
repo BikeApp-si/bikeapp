@@ -26,7 +26,8 @@ describe("the root address's files", () => {
     // Every page of the site's map, by group.
     for (const href of ["/product/customize", "/solutions/finance", "/open-source", "/changelog", "/roadmap", "/faq", "/about", "/compare"]) expect(text, href).toContain(`(https://bikeapp.si${href})`);
     expect(text).toContain("## Solutions\n");
-    expect(text).toContain("businesses ₹50 per person a month in India (taxes included) or $1 elsewhere");
+    expect(text).toContain("businesses $1 per person a month;");
+    expect(text).not.toContain("₹");
     expect(text).not.toContain("with on-premise and your own AI model coming");
   });
 

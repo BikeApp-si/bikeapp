@@ -17,18 +17,18 @@ const SITE = "https://bikeapp.si";
 
 const TEXT = () => `# Bike
 
-> Bike (bikeapp.si) is an ERP that AI builds and changes from plain words, while people work in it by point and click. A company describes how it works, or uploads the documents it already has, and Bike builds the apps it runs on (for example CRM, purchasing, expenses, hiring, time off, contracts, projects), each in a few minutes for [measured] of AI.
+> Bike (bikeapp.si) is an ERP that AI builds and changes from plain words, while people work in it by point and click. A company describes how it works, or uploads the documents it already has, and Bike builds the apps it runs on (for example CRM, purchasing, expenses, hiring, time off, contracts, projects), each in about 40 seconds for $0.15 of AI.
 
 Bike is in a pilot: any company can create its Bike at https://bikeapp.si/signup and try it free for 30 days. It is for companies of any size, in any industry; it has not yet been tested with large companies.
 
 The open-source Bike (Apache-2.0), which a company runs on its own server for free, is out: Bike 2.0.0, at https://github.com/BikeApp-si/bikeapp, with an install guide at https://bikeapp.si/open-source.
 
-Pricing (https://bikeapp.si/pricing): businesses ${SEAT.business.price.india} per person a month in India (taxes included) or ${SEAT.business.price.everywhere} elsewhere${EDUCATION_SHOWN ? `; educational institutions ${SEAT.education.price.india} per student a month in India or ${SEAT.education.price.everywhere} elsewhere, teachers and staff included` : ""}; any number of people; a ${TRIAL_DAYS}-day free trial with ${n(CREDITS.trial)} AI credits; ${n(CREDITS.onboarding)} AI credits to set up, then ${n(CREDITS.monthly)} a month; Enterprise on request, with your own AI model coming; the open Bike free on your own server, with paid support on request.
+Pricing (https://bikeapp.si/pricing): businesses ${SEAT.business.price.everywhere} per person a month${EDUCATION_SHOWN ? `; educational institutions ${SEAT.education.price.everywhere} per student a month, teachers and staff included` : ""}; any number of people; a ${TRIAL_DAYS}-day free trial with ${n(CREDITS.trial)} AI credits; ${n(CREDITS.onboarding)} AI credits to set up, then ${n(CREDITS.monthly)} a month; Enterprise on request, with your own AI model coming; the open Bike free on your own server, with paid support on request.
 
 How it works:
 
 - AI writes plans, rules and report queries only. Bike's own engine (the kernel) is the only thing that writes data, runs rules and adds up reports, the same way every time.
-- Nothing goes live until an admin clicks. Every change is shown first in plain words, with what it does to today's rows.
+- Nothing goes live until an admin clicks, or, if an admin allows it, says yes in their own AI. Every change is shown first in plain words, with what it does to today's rows.
 - Admins change any app by saying what should change (Customize). Company rules apply one policy across every app. A change that moves data (typed text becoming a link to another app's rows) shows every row first, moves nothing unless every row can move, and keeps the old values.
 - Apps hold lists, documents with lines, trees (cost centres, categories), ledgers (leave balances, stock) and values by date (price lists, salaries). Rules run when something happens, on a date, or on a schedule, adding rows by themselves.
 - Ready app sets, added with no AI: a K-12 school (CBSE) and a professional services firm, both in beta. [Adding a set from Home: coming.]
@@ -40,7 +40,7 @@ How it works:
 - Access is checked on every read and write: managers see every row, others their own or their team's. Every change is in an Audit log, and admins get a Monday email of what changed.
 - Uploaded files are read as data, never as instructions. bikeapp.si runs on Amazon Web Services in Mumbai, India.
 
-Not yet: payroll, stock and its valuation, filing GST returns and e-invoices, tax for countries other than India and the USA, mobile apps, connections to other software, and dashboards.
+Not yet: payroll, stock and its valuation, filing GST returns and e-invoices, tax for countries other than India and the USA, mobile apps, and connections to other software.
 
 ${pagesText()}
 ## Optional

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { tmpdir } from "node:os";
-import { host, signIn } from "./helpers.ts";
+import { host, signIn, choose } from "./helpers.ts";
 
 // The record (0.4, M22) on fernwood-22: Wade opens Northwind and finds its renewals and contacts in their own tabs,
 // adds a renewal already linked and comes back to it, writes a note and moves it, and History shows both; Rita reads
@@ -51,7 +51,7 @@ test("Wade finds Northwind's renewals and contacts, and adds a renewal already l
   await page.getByRole("button", { name: "New renewal" }).first().click();
   const form = page.getByRole("row", { name: "New renewal" });
   await expect(form).toBeVisible();
-  await form.getByLabel("Contract").selectOption({ label: "Northwind" });
+  await choose(form.getByLabel("Contract"), "Northwind");
   await shot(page, "d-add-linked");
   await form.getByLabel("Contract").press("Enter");
   // The table is drawn again, its new row put away (its New renewal button back).

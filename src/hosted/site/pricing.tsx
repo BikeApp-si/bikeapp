@@ -218,7 +218,7 @@ function Compare({ region, audience, plans }: { region: Region; audience: Audien
     { label: "Your logo on sign-in and emails", values: [true, true, true] },
     { label: "Support", values: ["Paid support, on request", "Email", "Priority"] },
     { label: "Hosted and kept up by us", values: [false, true, true] },
-    { label: "On your own servers (on-premise)", values: ["Coming", false, "Coming"] },
+    { label: "On your own servers (on-premise)", values: [true, false, true] },
     { label: "Your own AI model", values: ["Coming", false, "Coming"] },
     { label: "Sign-in with your own accounts", values: ["Coming", false, "Coming"] },
   ];
