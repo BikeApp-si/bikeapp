@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { host, signIn } from "./helpers.ts";
+import { host, signIn, choose } from "./helpers.ts";
 import { pickLayout } from "./lib/table.ts";
 import { openCustomize } from "./lib/customize.ts";
 
@@ -47,7 +47,7 @@ test("Maya's time-off request being filled in", async ({ page }) => {
   // in the row, so there is no form with a note or "It goes to" to show.
   await page.getByRole("button", { name: "Request time off" }).first().click();
   const form = page.getByRole("row", { name: "New request" });
-  await form.getByLabel("Type").selectOption({ label: "Vacation" });
+  await choose(form.getByLabel("Type"), "Vacation");
   await form.getByLabel("From").fill("Dec 21, 2026");
   await form.getByLabel("To").fill("Dec 23, 2026");
   await page.screenshot({ path: hd("form") });

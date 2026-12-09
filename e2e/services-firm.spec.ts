@@ -1,6 +1,6 @@
 import { tmpdir } from "node:os";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { host, signIn } from "./helpers.ts";
+import { host, signIn, choose } from "./helpers.ts";
 
 // G4 · The professional services set's main days, on firm-g4: Kestrel Partners added the set on Jan 5 (seed/services-firm.ts).
 // Jan (consultant) logs time and sends it to Marko, his manager, and sees only his own time. Marko approves Jan's last
@@ -29,7 +29,7 @@ async function cell(page: Page, table: string, name: string, column: string) {
 // Freewheel: a new row is added in the table, its questions asked in the row and Enter adding it (plan §9j F9, decided
 // default 5), so the form is the new row and a choice or link is a select in its cell.
 async function pick(_page: Page, form: Locator, column: string, option: string) {
-  await form.getByLabel(column, { exact: true }).selectOption({ label: option });
+  await choose(form.getByLabel(column, { exact: true }), option);
 }
 // Freewheel: the record is a side panel named by the row (not a dialog); its moves are the steps' buttons under the
 // title ("Submit", "Approve"), made at once, and the step reads beside the title.

@@ -137,7 +137,7 @@ export const ABOUT: Topic = {
       title: "AI proposes,",
       second: "Bike checks",
       cards: [
-        ["Nothing live until a person clicks", "Build all, Apply, and an agent’s big change wait for someone who may say yes."],
+        ["Nothing live until a person clicks", "Build all, Apply, and an agent’s big change wait for someone who may say yes: a click in Bike, or, if an admin allows it, their yes in their own AI."],
         ["Documents are data", "Uploads, email replies and what agents send are read, never followed as instructions."],
         ["One door, same result", "Every change goes through one kernel: checked, applied, rules run, recorded."],
         ["Everyone sees only their part", "Checked by Bike and by the database, for people, the AI and agents alike."],

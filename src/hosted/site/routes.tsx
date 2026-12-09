@@ -12,6 +12,7 @@ import { HomePage } from "./home.tsx";
 import { howItWorksRoutes } from "./how-it-works.tsx";
 import { legalRoutes } from "./legal.tsx";
 import { metaRoutes } from "./meta.tsx";
+import { minimumAiRoutes } from "./minimum-ai.tsx";
 import { performanceRoutes } from "./performance.tsx";
 import { pricingRoutes } from "./pricing.tsx";
 import { securityRoutes } from "./security.tsx";
@@ -76,6 +77,7 @@ const pages: RouteDef[] = [
   ...whyBikeRoutes,
   ...featuresRoutes,
   ...performanceRoutes,
+  ...minimumAiRoutes,
   ...topicRoutes,
   ...resourceRoutes,
   ...videosRoutes,

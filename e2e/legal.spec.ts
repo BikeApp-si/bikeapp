@@ -7,16 +7,13 @@ const shot = (name: string) => test.info().outputPath(name);
 // card, a workspace's too, always to the root's pages.
 test("Terms and Privacy, from the landing page and from a workspace's sign in", async ({ page }) => {
   await page.goto(ROOT);
-  // The dark home page's footer has only its own words, its links staying on the page (plan §9j F17, default 3):
-  // Privacy and Terms are in the inner pages' extra footer row, so the walk starts from the home page's way to the
-  // Security page.
-  await page.getByRole("link", { name: "All twelve on the Security page →" }).click();
+  // The home page's safety section leads to Security; Privacy and Terms are in every page's footer.
+  await page.getByRole("link", { name: "How Bike keeps your data safe →" }).click();
   await page.waitForURL(`${ROOT}/security`);
   await page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }).click();
   await page.waitForURL(`${ROOT}/privacy`);
   await expect(page.getByRole("heading", { level: 1, name: "Privacy" })).toBeVisible();
-  // site made true of Freewheel (dea3f40): Privacy rewritten on December 7.
-  await expect(page.getByText("Last updated December 7, 2026")).toBeVisible();
+  await expect(page.getByText("Last updated December 8, 2026")).toBeVisible();
   await expect(page.getByRole("heading", { name: "AI" })).toBeVisible();
   await page.screenshot({ path: shot("privacy.png"), fullPage: true });
 
@@ -26,8 +23,7 @@ test("Terms and Privacy, from the landing page and from a workspace's sign in", 
   await expect(page.getByRole("heading", { name: "Bike is in a pilot" })).toBeVisible();
   await page.screenshot({ path: shot("terms.png"), fullPage: true });
 
-  // The footer has Security twice (Trust's column and the row of pages); both go to the page.
-  await page.getByRole("contentinfo").getByRole("link", { name: "Security" }).first().click();
+  await page.getByRole("contentinfo").getByRole("link", { name: "Security" }).click();
   await page.waitForURL(`${ROOT}/security`);
   await expect(page.getByRole("heading", { level: 1, name: "Security" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "What we don’t have yet" })).toBeVisible();

@@ -5,33 +5,32 @@ const shot = (name: string) => test.info().outputPath(name);
 
 // The root address: what Bike is, Start free to sign up, Log in for
 // everyone else. Its screenshots load through the host routing. Workspaces don't show it.
-// Freewheel's home page is the dark one chosen Dec 6, word for word (plan §9j F17): its words are checked here.
+// Its words are pinned in src/hosted/site/home-words.txt.
 test("the landing page on the root, and its ways in", async ({ page }) => {
   await page.goto(ROOT);
-  await expect(page.getByRole("heading", { level: 1, name: "The ERP built for AI to run, and for you to control" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /^Fast because it does less work\./ })).toBeVisible();
-  await expect(page.getByText("AI does the busywork, you make the calls", { exact: false }).first()).toBeVisible();
-  // Start free: the header's and the closing one go down to the email box (#start) or to sign-up; the hero's is the
-  // email box's button, which takes the email to sign-up.
+  await expect(page.getByRole("heading", { level: 1, name: "The first ERP built for AI to run. And for you to control." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Built to keep your AI bill small" })).toBeVisible();
+  await expect(page.getByText("AI does the busywork, from Bike or from Claude", { exact: false }).first()).toBeVisible();
+  // Every Start free goes to sign-up.
   const start = page.getByRole("link", { name: /^Start free/ });
   await expect(start.first()).toBeVisible();
-  for (const a of await start.all()) await expect(a).toHaveAttribute("href", /^(\/signup|#start)$/);
+  for (const a of await start.all()) await expect(a).toHaveAttribute("href", "/signup");
   await expect(page.getByRole("link", { name: /Request access/ })).toHaveCount(0);
-  await page.getByLabel("Work email").first().fill("rosa@parkside.test");
-  await page.getByRole("button", { name: "Start free" }).first().click();
-  await page.waitForURL(`${ROOT}/signup?email=rosa%40parkside.test`);
-  await expect(page.getByLabel("Work email")).toHaveValue("rosa@parkside.test");
+  // The hero's Start free (the header's is first).
+  await start.nth(1).click();
+  await page.waitForURL(`${ROOT}/signup`);
+  await expect(page.getByLabel("Work email")).toBeVisible();
   await page.goto(ROOT);
-  // The pictures (the design draws its windows; none are loaded).
-  for (const img of await page.locator("img").all()) {
+  // The pictures shown (the other ways' tabs are hidden until picked; the zoom box has none until opened).
+  for (const img of await page.locator("img:not(dialog img)").all()) {
+    if (!(await img.isVisible())) continue;
     await img.scrollIntoViewIfNeeded();
     await expect.poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   }
   // From the top, so the sticky header is drawn where it sits.
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: shot("landing.png"), fullPage: true });
-  // The dark header says "Sign in" (the design's words, F17).
-  await page.getByRole("link", { name: "Sign in" }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Log in" }).click();
   await page.waitForURL(`${ROOT}/login`);
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   // A workspace's address doesn't show it.

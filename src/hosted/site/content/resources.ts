@@ -109,7 +109,7 @@ export const FAQ: { group: string; items: [string, string][] }[] = [
       ["What is Bike?", "An ERP that AI builds and changes from plain words, while people work in it by point and click. You describe how your company works, or upload the documents you already have, and Bike builds the apps you run on."],
       ["Who is it for?", "Companies of any kind that have outgrown spreadsheets but don’t want an ERP project: teams in finance, operations, people and sales, professional services firms, and schools. It hasn’t yet been tested with large companies."],
       ["Do I need to know how to code?", "No. Admins build and change apps in words, and everyone else works in forms, tables and boards."],
-      ["What does “AI proposes, Bike checks” mean?", "The AI only ever writes proposals: plans, rules, report questions. Bike’s own engine checks each one against your apps and access, and nothing is live until a person clicks. The AI never writes to your data, runs a rule or works out a number."],
+      ["What does “AI proposes, Bike checks” mean?", "The AI only ever writes proposals: plans, rules, report questions. Bike’s own engine checks each one against your apps and access, and nothing is live until a person clicks (or, if an admin allows it, says yes in their own AI). The AI never writes to your data, runs a rule or works out a number."],
     ],
   },
   {

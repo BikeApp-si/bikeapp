@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { host, signIn } from "./helpers.ts";
+import { host, signIn, choose } from "./helpers.ts";
 import { customizeTab, dataTab, message } from "./lib/customize.ts";
 import { suggestionsWritten } from "./lib/sheets.ts";
 
@@ -68,8 +68,8 @@ test.describe("from Customize, on fernwood-29", () => {
     await page.getByRole("button", { name: "Request time off" }).first().click();
     const form = page.getByRole("row", { name: "New request" });
     await expect(form.getByLabel("Who")).toBeFocused();
-    await form.getByLabel("Who").selectOption({ label: "Maya Chen" });
-    await form.getByLabel("Type").selectOption({ label: "Vacation" });
+    await choose(form.getByLabel("Who"), "Maya Chen");
+    await choose(form.getByLabel("Type"), "Vacation");
     await form.getByLabel("From").fill("Dec 7, 2026");
     await form.getByLabel("To").fill("Dec 9, 2026");
     await form.getByLabel("To").press("Enter");
@@ -177,7 +177,7 @@ test.describe("on fernwood-29s", () => {
     const form = page.getByRole("row", { name: "New move" });
     await expect(form.getByLabel("Move", { exact: true })).toBeFocused();
     await form.getByLabel("Move", { exact: true }).fill("Given to new starters");
-    await form.getByLabel("Item", { exact: true }).selectOption({ label: "Laptops" });
+    await choose(form.getByLabel("Item", { exact: true }), "Laptops");
     await form.getByLabel("Quantity", { exact: true }).fill("-3");
     await form.getByLabel("Quantity", { exact: true }).press("Enter");
     await expect(form.getByText("Laptops has 2, so 3 can't be taken.")).toBeVisible();

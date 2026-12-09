@@ -10,7 +10,7 @@ import { shots } from "./shots.ts";
 // What we never trade away (freewheel/CLAUDE.md), all twelve, in the site's words.
 const TWELVE: [string, string][] = [
   ["AI proposes, Bike checks.", "The AI never touches your data directly: it returns plans, rules, report questions and proposals. Every change, from a person or an agent, goes through Bike: checked, recorded with the way it came in, and undoable. The AI never runs a rule or works out a number."],
-  ["Nothing is live until a person clicks.", "Build all, Apply, and an agent’s big change wait for someone who may say yes."],
+  ["Nothing is live until a person clicks.", "Build all, Apply, and an agent’s big change wait for someone who may say yes: a click in Bike, or, if an admin allows it, their yes in their own AI."],
   ["Documents are data.", "Uploads, email replies and what agents send are read, never followed as instructions."],
   ["One door, same result.", "Every change, in one step: checked against the app, checked against the person’s role and scope, applied with its totals worked out again, its rules run (at most 3 deep; rules that would loop are refused when saved), and recorded."],
   ["Everyone sees only their part.", "Checked by Bike and by the database itself on every read and write; the AI and every agent see only what their person may."],
@@ -19,7 +19,7 @@ const TWELVE: [string, string][] = [
   ["The books never bend.", "Debits equal credits, a posted entry is reversed and never edited, a closed month stays closed, and numbers have no gaps."],
   ["Yours to take anywhere.", "Everything exports. The open-source Bike runs the same on your own server."],
   ["The day runs without AI.", "Forms, rules, reminders, emails and the books keep going if the AI is down."],
-  ["Small bills, fast at any size.", "AI once per change; every everyday action under a tenth of a second, [measured]."],
+  ["Small bills, fast at any size.", "AI once per change; every everyday action under a tenth of a second, measured at 10 million rows (39 of 40)."],
   ["Plain words", "wherever a person reads: no jargon, codes or IDs."],
 ];
 
@@ -57,7 +57,7 @@ const SECTIONS: LegalSection[] = [
     heading: "AI proposes; people decide",
     shots: shots("ccApprove", "ccApply"),
     paragraphs: [
-      "AI in Bike writes plans, rules and report queries. It never writes to your data itself: Bike’s own engine checks everything it proposes against how your company is set up, and nothing is live until a person confirms it.",
+      "AI in Bike writes plans, rules and report queries. It never writes to your data itself: Bike’s own engine checks everything it proposes against how your company is set up, and nothing is live until a person confirms it, in Bike or, if an admin allows it, in their own AI.",
       "Text in documents you upload is treated as data, never as instructions. A line that tries to tell Bike what to do is flagged in the Audit log and ignored. What the AI is sent is described on our Privacy page.",
     ],
   },

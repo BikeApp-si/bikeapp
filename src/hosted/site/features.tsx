@@ -221,7 +221,7 @@ export function FeaturesPage() {
         </Band>
 
         <p style={`margin:40px auto 0;max-width:760px;padding:0 24px 80px;text-align:center;font-size:16px;color:${SOFT}`}>
-          Speed at 100,000 records: [measured].{" "}
+          Speed at 10 million rows: 39 of 40 everyday actions under 100 ms.{" "}
           <a href="/performance" style="font-weight:600">
             See the numbers
           </a>

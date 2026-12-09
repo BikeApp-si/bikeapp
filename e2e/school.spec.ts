@@ -1,6 +1,6 @@
 import { tmpdir } from "node:os";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { host, signIn } from "./helpers.ts";
+import { host, signIn, choose } from "./helpers.ts";
 
 // G3 · The CBSE school set's main days, on school-g3: Greenfield Public School added the set on April 1 (seed/school.ts).
 // Rahul (office) admits Aarav, who joins Students without a section yet and gets a fee card charged for the year. Sunita
@@ -33,7 +33,7 @@ async function cell(page: Page, table: string, name: string, column: string) {
 // Freewheel: a new row is added in the table, its questions asked in the row and Enter adding it (plan §9j F9, decided
 // default 5), so the form is the new row and a choice or link is a select in its cell.
 async function pick(_page: Page, form: Locator, column: string, option: string) {
-  await form.getByLabel(column, { exact: true }).selectOption({ label: option });
+  await choose(form.getByLabel(column, { exact: true }), option);
 }
 const newRow = (page: Page, one: string) => page.getByRole("row", { name: `New ${one}` });
 

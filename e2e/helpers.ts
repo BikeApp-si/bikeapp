@@ -1,6 +1,6 @@
 // What the flows share: addresses, the outbox (the codes and emails the service sent), and signing in and up as
 // Bike 1's flows do (tests/e2e/helpers.ts), so a ported flow reads the same.
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { E2E_DATABASE_URL, E2E_MAIL_PORT, E2E_ROOT_HOST } from "./env.ts";
 
@@ -90,4 +90,10 @@ export async function signUp(page: Page, who: { name: string; email: string; com
   }).toPass({ timeout: 15_000 });
   await page.getByRole("button", { name: "Continue" }).click();
   await page.waitForURL(host(who.sub, "/setup"));
+}
+
+// A choice on a form: a few options show as pills (a radio group), more as a list (G5). Picks either way.
+export async function choose(field: Locator, option: string) {
+  if ((await field.getAttribute("role")) === "radiogroup") await field.getByRole("radio", { name: option, exact: true }).click();
+  else await field.selectOption({ label: option });
 }

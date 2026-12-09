@@ -135,7 +135,7 @@ export function WhyBikePage() {
               </span>
               <h2 style={`${H2};margin-top:12px`}>Change it the day you need to</h2>
               <p style={LEAD}>
-                Say what should change: “Expenses over $5,000 also need Lena’s approval.” Bike shows the change, what it does to today’s records, and how it will read, and nothing is live until you click Apply. Your work keeps running while you change it.
+                Say what should change: “Expenses over $5,000 also need Lena’s approval.” Bike shows the change, what it does to today’s records, and how it will read, and nothing is live until you click Apply, or, if you allow it, say yes in your own AI. Your work keeps running while you change it.
               </p>
             </div>
             <div style="max-width:1040px;margin:40px auto 0;text-align:left">

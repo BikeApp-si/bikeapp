@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { ROOT, signIn } from "./helpers.ts";
+import { docPages, GROUPS } from "../src/hosted/docs/pages.ts";
 
 // bikeapp.si/docs (E1, approved as mocked: tmp/screens/e1-a…c): pages in groups, written from the Bike guide, under
 // the site's own menu; Next walks them all; on a phone the list folds into one line; Bike's sidebar links out to them.
@@ -10,11 +11,11 @@ const shot = (name: string) => test.info().outputPath(name);
 test("Docs from the site's menu opens the first page; Next walks every page to the last", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(ROOT);
-  // The dark home page (plan §9j F17, decided Dec 6) has Docs in its footer, not in the header's menu.
+  // Docs is in every page's footer.
   await page.getByRole("contentinfo").getByRole("link", { name: "Docs" }).click();
   await page.waitForURL(`${ROOT}/docs/what-bike-is`);
   await expect(page.getByRole("heading", { level: 1, name: "What Bike is" })).toBeVisible();
-  for (const g of ["Getting started", "Working in Bike", "Building and changing apps", "Run Bike yourself", "Reference"]) await expect(docs(page).getByText(g, { exact: true })).toBeVisible();
+  for (const g of GROUPS) await expect(docs(page).locator("p").getByText(g, { exact: true })).toBeVisible();
   const titles: string[] = [];
   for (;;) {
     const title = (await page.getByRole("heading", { level: 1 }).textContent())!;
@@ -25,9 +26,8 @@ test("Docs from the site's menu opens the first page; Next walks every page to t
     await next.click();
     await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(title);
   }
-  // 22 from the Bike guide and 1 on running Bike yourself (O5b): site made true of Freewheel (dea3f40), the open
-  // Bike's update, back-up and AI guides come back with its first release.
-  expect(titles).toHaveLength(23);
+  // Every page the docs are written from, in order.
+  expect(titles).toEqual(docPages().map((p) => p.title));
   expect(titles.at(-1)).toBe("Not in Bike yet");
   await expect(page.getByText(/^Payroll, stock and its valuation/)).toBeVisible();
 });
