@@ -58,17 +58,17 @@ test("each capability's icon keeps its colour, on white with a top bar on every 
   await sidebar.getByRole("link", { name: "Customer contracts" }).click();
   await expect(page.getByText(/Count 12$/)).toBeVisible();
   await topBar(page, "Customer contracts");
-  // The top bar is the capability's header: its icon in its colour, no breadcrumb, Data quiet.
-  // Freewheel has no Help or ⋯ in an app's top bar yet (no §9j line); Data and Customize are links in a segmented
-  // control (src/web/pages/customize.tsx), the one showing marked as the current page.
+  // The top bar is the capability's header: its icon in its colour, no breadcrumb, Data quiet, ⋯ for admins.
+  // Freewheel has no Help yet: it opens an app's tutorial, which comes with G6. Data and Customize are links in a
+  // segmented control (src/web/pages/customize.tsx), the one showing marked as the current page.
+  await expect(page.getByRole("button", { name: "More", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 }).locator("..").locator("svg").first()).toHaveAttribute("stroke", "#0D9488");
   await expect(page.getByText("owned by Wade Wilson")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Data", exact: true })).toHaveCSS("color", "rgb(15, 23, 43)");
   // Every table control on one line at this width (T1: the New button is in the top bar), Filter with no border.
-  // Freewheel: no Add a sheet yet (no §9j line), and no Sort word: sort stays on the column headers (plan §9j F10,
-  // decided default 3).
-  const tops = await Promise.all([page.getByRole("button", { name: "Views" }), page.getByRole("link", { name: /^Renewals/ }), page.getByRole("button", { name: "Filter" }), page.getByRole("button", { name: "Options" })].map(async (l) => { const b = (await l.boundingBox())!; return b.y + b.height / 2; }));
+  // Freewheel: no Sort word: sort stays on the column headers (plan §9j F10, decided default 3).
+  const tops = await Promise.all([page.getByRole("button", { name: "Views" }), page.getByRole("link", { name: /^Renewals/ }), page.getByRole("link", { name: "Add a sheet" }), page.getByRole("button", { name: "Filter" }), page.getByRole("button", { name: "Options" })].map(async (l) => { const b = (await l.boundingBox())!; return b.y + b.height / 2; }));
   for (const t of tops) expect(Math.abs(t - tops[0]!)).toBeLessThanOrEqual(1);
   await expect(page.getByRole("button", { name: "Filter" })).toHaveCSS("border-top-width", "0px");
   await page.getByRole("button", { name: "Filter" }).hover();

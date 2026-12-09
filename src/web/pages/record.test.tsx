@@ -93,7 +93,7 @@ describe("a row in the side panel", () => {
     expect(form.html).toContain('name="v.customer"');
     expect(form.html).toContain("Save");
     const refused = await wadeB.part(address, `/a/contracts/save?sheet=contracts&row=${northwind}`, { "v.customer": "", "v.value": "40,000" });
-    expect(refused.html).toContain("Customer is required.");
+    expect(refused.html).toContain("Customer is needed.");
     expect(refused.html).toContain('value="40,000"');
     const saved = await wadeB.part(address, `/a/contracts/save?sheet=contracts&row=${northwind}`, { "v.customer": "Northwind Ltd", "v.value": "40,000" });
     expect(saved.html).toContain("Saved Northwind");

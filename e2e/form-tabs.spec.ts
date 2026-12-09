@@ -39,8 +39,8 @@ test("a contract from two questions, its dates filled in later in place", async 
 
   const panel = recordPanel(page, "Wavelength");
   await expect(panel).toBeVisible();
-  // Freewheel: the record's own buttons, Details and History, then the related sheets with their counts.
-  await expect(panel.getByRole("navigation", { name: "Record" }).getByRole("button")).toHaveText(["Details", "History", /^Renewals ?\d+$/, /^Contacts ?\d+$/]);
+  // Freewheel: Details, the related sheets with their counts, then History (decided Dec 9).
+  await expect(panel.getByRole("navigation", { name: "Record" }).getByRole("button")).toHaveText(["Details", /^Renewals ?\d+$/, /^Contacts ?\d+$/, "History"]);
   await shot(page, "b-record-tabs");
 
   // A refused value keeps the input open with its reason; Esc puts it back. Freewheel: the value is changed from
@@ -61,8 +61,8 @@ test("a contract from two questions, its dates filled in later in place", async 
   await expect(panel.getByText("$16,000")).toBeVisible();
   await expect(panel.getByLabel("Value a year", { exact: true })).toHaveCount(0);
 
-  // The Dates section: Start is empty, filled in place. Freewheel: a section folds as a details element.
-  await expect(panel.locator("details", { has: page.getByText("Dates", { exact: true }) })).toHaveAttribute("open", "");
+  // The Dates section: Start is empty, filled in place. Freewheel: a section folds by its heading's button (G5).
+  await expect(panel.getByRole("button", { name: "Dates", exact: true })).toHaveAttribute("aria-expanded", "true");
   await panel.getByRole("button", { name: "Change Start", exact: true }).click();
   await expect(panel.getByLabel("Start", { exact: true })).toBeFocused();
   await page.keyboard.type("Dec 1, 2026");

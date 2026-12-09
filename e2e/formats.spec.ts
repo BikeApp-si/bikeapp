@@ -21,9 +21,9 @@ test("Settings shows the company's website, address, currency, numbers, dates an
   await signIn(page, SUB, "wade@fernwood.dev");
   await page.goto(host(SUB, "/settings"));
   // One tab for each group (Dec 6). Freewheel: the tabs are links in the top bar, the open one marked as the page;
-  // there is no Practice tab (the practice copy is deferred, plan §9j F18), and AI is every company's (F16).
+  // Practice is there on bikeapp.si (G6), and AI is every company's (F16).
   const tabs = page.getByRole("main").getByRole("navigation").getByRole("link");
-  await expect(tabs).toHaveText(["Company", "Money and dates", "Admins", "MCP", "AI"]);
+  await expect(tabs).toHaveText(["Company", "Money and dates", "Admins", "Practice", "MCP", "AI"]);
   await expect(tabs.filter({ hasText: "Company" })).toHaveAttribute("aria-current", "page");
   // Freewheel's choices are the browser's own lists (selects); the picked one is checked.
   const picked = (label: string) => page.getByLabel(label, { exact: true }).locator("option:checked");

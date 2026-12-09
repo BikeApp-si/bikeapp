@@ -34,7 +34,7 @@ test("Wade adds a renewal for each of three contracts, after seeing why Contacts
 
   // Contacts links to Contracts too, and comes first by name; it needs a Name for each.
   await expect(dialog.getByRole("button", { name: "Add to" })).toContainText("Contacts · Customer contracts");
-  await expect(dialog.getByLabel("Can't be added")).toContainText("Name is required.");
+  await expect(dialog.getByLabel("Can't be added")).toContainText("Name is needed.");
   await expect(dialog.getByRole("button", { name: "Add 3 contacts" })).toBeDisabled();
 
   await dialog.getByRole("button", { name: "Add to" }).click();

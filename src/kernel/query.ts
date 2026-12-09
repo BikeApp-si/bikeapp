@@ -7,6 +7,7 @@ import { workedOut } from "../expr/worked-out.ts";
 import { q } from "../tables/ddl.ts";
 import { tableName } from "../tables/compile.ts";
 import { rolesOf } from "./access.ts";
+import { asThePerson } from "./asking.ts";
 import { linkTarget, type Call } from "./call.ts";
 import { KernelError } from "./company.ts";
 import { sheetOf, tableOf, teamOf, type LoadedApp } from "./setup.ts";
@@ -16,7 +17,7 @@ export type Filter =
   | { column: string; op: "contains"; text: string } // text
   | { column: string; op: "between"; from?: number | string | null; to?: number | string | null }; // number, money, date
 export type Sort = { column: string; dir: "asc" | "desc" };
-export type GroupBy = { column: string; by?: "month" };
+export type GroupBy = { column: string; by?: "month" | "team" };
 
 // The parameters of one statement, numbered as they are added.
 export class Params {
@@ -30,6 +31,7 @@ export class Params {
 const NUMERIC = new Set(["number", "money", "percent", "days"]);
 const TEXT = new Set(["text", "long_text", "email", "phone", "url"]);
 const PICKED = new Set(["step", "choice", "person", "link"]);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // A computed column that isn't kept in the table (it uses today, or reads other rows) is worked out when read, so
 // the database can't filter or sort by it.
@@ -99,7 +101,12 @@ export function filterSql(sheet: Sheet, filters: Filter[], p: Params): string | 
     if (f.op === "in") {
       if (!PICKED.has(c.type)) throw new KernelError(`${c.name} isn't picked from a list.`);
       if (!f.values.length) return "false";
-      return `${col(c)}::text = any(${p.add(f.values)}::text[])`;
+      // A person or a linked row is compared as itself, so its index is used; what isn't an id matches nothing.
+      if (c.type === "person" || c.type === "link") {
+        const ids = f.values.filter((v) => UUID.test(v));
+        return ids.length ? `${col(c)} = any(${p.add(ids)}::uuid[])` : "false";
+      }
+      return `${col(c)} = any(${p.add(f.values)}::text[])`;
     }
     if (f.op === "contains") {
       if (!TEXT.has(c.type)) throw new KernelError(`${c.name} isn't text.`);
@@ -107,10 +114,17 @@ export function filterSql(sheet: Sheet, filters: Filter[], p: Params): string | 
     }
     const num = isNumeric(c) || c.type === "money_range";
     if (!num && !isDate(c)) throw new KernelError(`${c.name} isn't a number or a date.`);
-    const cast = num ? "::numeric" : "::date";
+    // Compared as the column's own type, so its index is used: whole cents and days as whole numbers (a bound between
+    // two of them moved in to the next, which matches the same rows).
+    const whole = c.type === "money" || c.type === "money_range" || c.type === "days" || (c.type === "computed" && (c.result === "money" || c.result === "days"));
+    const bound = (v: number | string, round: (x: number) => number) => {
+      if (!num) return `${p.add(v)}::date`;
+      const n = Number(v);
+      return whole && Number.isFinite(n) ? `${p.add(round(n))}::bigint` : `${p.add(v)}::numeric`;
+    };
     const ends = [
-      f.from !== undefined && f.from !== null ? `${col(c)} >= ${p.add(f.from)}${cast}` : null,
-      f.to !== undefined && f.to !== null ? `${col(c)} <= ${p.add(f.to)}${cast}` : null,
+      f.from !== undefined && f.from !== null ? `${col(c)} >= ${bound(f.from, Math.ceil)}` : null,
+      f.to !== undefined && f.to !== null ? `${col(c)} <= ${bound(f.to, Math.floor)}` : null,
     ].filter((x): x is string => !!x);
     return ends.length ? ends.join(" and ") : "true";
   });
@@ -126,26 +140,61 @@ function titleColumnOf(call: Call, app: LoadedApp, c: Column): { table: string; 
 }
 
 // Search within a sheet: a row matches when any of its text columns contains the words, or the name of its person,
-// choice, step or linked row does. Case-insensitive, % and _ taken as themselves.
-export function searchSql(call: Call, app: LoadedApp, sheet: Sheet, text: string, p: Params): string | null {
+// choice, step or linked row does. Case-insensitive, % and _ taken as themselves. Each part can be read from an index
+// (a text column's trigram index; the people and linked rows whose names match, then this sheet's index on the
+// column), so a search over millions of rows reads only the ones that match (G4).
+export async function searchSql(call: Call, app: LoadedApp, sheet: Sheet, text: string, p: Params): Promise<string | null> {
   const s = text.trim();
   if (!s) return null;
-  const like = p.add(`%${escapeLike(s)}%`);
+  let at: string | null = null;
+  const like = () => (at ??= p.add(`%${escapeLike(s)}%`));
   const low = s.toLowerCase();
-  const people = `${q(call.setup.schema)}.people`;
   const parts: string[] = [];
+  // The people and linked rows whose names match are found first and given as a list, so Postgres knows how few
+  // there are and reads this sheet's rows for them from its index.
+  const people = [...call.setup.people].filter(([, x]) => x.name.toLowerCase().includes(low)).map(([id]) => id);
+  const texts = sheet.columns.filter((c) => TEXT.has(c.type));
+  const found = await textMatches(call, app, sheet, texts, s);
+  if (found) {
+    if (found.length) parts.push(`r.__id = any(${p.add(found)}::uuid[])`);
+  } else for (const c of texts) parts.push(`${col(c)} ilike ${like()}`);
   for (const c of sheet.columns) {
-    if (TEXT.has(c.type)) parts.push(`${col(c)} ilike ${like}`);
-    else if (c.type === "person") parts.push(`exists (select 1 from ${people} pp where pp.id = ${col(c)} and pp.name ilike ${like})`);
-    else if (c.type === "choice" || c.type === "step") {
+    if (c.type === "person") {
+      if (people.length) parts.push(`${col(c)} = any(${p.add(people)}::uuid[])`);
+    } else if (c.type === "choice" || c.type === "step") {
       const ids = (c.type === "step" ? (sheet.steps ?? []) : (c.options ?? [])).filter((o) => o.name.toLowerCase().includes(low)).map((o) => o.id);
       if (ids.length) parts.push(`${col(c)} = any(${p.add(ids)}::text[])`);
     } else if (c.type === "link") {
       const t = titleColumnOf(call, app, c);
-      if (t) parts.push(`exists (select 1 from ${t.table} l where l.__id = ${col(c)} and l.${t.column} ilike ${like})`);
+      if (!t) continue;
+      const found = await asThePerson(call, () => call.tx.unsafe<{ id: string }[]>(`select l.__id::text as id from ${t.table} l where l.${t.column} ilike $1 limit 10001`, [`%${escapeLike(s)}%`]));
+      if (found.length > 10_000) parts.push(`${col(c)} = any((select coalesce(array_agg(l.__id), '{}') from ${t.table} l where l.${t.column} ilike ${like()})::uuid[])`);
+      else if (found.length) parts.push(`${col(c)} = any(${p.add(found.map((x) => x.id))}::uuid[])`);
     }
   }
   return parts.length ? `(${parts.join(" or ")})` : "false";
+}
+
+// The rows whose text columns contain the words, by id, read from the trigram indexes past row security
+// (tables/security.ts fw_search); null when they are many, and the words are read in each row instead, which is quick
+// then (a page of matches is found early).
+const FEW = 10_000;
+export async function textMatches(call: Call, app: LoadedApp, sheet: Sheet, columns: Column[], text: string): Promise<string[] | null> {
+  if (!columns.length) return [];
+  const pattern = `%${escapeLike(text.trim())}%`;
+  // On a big table, a sample of its pages says first whether the words are common, so a common word isn't looked up
+  // row by row in the index.
+  const table = `${q(call.setup.schema)}.${q(tableName(app.key, sheet.id))}`;
+  const [t] = await call.tx.unsafe<{ n: number }[]>(`select reltuples::float8 as n from pg_class where oid = $1::regclass`, [table]);
+  const rows = Number(t?.n ?? 0);
+  if (rows > 100_000) {
+    const pct = Math.max(0.001, (100 * 20_000) / rows);
+    const [s] = await call.tx.unsafe<{ n: number }[]>(`select count(*)::int as n from ${table} tablesample system (${pct.toFixed(4)}) repeatable (7) where ${columns.map((c) => `${q(c.id)} ilike $1`).join(" or ")}`, [pattern]);
+    if ((Number(s?.n ?? 0) * 100) / pct > FEW) return null;
+  }
+  const [r] = await call.tx.unsafe<{ ids: string[] }[]>(`select ${q(call.setup.schema)}.fw_search($1::text, $2::text[], $3::text, $4::int)::text[] as ids`, [tableName(app.key, sheet.id), columns.map((c) => c.id), pattern, FEW + 1]);
+  const ids = r?.ids ?? [];
+  return ids.length > FEW ? null : ids;
 }
 
 // What a column sorts by: numbers as numbers, steps and choices in their order, people and links by name.
@@ -170,6 +219,11 @@ function datedOrder(sheet: Sheet): Sheet["sort"] {
   const newest = { column: d.from, dir: "desc" as const };
   return d.key ? { column: d.key, dir: "asc", then: newest } : newest;
 }
+
+// With no sort of the person's or the sheet's own, a month's rows come by their date, then as written: a big table
+// reads them straight from the date's index, where the order they were written in would read every row of the month
+// to check whose each is (G5 on next, for speed).
+export const monthByDate = (sheet: Sheet, sort: Sort | null | undefined) => !sort && !(sheet.sort ?? datedOrder(sheet));
 
 // The order rows come in: the sort asked for, else the sheet's own, else the order they were written. Empty values
 // last; ties keep the order they were written in.
@@ -206,17 +260,66 @@ export function summedColumns(sheet: Sheet): Column[] {
   );
 }
 
-// Grouping a sheet's rows: by a step, choice, person or linked row, or by the month of a date. (By a person's team
-// comes with People, F12.)
+// Grouping a sheet's rows: by a step, choice, person or linked row, by the month of a date, or by the team of a
+// person (People's Team, read in SQL beside the row; G5).
 export function groupable(sheet: Sheet, g: GroupBy): boolean {
   const c = sheet.columns.find((x) => x.id === g.column);
   if (!c || c.hintFor) return false;
   if (g.by === "month") return c.type === "date" || c.type === "datetime";
+  if (g.by === "team") return c.type === "person";
   return PICKED.has(c.type);
 }
 
-export function groupKeySql(sheet: Sheet, g: GroupBy): string {
+// A person column's team, as SQL over r: null when the person has none (or there is no person).
+export const teamSql = (schema: string, c: Column) => `(select nullif(t.team, '') from ${q(schema)}.people t where t.id = ${col(c)})`;
+
+// schema: the company's, for grouping by team.
+export function groupKeySql(sheet: Sheet, g: GroupBy, schema = ""): string {
   const c = columnOf(sheet, g.column);
   if (!groupable(sheet, g)) throw new KernelError(`Rows can't be grouped by ${c.name}.`);
+  if (g.by === "team") return teamSql(schema, c);
   return g.by === "month" ? `to_char(${col(c)}, 'YYYY-MM')` : `${col(c)}::text`;
 }
+
+// The order groups come in, as SQL over r: steps and choices as set (values no longer offered after them), people and
+// linked rows by name, months in time, teams by name; rows without a value last.
+export function groupOrderSql(call: Call, app: LoadedApp, sheet: Sheet, g: GroupBy, p: Params, sort?: Sort | null): string {
+  const c = columnOf(sheet, g.column);
+  if (!groupable(sheet, g)) throw new KernelError(`Rows can't be grouped by ${c.name}.`);
+  if (g.by === "month") return `to_char(${col(c)}, 'YYYY-MM') asc nulls last${monthByDate(sheet, sort) ? `, ${col(c)}` : ""}`;
+  if (g.by === "team") return `${teamSql(call.setup.schema, c)} asc nulls last`;
+  const first = `(${col(c)} is null)`;
+  if (c.type === "step" || c.type === "choice") return `${first}, array_position(${p.add(orderOf(sheet, c))}::text[], ${col(c)}) nulls last, ${col(c)}`;
+  return `${first}, ${sortKey(call, app, sheet, c, p)} nulls last, ${col(c)}`;
+}
+
+// The rows of one group, by its key ("" for those without a value), as SQL over r.
+export function groupMatchSql(sheet: Sheet, g: GroupBy, key: string, p: Params, schema = ""): string {
+  const c = columnOf(sheet, g.column);
+  if (g.by === "team") return key ? `${teamSql(schema, c)} = ${p.add(key)}::text` : `${teamSql(schema, c)} is null`;
+  if (!key) return `${col(c)} is null`;
+  if (g.by === "month") {
+    const from = p.add(`${key}-01`);
+    return c.type === "datetime"
+      ? `${col(c)} >= ${from}::date::timestamptz and ${col(c)} < (${from}::date + interval '1 month')::timestamptz`
+      : `${col(c)} >= ${from}::date and ${col(c)} < (${from}::date + interval '1 month')::date`;
+  }
+  if (c.type === "person" || c.type === "link") return UUID.test(key) ? `${col(c)} = ${p.add(key)}::uuid` : "false";
+  return `${col(c)} = ${p.add(key)}::text`;
+}
+
+// The key a row is grouped under: its value, its month, or its person's team (teams: each person's); "" when it has
+// none.
+export function groupKeyOf(g: GroupBy, value: unknown, teams?: Map<string, string>): string {
+  if (value === null || value === undefined || value === "") return "";
+  if (g.by === "team") return teams?.get(String(value)) ?? "";
+  return g.by === "month" ? String(value).slice(0, 7) : String(value);
+}
+
+// A step's or choice's values in their set order.
+export const orderOf = (sheet: Sheet, c: Column) => (c.type === "step" ? (sheet.steps ?? []) : (c.options ?? [])).map((o) => o.id);
+
+// Columns whose values are few and named (steps, choices, people, linked rows): a big table is sorted and grouped by
+// them one value at a time (pages.ts).
+export const enumerable = (c: Column) => PICKED.has(c.type);
+export { col as columnSql, sortKey, columnOf, mustBeInDatabase };

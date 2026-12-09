@@ -12,7 +12,7 @@ const PURPOSE: Record<string, string> = {
   "import-mapping": "Building and changing apps", "import-question": "Building and changing apps", "customize-planner": "Building and changing apps",
   "customize-router": "Building and changing apps", "customize-guide": "Building and changing apps", "customize-advisor": "Building and changing apps",
   "customize-suggestions": "Building and changing apps", "company-rule-writer": "Building and changing apps",
-  "report-writer": "Reports", "report-sentence": "Reports",
+  "report-writer": "Reports", "report-sentence": "Reports", "dashboard-designer": "Dashboards", "dashboard-summary": "Dashboards",
   "tutorial-writer": "How to use",
   "ontology-writer": "Ontology", "coherence-check": "Ontology",
   "filter-words": "Filters and forms", "read-into-fields": "Filters and forms",
@@ -23,7 +23,7 @@ const PURPOSE: Record<string, string> = {
 const WHAT: Record<string, string> = {
   "workspace-planner": "Building", "capability-designer": "Building", "logic-writer": "Building", "import-mapping": "Importing", "import-question": "Importing",
   "customize-planner": "Customize", "customize-router": "Customize", "customize-guide": "Customize", "customize-advisor": "Customize",
-  "customize-suggestions": "Customize", "company-rule-writer": "Company rules", "report-writer": "Report", "report-sentence": "Report",
+  "customize-suggestions": "Customize", "company-rule-writer": "Company rules", "report-writer": "Report", "report-sentence": "Report", "dashboard-designer": "Dashboard", "dashboard-summary": "Dashboard",
   "tutorial-writer": "How to use", "ontology-writer": "Ontology", "coherence-check": "Ontology", "filter-words": "Filters",
   "read-into-fields": "Reading a document", "setup-reader": "Setup", "ai-step": "AI step",
 };

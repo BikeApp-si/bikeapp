@@ -164,7 +164,7 @@ export function checkValues(
   // A question that isn't shown (its condition doesn't hold) is never required; what it holds is kept.
   for (const c of sheet.columns)
     if (c.required && isEmptyValue(data[c.id]) && !opts.missing?.includes(c.id) && !(isNew && readsOtherRowsDefault(c)) && shown(c, data, opts.today))
-      errors.push(`${c.name} is required.`);
+      errors.push(`${c.name} is needed.`);
   for (const k of Object.keys(data)) if (data[k] === null) delete data[k];
   return errors.length ? { ok: false, errors } : { ok: true, data };
 }

@@ -18,6 +18,8 @@ const FILES: Record<string, { path: () => string; type: string }> = {
   "commands.js": { path: () => here("./scripts/commands.js"), type: "text/javascript" },
   "table-keys.js": { path: () => here("./scripts/table-keys.js"), type: "text/javascript" },
   "board.js": { path: () => here("./scripts/board.js"), type: "text/javascript" },
+  "table-pages.js": { path: () => here("./scripts/table-pages.js"), type: "text/javascript" },
+  "inputs.js": { path: () => here("./scripts/inputs.js"), type: "text/javascript" },
 };
 
 const FAVICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -28 216 216"><rect x="-28" y="-28" width="216" height="216" rx="54" fill="#1E90FF"/><path fill="#FFFFFF" fill-rule="evenodd" d="${BIKE_B}"/></svg>`;

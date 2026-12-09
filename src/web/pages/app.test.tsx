@@ -98,7 +98,7 @@ describe("the Data tab", () => {
     expect(form.html).not.toContain('name="v.notice"');
     const missing = await b.part(address, "/a/contracts/add?sheet=contracts", { "v.customer": "Kova", "v.value": "" });
     expect(missing.res.headers.get("hx-retarget")).toBe("#new-row");
-    expect(missing.html).toContain("Value a year is required.");
+    expect(missing.html).toContain("Value a year is needed.");
     expect(missing.html).toContain('value="Kova"');
     const added = await b.part(address, "/a/contracts/add?sheet=contracts", { "v.customer": "Kova", "v.value": "10,800" });
     expect(added.html).toContain("Added Kova");

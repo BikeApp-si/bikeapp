@@ -28,6 +28,7 @@ const SYSTEM_ICONS: Record<SystemPage, string> = {
   inbox: "inbox",
   chats: "message-circle",
   reports: "chart-column",
+  dashboards: "gauge",
   accounts: "landmark",
   people: "users",
   audit: "scroll-text",

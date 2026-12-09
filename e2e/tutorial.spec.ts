@@ -6,8 +6,8 @@ import { db, host, signIn } from "./helpers.ts";
 // for the reader's access (Maya nothing to approve, Lena approving and paying), and the card back after a change.
 test.describe.configure({ mode: "serial" });
 
-// Deferred: tutorials (each app's How to use) aren't built in Freewheel (plan §9j F18, decided Dec 7: "deferred:
-// ... tutorials").
+// Built in G6 (src/web/pages/help.tsx; its page tests in help.test.tsx). Still skipped: these flows haven't been run in
+// a browser here yet, and fernwood-24 needs Customer contracts and Spend marked as just created first.
 
 const SUB = "fernwood-24";
 const shot = (page: Page, name: string) => page.screenshot({ path: `tmp/screens/m24-${name}.png` });

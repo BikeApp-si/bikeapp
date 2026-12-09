@@ -31,7 +31,7 @@ test("Wade finds Northwind's renewals and contacts, and adds a renewal already l
   let panel = await openNorthwind(page);
   northwindAt = new URL(page.url()).pathname + new URL(page.url()).search;
   const tabs = tabsOf(panel);
-  await expect(tabs.getByRole("button")).toHaveText(["Details", "History", /^Renewals ?\d+$/, /^Contacts ?2$/]);
+  await expect(tabs.getByRole("button")).toHaveText(["Details", /^Renewals ?\d+$/, /^Contacts ?2$/, "History"]);
   const renewals = Number((await tabs.getByRole("button", { name: /^Renewals/ }).textContent())!.replace(/\D/g, ""));
 
   await tabs.getByRole("button", { name: /^Renewals/ }).click();

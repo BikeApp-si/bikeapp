@@ -43,6 +43,8 @@ export async function seedFernwood(sql: postgres.Sql, company: string): Promise<
   const report = await replay(sql, company, entries);
   const S = q(schemaFor(company));
   await sql.unsafe(`update ${S}.company set name = 'Fernwood Labs', currency = 'USD', time_zone = 'America/Chicago'`);
+  // As Bike 1's seed: its apps are from before tutorials, so no card shows on them (kernel/tutorial.ts).
+  await sql.unsafe(`update ${S}.apps set introduce = false`);
   for (const [who, title, team] of FERNWOOD_PEOPLE) await sql.unsafe(`update ${S}.people set title = $2, team = $3 where email = $1`, [`${who}@fernwood.dev`, title, team]);
   const ids = new Map((await sql.unsafe<{ id: string; email: string }[]>(`select id, email from ${S}.people`)).map((p) => [p.email.split("@")[0]!, p.id]));
   return { report, ids };

@@ -45,6 +45,8 @@ export async function seedFernwood(sql: postgres.Sql, company: string, opts: { c
     const keyOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     await installApps(sql, company, files.map(([id, file]) => ({ key: keyOf(file.name), id, file })));
     for (const [id, f] of files) apps.set(f.name, id);
+    // As Bike 1's seed: its apps are from before tutorials, so no card shows on them (kernel/tutorial.ts).
+    await sql.unsafe(`update ${s}.apps set introduce = false`);
   }
   return { company, ids, apps };
 }

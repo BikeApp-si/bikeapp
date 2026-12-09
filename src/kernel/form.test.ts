@@ -89,7 +89,7 @@ describe("questions shown only when relevant", () => {
   it("are never required while hidden, and required once shown", () => {
     const opts = { creatorId: null, today: "2026-10-31" };
     expect(checkValues(sheet, { customer: "Kova", value: 4_000_000 }, opts).ok).toBe(true);
-    expect(checkValues(sheet, { customer: "Kova", value: 6_000_000 }, opts)).toEqual({ ok: false, errors: ["Start is required."] });
+    expect(checkValues(sheet, { customer: "Kova", value: 6_000_000 }, opts)).toEqual({ ok: false, errors: ["Start is needed."] });
     // An edit that raises the value asks for it too.
     expect(checkValues(sheet, { value: 6_000_000 }, { ...opts, existing: { customer: "Kova", value: 4_000_000 } }).ok).toBe(false);
   });

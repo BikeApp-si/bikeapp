@@ -74,7 +74,7 @@ describe("a default that reads a linked row", () => {
     expect(await managerOf("hiring", await add("ada", "hiring", "candidates", { name: "Eva" }))).toBeNull();
     await installApp(sql, COMPANY, { key: "strict", id: "strict", file: hiringFile(true) });
     const o = await add("ada", "strict", "openings", { role: "Writer", manager: ID.priya });
-    await expect(add("ada", "strict", "candidates", { name: "Eva" })).rejects.toThrow("Hiring manager is required.");
+    await expect(add("ada", "strict", "candidates", { name: "Eva" })).rejects.toThrow("Hiring manager is needed.");
     expect(await managerOf("strict", await add("ada", "strict", "candidates", { name: "Nik", opening: o }))).toBe(ID.priya);
   });
 });

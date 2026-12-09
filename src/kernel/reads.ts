@@ -10,7 +10,7 @@ import { KernelError } from "./company.ts";
 import { datedState, type DatedState } from "./dated.ts";
 import { withOtherRows } from "./env.ts";
 import { parentColumn, treeOrder } from "./tree.ts";
-import { accessSql, filterSql, orderSql, Params, searchSql, summedColumns, type Filter, type Sort } from "./query.ts";
+import { accessSql, filterSql, groupOrderSql, orderSql, Params, searchSql, summedColumns, textMatches, type Filter, type GroupBy, type Sort } from "./query.ts";
 import { appOf, fromColumns, sheetOf, tableOf, type LoadedApp } from "./setup.ts";
 import { allowedMoves, stepAllows, stepColumn, submitterOf } from "./steps.ts";
 import { readCall, todayOf } from "./waiting.ts";
@@ -43,7 +43,7 @@ export async function appsFor(call: Call, only?: readonly string[] | null): Prom
   return out;
 }
 
-const rowOf = (sheet: Sheet, r: Record<string, unknown>): Row => ({
+export const rowOf = (sheet: Sheet, r: Record<string, unknown>): Row => ({
   id: r.__id as string,
   data: fromColumns(sheet, r),
   parent: (r.__parent as string | null | undefined) ?? null,
@@ -93,16 +93,25 @@ export async function asPerson<T>(sql: postgres.Sql, company: string, person: st
   return sql.begin(async (tx) => fn(await readCall(tx, company, person, await todayOf(tx, company, at))));
 }
 
-export type Query = { filters?: Filter[]; sort?: Sort; search?: string; parent?: string; limit?: number; offset?: number };
+// group: rows come group by group (the table's Options › Group); ids: only these rows.
+export type Query = { filters?: Filter[]; sort?: Sort; search?: string; parent?: string; limit?: number; offset?: number; group?: GroupBy | null; ids?: string[] };
 
 // The where clause of a query: access, then the filters, search and document asked for.
-async function whereOf(call: Call, app: LoadedApp, sheet: Sheet, qy: Query, p: Params): Promise<string> {
+export async function whereOf(call: Call, app: LoadedApp, sheet: Sheet, qy: Query, p: Params): Promise<string> {
   const parts = [await accessSql(call, app, sheet, p)];
   const f = filterSql(sheet, qy.filters ?? [], p);
   if (f) parts.push(f);
-  const s = qy.search ? searchSql(call, app, sheet, qy.search, p) : null;
+  // A text filter's rows found from its index first (G4), when they are few.
+  for (const x of qy.filters ?? []) {
+    const c = x.op === "contains" ? sheet.columns.find((col) => col.id === x.column) : null;
+    if (!c || x.op !== "contains" || !x.text.trim()) continue;
+    const ids = await textMatches(call, app, sheet, [c], x.text);
+    if (ids) parts.push(`r.__id = any(${p.add(ids)}::uuid[])`);
+  }
+  const s = qy.search ? await searchSql(call, app, sheet, qy.search, p) : null;
   if (s) parts.push(s);
   if (qy.parent) parts.push(`r.__parent = ${p.add(qy.parent)}`);
+  if (qy.ids) parts.push(`r.__id = any(${p.add(qy.ids.filter((id) => UUID.test(id)))}::uuid[])`);
   return parts.join(" and ");
 }
 
@@ -113,11 +122,11 @@ export async function listRows(call: Call, appRef: string, sheetId: string, qy: 
   const sheet = sheetOf(app, sheetId);
   const p = new Params();
   const where = await whereOf(call, app, sheet, qy, p);
-  const order = orderSql(call, app, sheet, qy.sort, p);
-  // A tree with no sort, filter or search reads as a tree: every row, put in order under its row above, then the part
-  // asked for (Bike 1's M28).
+  const order = `${qy.group ? `${groupOrderSql(call, app, sheet, qy.group, p, qy.sort)}, ` : ""}${orderSql(call, app, sheet, qy.sort, p)}`;
+  // A tree with no sort, filter, search or grouping reads as a tree: every row, put in order under its row above, then
+  // the part asked for (Bike 1's M28).
   const parent = parentColumn(sheet);
-  const asTree = !!parent && !qy.sort && !qy.filters?.length && !qy.search && !qy.parent;
+  const asTree = !!parent && !qy.sort && !qy.filters?.length && !qy.search && !qy.parent && !qy.group && !qy.ids;
   const page = asTree ? "" : `${qy.limit !== undefined ? ` limit ${p.add(qy.limit)}` : ""}${qy.offset ? ` offset ${p.add(qy.offset)}` : ""}`;
   const found = await asThePerson(call, () => call.tx.unsafe(`select r.* from ${tableOf(call.setup, app, sheet)} r where ${where} order by ${order}${page}`, p.list as never[]));
   let rows: Row[] = found.map((r) => rowOf(sheet, r));
@@ -125,6 +134,11 @@ export async function listRows(call: Call, appRef: string, sheetId: string, qy: 
     const from = qy.offset ?? 0;
     rows = treeOrder(rows, parent).slice(from, qy.limit === undefined ? undefined : from + qy.limit);
   }
+  return finished(call, app, sheet, rows);
+}
+
+// Rows as read in full: the columns worked out when read, a dated row's state, a ledger entry reversed.
+export async function finished(call: Call, app: LoadedApp, sheet: Sheet, rows: Row[]): Promise<Row[]> {
   const reversed = await reversedOf(call, app, sheet, rows);
   const out: Row[] = [];
   for (const row of rows) {
@@ -133,6 +147,8 @@ export async function listRows(call: Call, appRef: string, sheetId: string, qy: 
   }
   return out;
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // A ledger's entries another entry reverses (Bike 1's M29): read as reversed.
 async function reversedOf(call: Call, app: LoadedApp, sheet: Sheet, rows: Row[]): Promise<Set<string>> {

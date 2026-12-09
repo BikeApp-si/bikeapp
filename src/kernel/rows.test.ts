@@ -103,7 +103,7 @@ describe("createRow", () => {
 
   it("writes nothing when a check fails", async () => {
     const before = { rows: (await sql.unsafe(`select 1 from ${S}.contracts__contracts`)).length, audit: await auditCount() };
-    await expect(newContract({ customer: "No value" })).rejects.toThrow("Value a year is required.");
+    await expect(newContract({ customer: "No value" })).rejects.toThrow("Value a year is needed.");
     expect({ rows: (await sql.unsafe(`select 1 from ${S}.contracts__contracts`)).length, audit: await auditCount() }).toEqual(before);
   });
 

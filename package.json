@@ -15,6 +15,7 @@
     "dev:hosted": "pnpm css && tsx watch src/hosted/main.ts",
     "start:hosted": "pnpm css && tsx src/hosted/main.ts",
     "seed:dev": "tsx scripts/seed-dev.ts",
+    "measure": "tsx scripts/measure.ts",
     "fixtures:copy": "tsx scripts/copy-fixtures.ts",
     "ai:record": "AI_PROVIDER=record node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run"
   },

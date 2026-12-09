@@ -78,8 +78,8 @@ describe("checkValues, a whole row", () => {
         "Contracts has no column “colour”.",
         "Days left is worked out by Bike and can't be filled in.",
         "Status changes by moving the row to a step.",
-        "Customer is required.",
-        "Value a year is required.",
+        "Customer is needed.",
+        "Value a year is needed.",
       ]);
   });
 
@@ -87,6 +87,6 @@ describe("checkValues, a whole row", () => {
     const existing = { customer: "Kova", value: 1_080_000, status: "active" };
     expect(checkValues(sheet, { value: 1_200_000 }, { ...opts, existing })).toEqual({ ok: true, data: { ...existing, value: 1_200_000 } });
     const cleared = checkValues(sheet, { customer: "" }, { ...opts, existing });
-    expect(cleared.ok || cleared.errors).toEqual(["Customer is required."]);
+    expect(cleared.ok || cleared.errors).toEqual(["Customer is needed."]);
   });
 });

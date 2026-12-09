@@ -178,7 +178,7 @@ export async function previewCustomize(sql: postgres.Sql, ctx: Ctx, appRef: stri
 }
 
 // Installs the new versions, moves the data, fills new worked-out columns, and records the change set.
-async function run(tx: Tx, ctx: Ctx, mainId: string, edits: Edits, apps: App[], chat: string | null): Promise<{ changeSet: string; versions: Map<string, number> }> {
+async function run(tx: Tx, ctx: Ctx, mainId: string, edits: Edits, apps: App[], chat: string | null, title: string | null = null): Promise<{ changeSet: string; versions: Map<string, number> }> {
   const world = worldOf(apps, edits, ctx.company);
   const order = [mainId, ...[...edits.keys()].filter((id) => id !== mainId)];
   const given = order.map((id) => ({ ...apps.find((a) => a.id === id)!, file: edits.get(id)!.after }));
@@ -202,6 +202,8 @@ async function run(tx: Tx, ctx: Ctx, mainId: string, edits: Edits, apps: App[], 
     for (const change of ruleChanges(e.before, e.after))
       await logEvent(tx, ctx.company, { at, who: ctx.person, agent: ctx.agent ?? null, app: id, event: "rule.saved", details: { version: numbers[i], ...change }, chat });
   }
+  // Its tutorial card comes back for anyone whose steps this changes, named by the change (tutorial.ts).
+  await tx.unsafe(`update ${S(ctx.company)}.apps set introduce = true, change_title = $2 where id = $1`, [mainId, title]);
   // Each data move its own entry, as Bike 1's changeset.moved: what became what, and how many rows.
   for (const p of moved) {
     const details =
@@ -259,14 +261,14 @@ export async function fillNewComputed(call: Call, edits: ReadonlyMap<string, { b
 }
 
 // Apply: each app as the preview saw it, checked again, then one change set with a new version of each.
-export async function applyCustomize(sql: postgres.Sql, ctx: Ctx, appRef: string, changes: readonly Change[], opts: { basedOn: number; words?: string[]; chat?: string | null }): Promise<{ changeSet: string; version: number }> {
+export async function applyCustomize(sql: postgres.Sql, ctx: Ctx, appRef: string, changes: readonly Change[], opts: { basedOn: number; words?: string[]; chat?: string | null; title?: string | null }): Promise<{ changeSet: string; version: number }> {
   return building(sql).begin(async (tx) => {
     await mustBeAdmin(tx, ctx);
     const { app, edits } = await editsFor(tx, ctx.company, appRef, changes, opts.words ?? []);
     if (app.version !== opts.basedOn) throw new KernelError(`${app.file.name} has changed since this preview. Send your message again to see it as it is now.`);
     const problems = await customizeProblems(tx, ctx.company, edits, ctx.today);
     if (problems.length) throw new KernelError(problems[0]!, problems);
-    const r = await run(tx, ctx, app.id, edits, await appsOf(tx, ctx.company), opts.chat ?? null);
+    const r = await run(tx, ctx, app.id, edits, await appsOf(tx, ctx.company), opts.chat ?? null, opts.title ?? null);
     return { changeSet: r.changeSet, version: r.versions.get(app.id)! };
   });
 }
@@ -323,12 +325,12 @@ async function dropUnused(tx: Tx, company: string, undone: App, back: Capability
 
 // F16 · the import path: Apply inside a transaction the caller already holds, so a change made from a chat's button (S3's
 // "Add “Personal” to Type") and its reply are written together. The same checks as applyCustomize.
-export async function applyCustomizeIn(tx: Tx, ctx: Ctx, appRef: string, changes: readonly Change[], opts: { basedOn: number; words?: string[]; chat?: string | null }): Promise<{ changeSet: string; version: number }> {
+export async function applyCustomizeIn(tx: Tx, ctx: Ctx, appRef: string, changes: readonly Change[], opts: { basedOn: number; words?: string[]; chat?: string | null; title?: string | null }): Promise<{ changeSet: string; version: number }> {
   await mustBeAdmin(tx, ctx);
   const { app, edits } = await editsFor(tx, ctx.company, appRef, changes, opts.words ?? []);
   if (app.version !== opts.basedOn) throw new KernelError(`${app.file.name} has changed since this preview. Send your message again to see it as it is now.`);
   const problems = await customizeProblems(tx, ctx.company, edits, ctx.today);
   if (problems.length) throw new KernelError(problems[0]!, problems);
-  const r = await run(tx, ctx, app.id, edits, await appsOf(tx, ctx.company), opts.chat ?? null);
+  const r = await run(tx, ctx, app.id, edits, await appsOf(tx, ctx.company), opts.chat ?? null, opts.title ?? null);
   return { changeSet: r.changeSet, version: r.versions.get(app.id)! };
 }

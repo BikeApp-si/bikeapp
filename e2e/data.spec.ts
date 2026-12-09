@@ -40,32 +40,32 @@ test.beforeEach(async ({ page }) => {
   await signIn(page, "fernwood", "wade@fernwood.dev");
 });
 
-// Skipped: Freewheel adds a row in the table (plan §9j F9, decided default 5), without the form's "Show all questions",
-// its hints or the check as you type, and its edit form has no "Was …" or change count (no §9j line found).
-test.skip("add a contract, edit it with Was …, and move it on", async ({ page }) => {
+// Freewheel: a contract is added in the table (plan §9j F9, decided default 5), its answers checked as they are typed
+// (G5); its Start is filled in the record's Edit (7b), which shows "Was …" and the number of changes; Save saves.
+test("add a contract, edit it with Was …, and move it on", async ({ page }) => {
   await openContracts(page);
   await page.getByRole("button", { name: "New contract" }).first().click();
-  // A contract is asked for its customer and value first (0.3); the rest are a click away.
-  await page.getByRole("button", { name: "Show all questions" }).click();
-  await expect(page.getByText("Leave empty for one year after Start.")).toBeVisible();
+  const row = page.getByRole("row", { name: "New contract" });
+  await expect(row.getByLabel("Customer")).toBeFocused();
   // Checked as you type, before anything is sent.
-  await page.getByLabel("Value a year").fill("lots");
-  await expect(page.getByText("Value a year must be an amount, like 41,000.")).toBeVisible();
-  await page.getByLabel("Value a year").fill("12,000");
-  await page.getByLabel("Customer").fill(name(1));
-  await page.getByLabel("Start").fill("Nov 1, 2026");
-  await page.getByRole("button", { name: "Create contract" }).click();
+  await row.getByLabel("Value a year").fill("lots");
+  await expect(row.getByText("Value a year must be an amount, like 41,000.")).toBeVisible();
+  await row.getByLabel("Value a year").fill("12,000");
+  await expect(row.getByText("Value a year must be an amount, like 41,000.")).toHaveCount(0);
+  await row.getByLabel("Customer").fill(name(1));
+  await row.getByLabel("Customer").press("Enter");
+  await page.getByRole("link", { name: name(1), exact: true }).click();
 
-  const panel = page.getByRole("dialog", { name: name(1) });
+  const panel = recordPanel(page, name(1));
   await expect(panel).toBeVisible();
-  await expect(panel.getByText("Nov 1, 2027")).toBeVisible(); // Renews on defaulted to Start + 1 year
   await expect(panel.getByText("Draft")).toBeVisible();
-
   await panel.getByRole("button", { name: "Edit" }).click();
-  await page.getByLabel("Value a year").fill("14,500");
-  await expect(page.getByText("Was $12,000")).toBeVisible();
-  await expect(page.getByText("1 change")).toBeVisible();
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await panel.getByLabel("Start", { exact: true }).fill("Nov 1, 2026");
+  await expect(panel.getByText("Was empty")).toBeVisible();
+  await panel.getByLabel("Value a year", { exact: true }).fill("14,500");
+  await expect(panel.getByText("Was $12,000")).toBeVisible();
+  await expect(panel.getByText("2 changes")).toBeVisible();
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect(panel.getByText("$14,500")).toBeVisible();
 
   // The status is a dropdown (0.3): Draft ▾ → Signed.
@@ -76,10 +76,10 @@ test.skip("add a contract, edit it with Was …, and move it on", async ({ page 
   await expect(panel).toBeHidden();
 
   // Delete it from its panel, so the sheet is as it was.
-  await page.getByRole("cell", { name: name(1) }).click();
+  await page.getByRole("link", { name: name(1), exact: true }).click();
   await panel.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("dialog", { name: "Delete 1 contract?" }).getByRole("button", { name: "Delete 1 contract" }).click();
-  await expect(page.getByRole("cell", { name: name(1) })).toBeHidden();
+  await expect(page.getByRole("link", { name: name(1), exact: true })).toBeHidden();
 
   // Every write is in the Audit log.
   await page.getByRole("link", { name: "Audit log" }).click();
@@ -89,7 +89,7 @@ test.skip("add a contract, edit it with Was …, and move it on", async ({ page 
   await expect(page.getByRole("cell", { name: "row.step" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "row.updated" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "row.created" })).toBeVisible();
-  await expect(page.getByText(`Contracts/${name(1)} · Value a year 12000 → 14500`)).toBeVisible();
+  await expect(page.getByText(`Value a year 12000 → 14500`, { exact: false })).toBeVisible();
 });
 
 test("filter, select three and delete them as one change", async ({ page }) => {

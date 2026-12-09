@@ -201,6 +201,22 @@ describe("row security stays fast", () => {
   });
 });
 
+describe("dashboards (G3)", () => {
+  it("a shared one for everyone, a kept one for its maker; drafts and summaries for their person alone", async () => {
+    const [shared] = await owner.unsafe(`insert into ${SA}.dashboards (maker, title, shared, spec, created_at, updated_at) values ($1, 'Sales', true, '{}', now(), now()) returning id`, [ID.ada]);
+    await owner.unsafe(`insert into ${SA}.dashboards (maker, title, shared, spec, created_at, updated_at) values ($1, 'Mine', false, '{}', now(), now())`, [ID.ada]);
+    await owner.unsafe(`insert into ${SA}.dashboard_drafts (author, prompt, title, spec, created_at) values ($1, 'Sales', 'Sales', '{}', now())`, [ID.ada]);
+    await owner.unsafe(`insert into ${SA}.dashboard_summaries (dashboard, person, version, text, written_at) values ($1, $2, 1, 'Maya''s numbers', now())`, [shared!.id, ID.maya]);
+    const count = (person: string, t: string) => as(SA, person, (tx) => tx.unsafe(`select count(*)::int as n from ${SA}.${t}`)).then((r) => r[0]!.n);
+    expect([await count(ID.ada, "dashboards"), await count(ID.maya, "dashboards"), await count("system", "dashboards")]).toEqual([2, 1, 2]);
+    expect([await count(ID.ada, "dashboard_drafts"), await count(ID.maya, "dashboard_drafts")]).toEqual([1, 0]);
+    expect([await count(ID.maya, "dashboard_summaries"), await count(ID.ada, "dashboard_summaries")]).toEqual([1, 0]);
+    expect(await as(SB, B_ADMIN, (tx) => tx.unsafe(`select count(*)::int as n from ${SA}.dashboards`)).then((r) => r[0]!.n)).toBe(0);
+    await expect(as(SA, ID.maya, (tx) => tx.unsafe(`insert into ${SA}.dashboard_drafts (author, prompt, title, spec, created_at) values ($1, 'x', 'x', '{}', now())`, [ID.ada]))).rejects.toThrow(/row-level security/);
+    await expect(as(SA, ID.maya, (tx) => tx.unsafe(`insert into ${SA}.dashboards (maker, title, shared, spec, created_at, updated_at) values ($1, 'x', false, '{}', now(), now())`, [ID.ada]))).rejects.toThrow(/row-level security/);
+  });
+});
+
 describe("one company never sees another's", () => {
   it("as the system, a company sees its own rows and none of the other's", async () => {
     const own = await as(SA, "system", (tx) => tx.unsafe(`select count(*)::int as n from ${SA}.people`));
@@ -324,6 +340,12 @@ describe("the record stays as written", () => {
     await denied(`update ${SA}.company_rules set rules = '[]'`);
     await denied(`delete from ${SA}.company_rules`);
     await denied(`delete from ${SA}.__tables`);
+  });
+
+  // From Bike 1's tests/tenancy.sql.test.ts (G6).
+  it("keeps tutorials as written (0.4)", async () => {
+    await denied(`update ${SA}.tutorials set page = '{}'`);
+    await denied(`delete from ${SA}.tutorials`);
   });
 
   it("lets the app add jobs and mark them, but not change what a job does or remove one", async () => {

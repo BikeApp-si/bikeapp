@@ -571,7 +571,7 @@ async function runApply(sql: postgres.Sql, ctx: Ctx, w: W, chatId: string, reply
   const show = (state: "done" | "failed", extra: Part[]) =>
     updateMessage(sql, w, replyId, { text, parts: [{ kind: "status", head: "Part", rows: labels.map((label, i) => ({ label, state: state === "done" ? "done" : i === 0 ? "failed" : "next" })), note: NOTHING_YET }, ...extra], status: state });
   try {
-    const out = await applyCustomize(sql, ctx, app.id, draft.changes, { basedOn: draft.basedOn, words: draft.words.map((x) => x.explain), chat: chatId });
+    const out = await applyCustomize(sql, ctx, app.id, draft.changes, { basedOn: draft.basedOn, words: draft.words.map((x) => x.explain), chat: chatId, title: draft.title ?? null });
     await sql.unsafe(`update ${S(w.company)}.plans set status = 'created', change_set = $2 where id = $1`, [planId, out.changeSet]);
     // Named by what it last changed (12b): "Customer contracts: Legal review step".
     if (draft.title) await renameChat(sql, w, chatId, `${app.file.name}: ${draft.title}`);

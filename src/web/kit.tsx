@@ -237,6 +237,8 @@ export function SidebarNav({ peopleCount, person, apps, toDo, path, books }: She
         <NavItem href="/inbox" path={path} icon={<SystemIcon page="inbox" />} label="Inbox" bubble={toDo} />
         <NavItem href="/chats" path={path} icon={<SystemIcon page="chats" />} label="Chats" />
         {admin ? <NavItem href="/reports" path={path} icon={<SystemIcon page="reports" />} label="Reports" /> : null}
+        {/* G3: everyone, for the dashboards shared with them; admins make them. */}
+        <NavItem href="/dashboards" path={path} icon={<SystemIcon page="dashboards" />} label="Dashboards" />
         <Section>Apps</Section>
         {apps.map((a) => (
           <NavItem href={`/a/${a.id}`} path={path} icon={<Icon name={a.icon} color={a.color} />} label={a.name} bubble={a.waiting} />
