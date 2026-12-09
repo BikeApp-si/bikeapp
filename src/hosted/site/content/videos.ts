@@ -1,0 +1,13 @@
+// The videos on the videos page (/videos), in their order: each one's title, its line, what it shows, and, once it is
+// recorded, its file, poster and captions in site/files (the way it is made: marketing/bike-home-g/video/src).
+export type Video = { id: string; title: string; line: string; see: string[]; file?: { mins: string; src: string; poster: string; vtt: string } };
+
+export const VIDEOS: Video[] = [
+  { id: "claude-code", title: "Run Bike from Claude Code", line: "A real session: Claude Code sets up a sales CRM from a write-up and an old CRM’s exports, brings the data in, changes a rule, then runs the day’s work.", see: ["Bike plans the app, and nothing is built until the admin clicks Create", "A big import waits in the Inbox for a person to approve", "Every row checked, a rule changed by preview and Apply, today’s follow-ups"], file: { mins: "1 min", src: "run-bike-from-claude-code.mp4", poster: "run-bike-from-claude-code-poster.jpg", vtt: "run-bike-from-claude-code.vtt" } },
+  { id: "overview", title: "Bike in 2 minutes", line: "Every part in one tour: how Bike builds your apps, how your team works in them, and how AI and people share the work.", see: ["Building apps from your documents", "Point and click, Bike’s AI and Claude, on one set of rules", "Customize, the Audit log and the books"] },
+  { id: "build", title: "Build from your documents", line: "Describe how your company works, add your policies and old exports, and read the plan before anything is built.", see: ["The plan, in plain words", "Old data brought in and checked", "Create, and the apps are live"] },
+  { id: "everyday", title: "Everyday work", line: "Tables, boards, records and forms, the Inbox and ⌘K: the screens your team uses every day.", see: ["Change a cell, add a row, undo", "A board by step, saved views", "Waiting on me in the Inbox"] },
+  { id: "customize", title: "Customize", line: "Change an app by saying what should change, see every change first, and click Apply.", see: ["Say it in plain words", "The preview: the app as it will read", "Apply, and undo"] },
+  { id: "agents", title: "Agents and approvals", line: "Give an AI agent a key, a role and limits. Its big changes wait for a person.", see: ["Make a key in Settings", "An agent’s change in the Inbox", "Every change on the Audit log"] },
+  { id: "accounts", title: "Accounts", line: "Invoices, bills and payments, tax for India, the USA and everywhere, and statements that always balance.", see: ["A draft invoice raised by a rule", "Post it, and the books follow", "Trial balance, profit and loss, balance sheet"] },
+];
