@@ -92,13 +92,12 @@ test("expenses grouped by team: the subtotals add up to the totals", async ({ pa
   await open(page, "Spend");
   await page.getByRole("link", { name: /^Expenses/ }).click();
   await expect(page.getByRole("cell", { name: "Keyboard", exact: true })).toBeVisible();
-  // Not built in Freewheel (no §9j line found): grouping by a column of a linked row ("Team (of Who)") and folding a
-  // group. Freewheel groups by the sheet's own steps, choices, people and months, so the expenses are grouped by Who
-  // here, and the subtotals are checked against the totals the same way.
+  // Freewheel: grouped by Who's team in People (G5); a group doesn't fold (no §9j line found).
   await option(page, "Group");
-  await page.getByRole("menu").filter({ visible: true }).getByRole("link", { name: "Who", exact: true }).click();
+  await page.getByRole("menu").filter({ visible: true }).getByRole("link", { name: "Team (of Who)", exact: true }).click();
   const headers = page.locator("tbody tr[data-group]");
   await expect(headers.first()).toBeVisible();
+  expect((await headers.locator("td:nth-child(2)").allInnerTexts()).map((t) => t.replace(/\s*\d+$/, "").trim())).toEqual(expect.arrayContaining(["Engineering"]));
   await shot(page, "d-grouped");
 
   // Each group's subtotal row follows its rows: "Count N" and the money column's "Sum $…".

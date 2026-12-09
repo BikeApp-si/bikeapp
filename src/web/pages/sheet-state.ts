@@ -35,7 +35,8 @@ export function queryFrom(q: Query): SheetQuery {
   if (one(q.sheet)) out.sheet = one(q.sheet)!;
   if (one(q.q)) out.search = one(q.q)!;
   if (sort) out.sort = { column: sort, dir } satisfies Sort;
-  if (group) out.group = { column: group, ...(one(q.by) === "month" ? { by: "month" as const } : {}) } satisfies GroupBy;
+  const by = one(q.by);
+  if (group) out.group = { column: group, ...(by === "month" || by === "team" ? { by } : {}) } satisfies GroupBy;
   if (one(q.view)) out.view = one(q.view)!;
   // A later page, and how many rows the table had loaded (sent by table-pages.js).
   if (one(q.at)) out.at = one(q.at)!;

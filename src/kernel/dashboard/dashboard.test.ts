@@ -11,7 +11,7 @@ import { asPerson } from "../reads.ts";
 import { visibleFiles } from "../report/run.ts";
 import { checkSpec } from "./check.ts";
 import { toSpec, type DashboardSpec, type DraftTile } from "./spec.ts";
-import { deleteDashboard, getDashboard, getDraft, listDashboards, renameDashboard, saveDashboard, summaryOf } from "./store.ts";
+import { deleteDashboard, getDashboard, getDraft, goBackTo, listDashboards, renameDashboard, restoreDashboard, saveDashboard, summaryOf, versionsOf } from "./store.ts";
 import type { TileView } from "./tiles.ts";
 
 // G3 in the kernel: the dashboard the AI proposes is only a spec of report queries; the kernel checks each against the
@@ -206,6 +206,34 @@ describe("made from a prompt, saved only on Save", () => {
     ]);
     const [kept] = await sql.unsafe(`select title, removed_by from "${schemaFor(C)}".dashboards where id = $1`, [shared]);
     expect(kept).toMatchObject({ title: "Sales this month", removed_by: ID.ada });
+  });
+
+  it("Undo brings a deleted one back for whoever saw it, on record", async () => {
+    await expect(sql.begin((tx) => restoreDashboard(tx, as(ID.maya), shared))).rejects.toThrow("Only admins can do that.");
+    await sql.begin((tx) => restoreDashboard(tx, as(ID.ada), shared));
+    expect((await sql.begin((tx) => listDashboards(tx, as(ID.maya)))).map((d) => d.title)).toEqual(["Sales this month"]);
+    const [e] = await eventsOf(sql, C, { event: ["dashboard.restored"] });
+    expect(e).toMatchObject({ who: ID.ada, details: { dashboard: "“Sales this month”" } });
+    await expect(sql.begin((tx) => restoreDashboard(tx, as(ID.ada), shared))).rejects.toThrow("That dashboard doesn't exist.");
+  });
+
+  it("keeps every saved version; going back makes the old tiles the next version, nothing lost", async () => {
+    expect((await sql.begin((tx) => versionsOf(tx, as(ID.maya), shared))).map((v) => [v.version, v.tiles, v.savedBy])).toEqual([
+      [2, 2, "Ben Carter"],
+      [1, 7, "Ada Lovelace"],
+    ]);
+    await expect(sql.begin(async (tx) => goBackTo(tx, as(ID.maya), shared, 1, await visible(ID.maya)))).rejects.toThrow("Only admins can do that.");
+    // Version 1 has the pay tile, which Ben can't see: going back as Ben is refused, as its Save would be.
+    await expect(sql.begin(async (tx) => goBackTo(tx, as(ID.ben), shared, 1, await visible(ID.ben)))).rejects.toThrow("There is no app “Payroll” you can see.");
+    await sql.begin(async (tx) => goBackTo(tx, as(ID.ada), shared, 1, await visible(ID.ada)));
+    const d = await sql.begin((tx) => getDashboard(tx, as(ID.ada), shared));
+    expect(d).toMatchObject({ version: 3, title: "Sales", shared: true });
+    expect(d.spec.tiles).toHaveLength(7);
+    expect((await sql.begin((tx) => versionsOf(tx, as(ID.ada), shared))).map((v) => v.version)).toEqual([3, 2, 1]);
+    const [e] = await eventsOf(sql, C, { event: ["dashboard.went-back"] });
+    expect(e).toMatchObject({ details: { dashboard: "“Sales”", to: 1, version: 3 } });
+    // Versions can't be changed or removed.
+    await expect(sql.begin(async (tx) => { await tx.unsafe(`set local role freewheel_app`); await tx.unsafe(`delete from "${schemaFor(C)}".dashboard_versions`); })).rejects.toThrow("permission denied");
   });
 });
 

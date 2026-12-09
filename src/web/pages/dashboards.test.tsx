@@ -62,6 +62,8 @@ describe("Dashboards", () => {
     expect(preview.html).not.toContain("Refresh summary");
     expect((await b.go(host, "/dashboards")).html).toContain("No dashboards yet");
 
+    // A new dashboard starts with its maker only.
+    expect(preview.html).toMatch(/<option value="me" selected="">Only its maker<\/option>|<option value="me" selected>/);
     const draft = /name="draft" value="([^"]+)"/.exec(preview.html)![1]!;
     // The same preview opens from a link (make_dashboard's).
     expect((await b.go(host, `/dashboards/new?draft=${draft}`)).html).toContain("Last month: $10,000 · up 550%");
@@ -116,8 +118,14 @@ describe("Dashboards", () => {
     expect((await b.part(C, `/dashboards/${id}/change/rename`, { title: "Pipeline" })).status).toBe(204);
     expect((await b.go(host, "/dashboards")).html).toContain("Pipeline");
     const gone = await b.part(C, `/dashboards/${id}/change/delete`, {});
-    expect(gone.res.headers.get("HX-Redirect")).toBe("/dashboards");
-    expect((await b.go(host, "/dashboards")).html).toContain("No dashboards yet");
+    expect(gone.res.headers.get("HX-Redirect")).toBe(`/dashboards?deleted=${id}`);
+    const after = await b.go(host, `/dashboards?deleted=${id}`);
+    expect(after.html).toContain("No dashboards yet");
+    expect(after.html).toContain(`hx-post="/dashboards/${id}/restore"`);
     expect((await b.go(host, `/dashboards/${id}`)).status).toBe(404);
+    // Undo: it's back.
+    const back = await b.part(C, `/dashboards/${id}/restore`, {});
+    expect(back.res.headers.get("HX-Redirect")).toBe(`/dashboards/${id}`);
+    expect((await b.go(host, `/dashboards/${id}`)).status).toBe(200);
   });
 });

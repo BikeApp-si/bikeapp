@@ -98,6 +98,7 @@ beforeAll(async () => {
   // Some move on, so the steps differ.
   await write(sql, ctx, w.rows.filter((_, i) => i % 3 === 1).map((row) => ({ kind: "move" as const, app: "deals", sheet: "deals", row, step: "won" })));
   await write(sql, ctx, w.rows.filter((_, i) => i % 5 === 2).map((row) => ({ kind: "move" as const, app: "deals", sheet: "deals", row, step: "lost" })));
+  await sql.unsafe(`update ${schemaFor(C)}.people set team = case id::text when $1 then 'Sales' when $2 then 'Engineering' end`, [ID.rita, ID.priya]);
   await sql.unsafe(`analyze ${schemaFor(C)}.deals__deals`);
 });
 
@@ -117,6 +118,8 @@ const queries: [string, PageQuery][] = [
   ["grouped by person", { group: { column: "owner" } }],
   ["grouped by choice, sorted by it", { group: { column: "kind" }, sort: { column: "kind", dir: "asc" } }],
   ["grouped by month, by person", { group: { column: "closes", by: "month" }, sort: { column: "owner", dir: "desc" } }],
+  ["grouped by the owner's team, money high to low (G5)", { group: { column: "owner", by: "team" }, sort: { column: "value", dir: "desc" } }],
+  ["grouped by month, unsorted: by the date within each (G5)", { group: { column: "closes", by: "month" } }],
 ];
 
 describe("a table a page at a time", () => {
@@ -194,5 +197,30 @@ describe("groups in SQL", () => {
     expect(got.get("lost")).toEqual({ count: { n: lost.length, about: false }, sums: { value: lost.reduce((t, r) => t + ((r.data.value as number | null) ?? 0), 0) } });
     expect(got.get("open")?.count.about).toBe(true);
     expect(got.get("open")?.sums).toBeNull();
+  });
+
+  it("counts a big month about when it alone holds more rows than are counted exactly, with no sums (decided Dec 9)", async () => {
+    const every = await all("ada", {});
+    const mine = await all("rita", {});
+    const month = (r: Row) => String(r.data.closes ?? "").slice(0, 7);
+    const months = [...new Set(every.map(month).filter(Boolean))];
+    EXACT.upTo = 5;
+    const got = await read("rita", (call) => groupTotals(call, appOf(call.setup, "deals"), sheetOf(appOf(call.setup, "deals"), "deals"), {}, { column: "closes", by: "month" }, months, true));
+    const big = months.filter((m) => every.filter((r) => month(r) === m).length > 5);
+    expect(big.length).toBeGreaterThan(0);
+    for (const m of months) {
+      const t = got.get(m)!;
+      if (big.includes(m)) expect(t).toMatchObject({ count: { about: true }, sums: null });
+      else expect(t.count).toEqual({ n: mine.filter((r) => month(r) === m).length, about: false });
+    }
+  });
+
+  it("counts by the owner's team, either way, those with no team as one group (G5)", async () => {
+    const rows = await all("ada", {});
+    const team = (owner: unknown) => (owner === ID.rita ? "Sales" : owner === ID.priya ? "Engineering" : "");
+    for (const big of [false, true]) {
+      const got = await read("ada", (call) => groupTotals(call, appOf(call.setup, "deals"), sheetOf(appOf(call.setup, "deals"), "deals"), {}, { column: "owner", by: "team" }, ["Sales", "Engineering", ""], big));
+      for (const k of ["Sales", "Engineering", ""]) expect(got.get(k)?.count.n).toBe(rows.filter((r) => team(r.data.owner) === k).length);
+    }
   });
 });

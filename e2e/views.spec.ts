@@ -61,16 +61,43 @@ test("Wade arranges the columns; they stick after a reload, and only for him", a
   await signIn(page, SUB, "wade@fernwood.dev");
   await open(page, "Customer contracts");
   await option(page, "Columns");
+  // Each change saves at once (decided Dec 9): the table redraws under the open menu, with no Save button.
+  const columnsSaved = () => page.waitForResponse((r) => r.url().includes("/columns?") && r.request().method() === "POST");
+  let done = columnsSaved();
   await page.getByRole("checkbox", { name: "Notice" }).uncheck();
-  // Not built in Freewheel (no §9j line found): moving a column (Move Owner up), freezing the first column and
-  // dragging a column's edge to widen it. Options › Columns only shows or hides columns, with Save columns; the
-  // order, widths and freeze are kept by the kernel (table_prefs) but nothing on the page sets them yet.
-  await shot(page, "b-columns-menu");
-  await page.getByRole("button", { name: "Save columns" }).click();
+  await done;
   await expect(page.getByRole("columnheader", { name: "Notice" })).toHaveCount(0);
+  for (let i = 0; i < 2; i++) {
+    done = columnsSaved();
+    await page.getByRole("button", { name: "Move Owner up" }).click();
+    await done;
+  }
+  done = columnsSaved();
+  await page.getByRole("checkbox", { name: "Freeze the first column" }).check();
+  await done;
+  await expect(page.getByRole("button", { name: "Save columns" })).toHaveCount(0);
+  await shot(page, "b-columns-menu");
+  await expect.poll(async () => { const h = await page.getByRole("columnheader").allTextContents(); return h.indexOf("Owner") < h.indexOf("Renews on"); }).toBe(true);
+  await page.keyboard.press("Escape");
+  const header = page.getByRole("columnheader", { name: "Customer" });
+  const edge = header.getByRole("separator");
+  await header.hover();
+  const box = (await edge.boundingBox())!;
+  await page.mouse.move(box.x + 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 120, box.y + box.height / 2, { steps: 6 });
+  await shot(page, "c-resize");
+  const saved = page.waitForResponse((r) => r.request().method() === "POST");
+  await page.mouse.up();
+  await saved;
   await page.reload();
   await expect(page.getByRole("columnheader", { name: "Notice" })).toHaveCount(0);
-  await expect(page.getByRole("columnheader", { name: "Owner" })).toBeVisible();
+  const heads = await page.getByRole("columnheader").allTextContents();
+  expect(heads.indexOf("Owner")).toBeLessThan(heads.indexOf("Renews on"));
+  expect((await page.getByRole("columnheader", { name: "Customer" }).boundingBox())!.width).toBeGreaterThan(200);
+  // Frozen: the name stays put while the table scrolls sideways.
+  expect(await header.evaluate((th) => getComputedStyle(th).position)).toBe("sticky");
+  expect(await page.getByRole("cell", { name: "Northwind", exact: true }).evaluate((td) => getComputedStyle(td).left)).toBe("40px");
 
   const krishna = await browser.newPage();
   await signIn(krishna, SUB, "krishna@fernwood.dev");

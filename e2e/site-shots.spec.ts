@@ -84,7 +84,7 @@ test("0.4: a contract's renewals beside its record", async ({ page }) => {
   await page.screenshot({ path: hd("related") });
 });
 
-// Deferred (plan §9j F18, decided Dec 7): tutorials (each app's How to use) aren't built in Freewheel.
+// Help is built in G6 (src/web/pages/help.tsx); this screenshot hasn't been run in a browser here yet.
 test.skip("0.4: Spend's tutorial", async ({ page }) => {
   await signIn(page, "fernwood-shots", "wade@fernwood.dev");
   await page.goto(host("fernwood-shots", "/home"));

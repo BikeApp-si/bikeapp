@@ -122,7 +122,7 @@ export async function listRows(call: Call, appRef: string, sheetId: string, qy: 
   const sheet = sheetOf(app, sheetId);
   const p = new Params();
   const where = await whereOf(call, app, sheet, qy, p);
-  const order = `${qy.group ? `${groupOrderSql(call, app, sheet, qy.group, p)}, ` : ""}${orderSql(call, app, sheet, qy.sort, p)}`;
+  const order = `${qy.group ? `${groupOrderSql(call, app, sheet, qy.group, p, qy.sort)}, ` : ""}${orderSql(call, app, sheet, qy.sort, p)}`;
   // A tree with no sort, filter, search or grouping reads as a tree: every row, put in order under its row above, then
   // the part asked for (Bike 1's M28).
   const parent = parentColumn(sheet);

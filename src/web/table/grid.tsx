@@ -38,7 +38,8 @@ export const QUIET = "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1
 
 // A header cell: the column type's grey icon, then its name; the sorted column in ink with its arrow. href: the
 // address that sorts by it.
-export function Head({ icon, sorted, right, href, children, class: extra }: { icon?: string | null; sorted?: "asc" | "desc" | null; right?: boolean; href?: string; children?: Child; class?: string }) {
+// width: the person's own width for it, in px; resize: the address its edge's drag saves the new width to (table-keys.js).
+export function Head({ icon, sorted, right, href, children, class: extra, width, resize }: { icon?: string | null; sorted?: "asc" | "desc" | null; right?: boolean; href?: string; children?: Child; class?: string; width?: number | undefined; resize?: string | undefined }) {
   const inner = (
     <span class={cn("flex items-center gap-1.5", right && "justify-end")}>
       {icon ? <Icon name={icon} size={14} color={sorted ? "#45556C" : "#90A1B9"} /> : null}
@@ -47,7 +48,7 @@ export function Head({ icon, sorted, right, href, children, class: extra }: { ic
     </span>
   );
   return (
-    <th class={cn(sorted && "!text-ink", extra)} {...(sorted ? { "aria-sort": sorted === "asc" ? "ascending" : "descending" } : {})}>
+    <th class={cn(sorted && "!text-ink", resize && "group/th", extra)} {...(sorted ? { "aria-sort": sorted === "asc" ? "ascending" : "descending" } : {})} {...(width ? { style: `width:${width}px;min-width:${width}px;max-width:${width}px` } : {})}>
       {href ? (
         <a href={href} class="block hover:text-ink" hx-boost="true">
           {inner}
@@ -55,6 +56,7 @@ export function Head({ icon, sorted, right, href, children, class: extra }: { ic
       ) : (
         inner
       )}
+      {resize ? <span role="separator" aria-orientation="vertical" data-resize={resize} class="absolute top-0 -right-1 z-[1] h-full w-2 cursor-col-resize opacity-0 group-hover/th:opacity-100 after:absolute after:inset-y-1.5 after:left-[3px] after:w-0.5 after:rounded-full after:bg-primary-border" /> : null}
     </th>
   );
 }

@@ -374,7 +374,7 @@ async function fillLinkedDefaults(call: Call, app: LoadedApp, sheet: Sheet, data
     const v = await evaluateOn(call, app, sheet, null, data, c.default.expr);
     const r = isEmptyValue(v) ? null : checkValue(c, v, sheet);
     if (r?.ok && !isEmptyValue(r.value)) data[c.id] = r.value;
-    else if (c.required && !missing?.includes(c.id) && shown(c, data, call.setup.today)) throw new KernelError(`${c.name} is required.`);
+    else if (c.required && !missing?.includes(c.id) && shown(c, data, call.setup.today)) throw new KernelError(`${c.name} is needed.`);
   }
 }
 

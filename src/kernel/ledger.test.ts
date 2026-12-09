@@ -11,6 +11,7 @@ import { installApp, KernelError, setupCompany } from "./company.ts";
 import { renderCapabilityText } from "./customize/text.ts";
 import { summedColumns } from "./query.ts";
 import { asPerson, listRows } from "./reads.ts";
+import { checkTutorial } from "./tutorial.ts";
 import { importRows, write, type Ctx } from "./write.ts";
 
 // Ported from Bike 1's server/kernel/ledger.test.ts (M29): entries are only added. The kernel works out the balance
@@ -356,13 +357,18 @@ describe("how a ledger reads", () => {
   });
 });
 
-// Bike 1's test also checks a tutorial against this; tutorials aren't carried over yet.
 describe("how to use a ledger", () => {
-  it("says entries are reversed, never changed or deleted", async () => {
+  it("says entries are reversed, never changed or deleted, and refuses a tutorial that says otherwise", async () => {
     const ada = await read(ADA, (call) => accessSummary(call, "stock"));
     const maya = await read(MAYA, (call) => accessSummary(call, "stock"));
     expect(ada.sheets.find((s) => s.name === "Moves")).toMatchObject({ edit: false, delete: false, reverse: true });
     expect(maya.sheets.find((s) => s.name === "Moves")).toMatchObject({ edit: false, delete: false, reverse: false });
     expect(ada.sheets.find((s) => s.name === "Items")).not.toHaveProperty("reverse");
+    const step = (text: string) => ({ purpose: "x", waits: [], cannot: [], steps: [{ title: "Fix a move you got wrong", text, does: { kind: "read" as const, sheet: "Moves", step: null } }] });
+    expect(checkTutorial(ada, step("Find the move and change it, or delete it."))).toEqual([
+      "Step 1 (“Fix a move you got wrong”): moves are only added; a wrong one is reversed, never changed or deleted.",
+    ]);
+    expect(checkTutorial(ada, step("Open the move and press Reverse."))).toEqual([]);
+    expect(checkTutorial(ada, step("Moves can't be changed or deleted; a wrong one is reversed."))).toEqual([]);
   });
 });

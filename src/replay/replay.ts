@@ -129,7 +129,8 @@ export async function replay(sql: postgres.Sql, company: string, entries: Entry[
     if (e.refused !== undefined || refused !== null) {
       if (e.refused === undefined) diff(`Bike 1 saved it; Freewheel refused: ${refused}`);
       else if (refused === null) diff(`Bike 1 refused (${e.refused}); Freewheel saved it`);
-      else if (e.refused !== refused) diff(`refused in other words: Bike 1 “${e.refused}”, Freewheel “${refused}”`);
+      // A missing answer reads "X is needed." where Bike 1 said "X is required." (decided Dec 9).
+      else if (e.refused !== refused && e.refused.replace(/ is required\.$/, " is needed.") !== refused) diff(`refused in other words: Bike 1 “${e.refused}”, Freewheel “${refused}”`);
       else report.same++;
       continue;
     }

@@ -33,14 +33,15 @@ test("on a short window the sidebar keeps the name and Log out in view, and stay
   await expect(page.getByRole("menuitem", { name: "Log out" })).toBeVisible();
 });
 
-// Freewheel adds a row in the table (plan §9j F9, decided default 5): there is no new-row form with "Show all
-// questions" and no calendar beside a date field yet (no §9j line for the calendar).
-test.skip("a date field's calendar fills the date, and typing still works", async ({ page }) => {
+// Freewheel adds a row in the table (plan §9j F9, decided default 5): Start is a date of the record's Edit (7b), left
+// unsaved (Cancel).
+test("a date field's calendar fills the date, and typing still works", async ({ page }) => {
   await signIn(page, "fernwood", "wade@fernwood.dev");
   await page.getByRole("link", { name: "Customer contracts" }).first().click();
-  await page.getByRole("button", { name: "New contract" }).first().click();
-  await page.getByRole("button", { name: "Show all questions" }).click();
-  const start = page.getByLabel("Start", { exact: true });
+  await page.getByRole("cell", { name: "Lumen Retail", exact: true }).getByRole("link").click();
+  const panel = page.getByRole("complementary", { name: "Lumen Retail" });
+  await panel.getByRole("button", { name: "Edit" }).click();
+  const start = panel.getByLabel("Start", { exact: true });
   await start.locator("xpath=..").getByRole("button", { name: "Calendar" }).click();
   await page.getByRole("button", { name: /15th/ }).click();
   await expect(start).toHaveValue(/^[A-Z][a-z]{2} 15, 20\d\d$/);
@@ -50,6 +51,7 @@ test.skip("a date field's calendar fills the date, and typing still works", asyn
   await start.locator("xpath=..").getByRole("button", { name: "Calendar" }).click();
   await expect(page.getByRole("button", { name: "Sunday, November 1st, 2026, selected" })).toBeVisible();
   await page.screenshot({ path: shot("date-picker") });
+  await panel.getByRole("button", { name: "Cancel" }).click();
 });
 
 // #4: on a short window Home's content was centred inside its scrolling area, so its top (the heading and the message

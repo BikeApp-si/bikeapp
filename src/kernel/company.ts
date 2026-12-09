@@ -102,6 +102,8 @@ export function kernelSql(schema: string): string[] {
     `alter table ${s}.company add column if not exists website text, add column if not exists street text, add column if not exists city text, add column if not exists address_region text, add column if not exists country text, add column if not exists currency text, add column if not exists number_grouping text, add column if not exists date_style text, add column if not exists fiscal_year_start integer`,
     // Admins may say yes from their own AI (Settings › MCP, off until an admin turns it on): approve in tools.ts.
     `alter table ${s}.company add column if not exists approve_in_chat boolean not null default false`,
+    // G6 · a practice copy (kernel/practice.ts): the address it was copied from and when; it emails no one and goes after 30 days.
+    `alter table ${s}.company add column if not exists practice_of text, add column if not exists practice_at timestamptz`,
     `create table if not exists ${s}.company_logo (one boolean primary key default true check (one), name text not null, mime text not null, bytes bytea not null, updated_at timestamptz not null, updated_by uuid references ${s}.people (id))`,
     `create or replace trigger change_sets_only_added before update or delete on ${s}.change_sets for each row execute function ${s}.only_added()`,
     `create or replace trigger changes_only_added before update or delete on ${s}.changes for each row execute function ${s}.only_added()`,
@@ -141,6 +143,13 @@ export function kernelSql(schema: string): string[] {
     `create table if not exists ${s}.customize_suggestions (app text not null references ${s}.apps (id) on delete cascade, version integer not null, items jsonb not null, created_at timestamptz not null, primary key (app, version))`,
     // F16 · ontology: the coherence check's one current result, and the hash of the app texts it read (kernel/coherence.ts).
     `create table if not exists ${s}.coherence (one boolean primary key default true check (one), input_hash text not null, items jsonb not null, checked_at timestamptz not null)`,
+    // G6 · each app's tutorial (Bike 1's 0034_tutorials): one per version and kind of access, kept as written; who
+    // closed which ("Got it"). introduce: the card shows on apps made from now on (today's are false) and on any app
+    // after a Customize change, which change_title names.
+    `alter table ${s}.apps add column if not exists introduce boolean not null default false, add column if not exists change_title text`,
+    `alter table ${s}.apps alter column introduce set default true`,
+    `create table if not exists ${s}.tutorials (id uuid primary key default gen_random_uuid(), app text not null references ${s}.apps (id), version integer not null, access_hash text not null, page jsonb not null, steps_hash text not null, written_at timestamptz not null, unique (app, version, access_hash))`,
+    `create table if not exists ${s}.tutorial_seen (person uuid not null references ${s}.people (id), app text not null references ${s}.apps (id), tutorial uuid not null references ${s}.tutorials (id), steps_hash text not null, seen_at timestamptz not null, primary key (person, app))`,
     // As Bike 1's locks (0023): chats and their messages and plans are never deleted; a job is marked, never changed in
     // what it does or removed.
     `create or replace function ${s}.kept() returns trigger language plpgsql as $$ begin raise exception 'This is kept as it was written.'; end $$`,
@@ -154,6 +163,8 @@ export function kernelSql(schema: string): string[] {
     // drafts the AI proposed, waiting on Save; and each person's summary, written from their own numbers.
     `create table if not exists ${s}.dashboards (id uuid primary key default gen_random_uuid(), seq bigint generated always as identity, maker uuid not null references ${s}.people (id), title text not null, shared boolean not null default false, spec jsonb not null, version integer not null default 1, created_at timestamptz not null, updated_at timestamptz not null, updated_by uuid references ${s}.people (id), removed_at timestamptz, removed_by uuid references ${s}.people (id))`,
     `create table if not exists ${s}.dashboard_drafts (id uuid primary key default gen_random_uuid(), author uuid not null references ${s}.people (id), dashboard uuid references ${s}.dashboards (id), prompt text not null, title text not null, spec jsonb not null, created_at timestamptz not null, saved_at timestamptz)`,
+    // Each saved version of a dashboard, kept so a change can be undone (Go back to this version).
+    `create table if not exists ${s}.dashboard_versions (dashboard uuid not null references ${s}.dashboards (id), version integer not null, title text not null, shared boolean not null, spec jsonb not null, saved_at timestamptz not null, saved_by uuid not null references ${s}.people (id), primary key (dashboard, version))`,
     `create table if not exists ${s}.dashboard_summaries (dashboard uuid not null references ${s}.dashboards (id), person uuid not null references ${s}.people (id), version integer not null, text text not null, written_at timestamptz not null, primary key (dashboard, person))`,
     // F19 · row security: every table locked to its company, chats to their author, the record kept as written.
     ...guardSql(schema),

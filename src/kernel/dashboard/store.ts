@@ -1,6 +1,7 @@
-// Dashboards kept (G3): made by admins, each shared with everyone or kept to its maker. What the AI proposed waits as a
+// Dashboards kept (G3): made by admins, each kept to its maker until they share it with everyone. What the AI proposed waits as a
 // draft, private to the admin who asked, until they click Save; the kernel checks it again then. Every save, rename
-// and delete is an Audit log event; a deleted dashboard is marked, never removed, so the record keeps it. Postgres
+// and delete is an Audit log event; a deleted dashboard is marked, never removed, and comes back with Undo; every
+// saved version is kept, so a change can be undone with Go back to this version. Postgres
 // keeps the same lines (tables/security.ts dashboardPolicySql).
 import type postgres from "postgres";
 import { schemaFor } from "../../tables/apply.ts";
@@ -90,6 +91,7 @@ export async function saveDashboard(tx: Db, w: Who, draftId: string, shared: boo
     const [r] = await tx.unsafe<{ id: string }[]>(`insert into ${S(w)}.dashboards (maker, title, shared, spec, created_at, updated_at, updated_by) values ($1, $2, $3, $4, $5, $5, $1) returning id`, [w.person, draft.title, shared, tx.json(spec as never), now]);
     id = r!.id;
   }
+  await keepVersion(tx, w, id, version, draft.title, shared, spec, now);
   await tx.unsafe(`update ${S(w)}.dashboard_drafts set saved_at = $2 where id = $1`, [draft.id, now]);
   await logEvent(tx, w.company, { at: at(w), who: w.person, event: "dashboard.saved", details: { dashboard: quoted(draft.title), version, tiles: spec.tiles.length, seenBy: shared ? "everyone" : "its maker only" } });
   return id;
@@ -106,7 +108,50 @@ export async function renameDashboard(tx: Db, w: Who, id: string, title: string)
   await logEvent(tx, w.company, { at: at(w), who: w.person, event: "dashboard.renamed", details: { from: d.title, to: name } });
 }
 
-// Marked deleted, kept in the record with its tiles.
+const keepVersion = (tx: Db, w: Who, id: string, version: number, title: string, shared: boolean, spec: DashboardSpec, now: string) =>
+  tx.unsafe(`insert into ${S(w)}.dashboard_versions (dashboard, version, title, shared, spec, saved_at, saved_by) values ($1, $2, $3, $4, $5, $6, $7)`, [id, version, title, shared, tx.json(spec as never), now, w.person]);
+
+export type Version = { version: number; title: string; tiles: number; savedAt: Date; savedBy: string };
+
+// Every saved version of a dashboard this person may open, newest first.
+export async function versionsOf(tx: Db, w: Who, id: string): Promise<Version[]> {
+  const d = await getDashboard(tx, w, id);
+  const rows = await tx.unsafe<{ version: number; title: string; tiles: number; saved_at: Date; saved_by: string }[]>(
+    `select v.version, v.title, jsonb_array_length(v.spec->'tiles') as tiles, v.saved_at, p.name as saved_by from ${S(w)}.dashboard_versions v join ${S(w)}.people p on p.id = v.saved_by where v.dashboard = $1 order by v.version desc`,
+    [d.id],
+  );
+  return rows.map((r) => ({ version: r.version, title: r.title, tiles: r.tiles, savedAt: r.saved_at, savedBy: r.saved_by }));
+}
+
+// Go back to an earlier version: its tiles become the next version, checked again against the apps the admin can see
+// now. Who sees it stays as it is; nothing in between is lost, since every version is kept.
+export async function goBackTo(tx: Db, w: Who, id: string, version: number, visible: Visible): Promise<void> {
+  await mustBeAdmin(tx, w);
+  const d = await getDashboard(tx, w, id);
+  const [old] = await tx.unsafe<{ title: string; spec: DashboardSpec }[]>(`select title, spec from ${S(w)}.dashboard_versions where dashboard = $1 and version = $2`, [d.id, version]);
+  if (!old) throw new KernelError("That version doesn't exist.");
+  if (version === d.version) return;
+  const spec = specSchema.parse(old.spec);
+  const problems = checkSpec(spec, visible);
+  if (problems.length) throw new KernelError(problems[0]!, problems);
+  const now = at(w).toISOString();
+  const next = d.version + 1;
+  await tx.unsafe(`update ${S(w)}.dashboards set title = $2, spec = $3, version = $4, updated_at = $5, updated_by = $6 where id = $1`, [d.id, old.title, tx.json(spec as never), next, now, w.person]);
+  await keepVersion(tx, w, d.id, next, old.title, d.shared, spec, now);
+  await logEvent(tx, w.company, { at: at(w), who: w.person, event: "dashboard.went-back", details: { dashboard: quoted(old.title), to: version, version: next } });
+}
+
+// Undo a delete: the dashboard is back, as it was, for whoever saw it before.
+export async function restoreDashboard(tx: Db, w: Who, id: string): Promise<void> {
+  await mustBeAdmin(tx, w);
+  if (!UUID.test(id)) throw new KernelError(GONE);
+  const [r] = await tx.unsafe<{ id: string; title: string }[]>(`select d.id, d.title from ${S(w)}.dashboards d where d.id = $1 and d.removed_at is not null and (d.shared or d.maker = $2)`, [id, w.person]);
+  if (!r) throw new KernelError(GONE);
+  await tx.unsafe(`update ${S(w)}.dashboards set removed_at = null, removed_by = null, updated_at = $2, updated_by = $3 where id = $1`, [r.id, at(w).toISOString(), w.person]);
+  await logEvent(tx, w.company, { at: at(w), who: w.person, event: "dashboard.restored", details: { dashboard: quoted(r.title) } });
+}
+
+// Marked deleted, kept in the record with its tiles; Undo brings it back (restoreDashboard).
 export async function deleteDashboard(tx: Db, w: Who, id: string): Promise<void> {
   await mustBeAdmin(tx, w);
   const d = await getDashboard(tx, w, id);

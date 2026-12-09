@@ -6,7 +6,7 @@ import type { Child } from "hono/jsx";
 import { AiError, NoModel } from "../../ai/gateway.ts";
 import { designDashboard, refreshSummary, tilesFor } from "../../chat/dashboard.ts";
 import { KernelError } from "../../kernel/company.ts";
-import { deleteDashboard, getDashboard, getDraft, listDashboards, renameDashboard, saveDashboard, summaryOf, type Dashboard, type Who } from "../../kernel/dashboard/store.ts";
+import { deleteDashboard, getDashboard, getDraft, goBackTo, listDashboards, renameDashboard, restoreDashboard, saveDashboard, summaryOf, versionsOf, type Dashboard, type Who } from "../../kernel/dashboard/store.ts";
 import type { TileView } from "../../kernel/dashboard/tiles.ts";
 import { asPerson } from "../../kernel/reads.ts";
 import { visibleFiles } from "../../kernel/report/run.ts";
@@ -130,7 +130,8 @@ async function Preview({ c, d, draftId, save }: { c: Ctx; d: Deps; draftId: stri
   const draft = await d.sql.begin((tx) => getDraft(tx, w, draftId));
   const was = draft.dashboard ? await d.sql.begin((tx) => getDashboard(tx, w, draft.dashboard!)) : null;
   const { tiles } = await tilesFor(d.sql, w, draft.spec);
-  const shared = was ? was.shared : true;
+  // A new dashboard starts with its maker only, until they share it.
+  const shared = was ? was.shared : false;
   return (
     <div class="flex flex-col gap-4">
       <form hx-post={save} class="flex flex-wrap items-center gap-3 border-b border-line pb-4">
@@ -215,6 +216,45 @@ async function save(c: Ctx, d: Deps) {
 
 const ofParam = (c: Ctx) => c.req.param("id") ?? "";
 
+// "Deleted · Undo", for 8 seconds after a delete. Undo is a change of its own, with its own Audit entry.
+function DeletedBar({ id }: { id: string }) {
+  return (
+    <div role="status" x-data="{ on: true }" x-show="on" {...{ "x-init": "setTimeout(() => on = false, 8000)" }} class="fixed bottom-6 left-1/2 z-30 flex h-10 -translate-x-1/2 items-center gap-4 rounded-[8px] bg-ink pr-2 pl-4 text-[14.5px] text-white shadow-[0_12px_32px_rgba(15,23,43,.24)]">
+      Dashboard deleted
+      <button type="button" class="h-7 cursor-pointer rounded-[6px] px-2.5 font-medium text-primary-border hover:bg-white/10" hx-post={`/dashboards/${id}/restore`}>
+        Undo
+      </button>
+    </div>
+  );
+}
+
+// Earlier versions, each with Go back to this version (it becomes the next version; nothing is lost).
+async function Versions({ c, d, id, current }: { c: Ctx; d: Deps; id: string; current: number }) {
+  const list = await d.sql.begin((tx) => versionsOf(tx, who(c, d), id));
+  const formats = await companyFormats(d.sql, company(c).address);
+  const earlier = list.filter((v) => v.version !== current);
+  if (!earlier.length) return null;
+  return (
+    <details class="rounded-[8px] border border-line bg-white">
+      <summary class="cursor-pointer px-4 py-2.5 text-[15px] text-muted">Earlier versions · {earlier.length}</summary>
+      <ul class="m-0 list-none border-t border-line p-0">
+        {earlier.map((v) => (
+          <li class="flex items-center gap-3 border-b border-line px-4 py-2 text-[15px] last:border-b-0">
+            <span class="font-medium">Version {v.version}</span>
+            <span class="text-muted">
+              {v.title} · {v.tiles} tiles · {v.savedBy}, {when(v.savedAt, company(c).timeZone, false, formats)}
+            </span>
+            <span class="flex-1" />
+            <Button hx-post={`/dashboards/${id}/change/back`} hx-vals={JSON.stringify({ version: v.version })} hx-target="#dashboard-said">
+              Go back to this version
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export const dashboardsRoutes: RouteDef[] = [
   {
     method: "get",
@@ -225,8 +265,10 @@ export const dashboardsRoutes: RouteDef[] = [
       const list = await d.sql.begin((tx) => listDashboards(tx, who(c, d)));
       const formats = await companyFormats(d.sql, company(c).address);
       const admin = person(c).admin;
+      const deleted = admin ? c.req.query("deleted") : undefined;
       return c.html(
         <Shell shell={shell} title="Dashboards">
+          {deleted ? <DeletedBar id={deleted} /> : null}
           <TopBar title="Dashboards" icon={ICON}>
             {admin && list.length ? (
               <a href="/dashboards/new" class={PRIMARY}>
@@ -371,6 +413,7 @@ export const dashboardsRoutes: RouteDef[] = [
                 </Button>
               </div>
               <div id="dashboard-said" />
+              <Versions c={c} d={d} id={dash.id} current={dash.version} />
               <PromptBox post={`/dashboards/${dash.id}/change/preview`} label="Propose a change" placeholder="Add a tile of deals lost this month, and drop the summary." />
               <div id="dashboard-preview">
                 {shown ? shown.ok ? shown.v : <ErrorText class="!text-left">{shown.why}</ErrorText> : <TileGrid tiles={tiles} dashboardId={null} summary={summary} />}
@@ -404,7 +447,33 @@ export const dashboardsRoutes: RouteDef[] = [
     handle: async (c, d) => {
       const done = await plainly(d.sql.begin((tx) => deleteDashboard(tx, who(c, d), ofParam(c))));
       if (!done.ok) return c.html(<ErrorText class="!text-left">{done.why}</ErrorText>);
-      return c.body(null, 204, { "HX-Redirect": "/dashboards" });
+      return c.body(null, 204, { "HX-Redirect": `/dashboards?deleted=${ofParam(c)}` });
+    },
+  },
+  {
+    method: "post",
+    path: "/dashboards/:id/change/back",
+    access: "admin",
+    partOf: "/dashboards/:id/change",
+    handle: async (c, d) => {
+      const form = await c.req.parseBody();
+      const w = who(c, d);
+      const visible = await asPerson(d.sql, w.company, w.person, w.now!, visibleFiles);
+      const done = await plainly(d.sql.begin((tx) => goBackTo(tx, w, ofParam(c), Number(form.version), visible)));
+      if (!done.ok) return c.html(<ErrorText class="!text-left">{done.why}</ErrorText>);
+      return c.body(null, 204, { "HX-Redirect": `/dashboards/${ofParam(c)}/change` });
+    },
+  },
+  {
+    // Undo a delete.
+    method: "post",
+    path: "/dashboards/:id/restore",
+    access: "admin",
+    partOf: "/dashboards/:id/change",
+    handle: async (c, d) => {
+      const done = await plainly(d.sql.begin((tx) => restoreDashboard(tx, who(c, d), ofParam(c))));
+      if (!done.ok) return c.html(<ErrorText class="!text-left">{done.why}</ErrorText>);
+      return c.body(null, 204, { "HX-Redirect": `/dashboards/${ofParam(c)}` });
     },
   },
 ];

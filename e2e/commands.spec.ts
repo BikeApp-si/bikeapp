@@ -113,9 +113,9 @@ test.skip("plain words become filter chips", async ({ page }) => {
   await expect(page.getByRole("link", { name: /^Remove / })).toHaveCount(0);
 });
 
-// Not built in Freewheel: picking a row with the arrow keys, x to select it and s for its status menu. Freewheel's
-// table moves by cell (arrow keys between cells, Enter to edit, Esc to put it back: plan §9j, F9).
-test.skip("the table moves by keyboard, a status change included", async ({ page }) => {
+// Freewheel: with no cell in focus the arrow keys pick rows (G5); in a cell they still move between cells (F9). The
+// record panel is a side panel (an aside named by the row), not a dialog.
+test("the table moves by keyboard, a status change included", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page, SUB, "wade@fernwood.dev");
   await page.goto(host(SUB, "/home"));
@@ -132,19 +132,19 @@ test.skip("the table moves by keyboard, a status change included", async ({ page
   // Enter opens it; Esc closes the panel, and the row stays picked.
   const name = (await first.locator("td").nth(1).textContent())!.trim();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog", { name })).toBeVisible();
+  await expect(page.getByRole("complementary", { name })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name })).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name })).toHaveCount(0);
   await expect(first).toHaveClass(/outline-primary/);
 
   // x selects it; s opens its status menu, and the keyboard moves it.
   await page.keyboard.press("x");
-  await expect(first.getByRole("checkbox", { name: "Select" })).toBeChecked();
+  await expect(first.getByRole("checkbox", { name: `Pick ${name}` })).toBeChecked();
   await page.keyboard.press("x");
   await page.keyboard.press("s");
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem").first()).toBeVisible();
-  await expect(page.getByRole("dialog", { name })).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name })).toHaveCount(0);
   await page.keyboard.press("ArrowDown");
   await shot(page, "d-keyboard-status");
   // The last item is the move back, Active; End goes there, Enter moves it.

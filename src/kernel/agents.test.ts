@@ -147,7 +147,7 @@ describe("a retry", () => {
   });
 
   it("refused the first time isn't kept: sent again, it is tried again", async () => {
-    await expect(agentWrite(sql, as(maya.id, "req-3"), [add("")])).rejects.toThrow("What for is required.");
+    await expect(agentWrite(sql, as(maya.id, "req-3"), [add("")])).rejects.toThrow("What for is needed.");
     await expect(agentWrite(sql, as(maya.id, "req-3"), [add("Fixed")])).resolves.toMatchObject({ rows: [expect.any(String)] });
   });
 });

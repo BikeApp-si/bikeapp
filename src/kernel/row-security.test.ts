@@ -342,6 +342,12 @@ describe("the record stays as written", () => {
     await denied(`delete from ${SA}.__tables`);
   });
 
+  // From Bike 1's tests/tenancy.sql.test.ts (G6).
+  it("keeps tutorials as written (0.4)", async () => {
+    await denied(`update ${SA}.tutorials set page = '{}'`);
+    await denied(`delete from ${SA}.tutorials`);
+  });
+
   it("lets the app add jobs and mark them, but not change what a job does or remove one", async () => {
     await denied(`update ${SA}.jobs set payload = '{}'`);
     await denied(`update ${SA}.jobs set kind = 'x'`);

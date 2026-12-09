@@ -32,7 +32,7 @@ describe("importRows", () => {
   it("is all or nothing, at any step, in one change set made by an import", async () => {
     expect(
       await refused(importRows(sql, as(), "contracts", "contracts", [{ values: { customer: "Lumen Retail", value: 2_400_000, status: "active" } }, { values: { customer: "Broken" } }])),
-    ).toBe("Row 2: Value a year is required.");
+    ).toBe("Row 2: Value a year is needed.");
     expect(await rows()).toEqual([]);
     const w = await importRows(sql, as(), "contracts", "contracts", [{ values: { ref: "C-1", customer: "Lumen Retail", value: 2_400_000, status: "active" } }]);
     expect(w).toMatchObject({ added: 1, updated: 0 });

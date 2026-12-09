@@ -16,6 +16,8 @@ type Db = postgres.Sql | postgres.TransactionSql;
 export const directorySql = [
   `create schema if not exists bike`,
   `create table if not exists bike.companies (address text primary key, created_at timestamptz not null default now())`,
+  // G6 · a practice copy names the company it was copied from (kernel/practice.ts), so that company's Settings lists it.
+  `alter table bike.companies add column if not exists practice_of text`,
   `create table if not exists bike.rate_limit_events (key text not null, at timestamptz not null)`,
   `create index if not exists rate_limit_events_key on bike.rate_limit_events (key, at)`,
   `create table if not exists bike.signups (id uuid primary key default gen_random_uuid(), token_hash text not null unique, name text not null, email text not null, company text not null, invite text, created_at timestamptz not null, verified_at timestamptz, completed_at timestamptz)`,

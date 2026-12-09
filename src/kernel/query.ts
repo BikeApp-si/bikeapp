@@ -17,7 +17,7 @@ export type Filter =
   | { column: string; op: "contains"; text: string } // text
   | { column: string; op: "between"; from?: number | string | null; to?: number | string | null }; // number, money, date
 export type Sort = { column: string; dir: "asc" | "desc" };
-export type GroupBy = { column: string; by?: "month" };
+export type GroupBy = { column: string; by?: "month" | "team" };
 
 // The parameters of one statement, numbered as they are added.
 export class Params {
@@ -220,6 +220,11 @@ function datedOrder(sheet: Sheet): Sheet["sort"] {
   return d.key ? { column: d.key, dir: "asc", then: newest } : newest;
 }
 
+// With no sort of the person's or the sheet's own, a month's rows come by their date, then as written: a big table
+// reads them straight from the date's index, where the order they were written in would read every row of the month
+// to check whose each is (G5 on next, for speed).
+export const monthByDate = (sheet: Sheet, sort: Sort | null | undefined) => !sort && !(sheet.sort ?? datedOrder(sheet));
+
 // The order rows come in: the sort asked for, else the sheet's own, else the order they were written. Empty values
 // last; ties keep the order they were written in.
 export function orderSql(call: Call, app: LoadedApp, sheet: Sheet, sort: Sort | undefined, p: Params): string {
@@ -255,35 +260,43 @@ export function summedColumns(sheet: Sheet): Column[] {
   );
 }
 
-// Grouping a sheet's rows: by a step, choice, person or linked row, or by the month of a date. (By a person's team
-// comes with People, F12.)
+// Grouping a sheet's rows: by a step, choice, person or linked row, by the month of a date, or by the team of a
+// person (People's Team, read in SQL beside the row; G5).
 export function groupable(sheet: Sheet, g: GroupBy): boolean {
   const c = sheet.columns.find((x) => x.id === g.column);
   if (!c || c.hintFor) return false;
   if (g.by === "month") return c.type === "date" || c.type === "datetime";
+  if (g.by === "team") return c.type === "person";
   return PICKED.has(c.type);
 }
 
-export function groupKeySql(sheet: Sheet, g: GroupBy): string {
+// A person column's team, as SQL over r: null when the person has none (or there is no person).
+export const teamSql = (schema: string, c: Column) => `(select nullif(t.team, '') from ${q(schema)}.people t where t.id = ${col(c)})`;
+
+// schema: the company's, for grouping by team.
+export function groupKeySql(sheet: Sheet, g: GroupBy, schema = ""): string {
   const c = columnOf(sheet, g.column);
   if (!groupable(sheet, g)) throw new KernelError(`Rows can't be grouped by ${c.name}.`);
+  if (g.by === "team") return teamSql(schema, c);
   return g.by === "month" ? `to_char(${col(c)}, 'YYYY-MM')` : `${col(c)}::text`;
 }
 
 // The order groups come in, as SQL over r: steps and choices as set (values no longer offered after them), people and
-// linked rows by name, months in time; rows without a value last.
-export function groupOrderSql(call: Call, app: LoadedApp, sheet: Sheet, g: GroupBy, p: Params): string {
+// linked rows by name, months in time, teams by name; rows without a value last.
+export function groupOrderSql(call: Call, app: LoadedApp, sheet: Sheet, g: GroupBy, p: Params, sort?: Sort | null): string {
   const c = columnOf(sheet, g.column);
   if (!groupable(sheet, g)) throw new KernelError(`Rows can't be grouped by ${c.name}.`);
-  if (g.by === "month") return `to_char(${col(c)}, 'YYYY-MM') asc nulls last`;
+  if (g.by === "month") return `to_char(${col(c)}, 'YYYY-MM') asc nulls last${monthByDate(sheet, sort) ? `, ${col(c)}` : ""}`;
+  if (g.by === "team") return `${teamSql(call.setup.schema, c)} asc nulls last`;
   const first = `(${col(c)} is null)`;
   if (c.type === "step" || c.type === "choice") return `${first}, array_position(${p.add(orderOf(sheet, c))}::text[], ${col(c)}) nulls last, ${col(c)}`;
   return `${first}, ${sortKey(call, app, sheet, c, p)} nulls last, ${col(c)}`;
 }
 
 // The rows of one group, by its key ("" for those without a value), as SQL over r.
-export function groupMatchSql(sheet: Sheet, g: GroupBy, key: string, p: Params): string {
+export function groupMatchSql(sheet: Sheet, g: GroupBy, key: string, p: Params, schema = ""): string {
   const c = columnOf(sheet, g.column);
+  if (g.by === "team") return key ? `${teamSql(schema, c)} = ${p.add(key)}::text` : `${teamSql(schema, c)} is null`;
   if (!key) return `${col(c)} is null`;
   if (g.by === "month") {
     const from = p.add(`${key}-01`);
@@ -295,9 +308,11 @@ export function groupMatchSql(sheet: Sheet, g: GroupBy, key: string, p: Params):
   return `${col(c)} = ${p.add(key)}::text`;
 }
 
-// The key a row is grouped under: its value, or its month; "" when it has none.
-export function groupKeyOf(g: GroupBy, value: unknown): string {
+// The key a row is grouped under: its value, its month, or its person's team (teams: each person's); "" when it has
+// none.
+export function groupKeyOf(g: GroupBy, value: unknown, teams?: Map<string, string>): string {
   if (value === null || value === undefined || value === "") return "";
+  if (g.by === "team") return teams?.get(String(value)) ?? "";
   return g.by === "month" ? String(value).slice(0, 7) : String(value);
 }
 

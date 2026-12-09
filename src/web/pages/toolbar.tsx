@@ -9,10 +9,12 @@ import { Icon } from "../icons.tsx";
 import { cn } from "../kit.tsx";
 import { QUIET } from "../table/grid.tsx";
 import { queryString } from "./sheet-state.ts";
-import type { SheetView } from "./sheet.ts";
+import { columnRank, type SheetView } from "./sheet.ts";
 
 const MENU = "absolute top-full z-30 mt-1 flex min-w-52 flex-col rounded-[8px] border border-line bg-white p-1 text-[14.5px] shadow-[0_4px_16px_rgba(15,23,43,.08)]";
 const ITEM = "flex h-8 cursor-pointer items-center gap-2 rounded-[6px] px-2 text-left text-ink hover:bg-fill";
+// A column's move up or down in Options › Columns: quiet until its line is under the mouse.
+const MOVE = "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-muted opacity-0 group-hover/col:opacity-100 focus-visible:opacity-100 hover:bg-fill hover:text-ink";
 const LABEL = "px-2 pt-2 pb-1 text-[12.5px] font-medium text-muted";
 const SMALL_INPUT = "h-8 w-full rounded-[6px] border border-line bg-white px-2 text-[14.5px] outline-none focus:border-primary";
 
@@ -216,10 +218,11 @@ export function Chips({ v, base, people }: { v: SheetView; base: string; people:
   );
 }
 
-// Options: Layout (Table or Board, when the sheet has steps), Group (by a step, choice or person, or a date's month)
+// Options: Layout (Table or Board, when the sheet has steps), Group (by a step, choice, person or linked row, a
+// person's team, or a date's month)
 // and Columns (which to show, kept for this person).
 export function OptionsMenu({ v, base }: { v: SheetView; base: string }) {
-  const groupable = v.sheet.columns.filter((c) => !c.hintFor && (PICKED.has(c.type) || c.type === "date"));
+  const groupable = v.sheet.columns.filter((c) => !c.hintFor && (PICKED.has(c.type) || c.type === "link" || c.type === "date"));
   return (
     <Menu label="Options" icon="sliders-horizontal" right>
       <div class="w-64">
@@ -243,25 +246,46 @@ export function OptionsMenu({ v, base }: { v: SheetView; base: string }) {
               No grouping
             </a>
             {groupable.map((c) => (
-              <a href={`${base}?${queryString({ ...v, group: c.type === "date" ? { column: c.id, by: "month" } : { column: c.id } })}`} class={cn(ITEM, v.group?.column === c.id && "font-medium")}>
-                {c.type === "date" ? `${c.name}, by month` : c.name}
-              </a>
+              <>
+                <a href={`${base}?${queryString({ ...v, group: c.type === "date" ? { column: c.id, by: "month" } : { column: c.id } })}`} class={cn(ITEM, v.group?.column === c.id && v.group.by !== "team" && "font-medium")}>
+                  {c.type === "date" ? `${c.name}, by month` : c.name}
+                </a>
+                {/* A person's own row in People: their team. */}
+                {c.type === "person" ? (
+                  <a href={`${base}?${queryString({ ...v, group: { column: c.id, by: "team" } })}`} class={cn(ITEM, v.group?.column === c.id && v.group.by === "team" && "font-medium")}>
+                    Team (of {c.name})
+                  </a>
+                ) : null}
+              </>
             ))}
           </>
         ) : null}
         <div class={LABEL}>Columns</div>
-        <form hx-post={`${base}/columns?${queryString(v)}`} hx-swap="none" class="flex flex-col px-2 pb-2">
-          {v.sheet.columns
+        {/* Saved at once, as a dragged width is: each change sends the whole list, in its order. */}
+        <form hx-post={`${base}/columns?${queryString(v)}`} hx-trigger="change, bike:moved" hx-swap="none" class="flex flex-col px-2 pb-2">
+          {/* Each column in the person's order: shown or not, moved up or down. */}
+          {[...v.sheet.columns]
             .filter((c) => !c.hintFor && c.id !== v.sheet.titleColumn)
+            .sort((a, b) => columnRank(v.sheet, v.order)(a.id) - columnRank(v.sheet, v.order)(b.id))
             .map((c) => (
-              <label class="flex h-7 items-center gap-2 text-[14px]">
-                <input type="checkbox" name="show" value={c.id} checked={!v.hidden.includes(c.id)} class="accent-primary" />
-                {c.name}
-              </label>
+              <div data-col class="group/col flex h-7 items-center gap-1 text-[14px]">
+                <input type="hidden" name="order" value={c.id} />
+                <label class="flex min-w-0 flex-1 items-center gap-2">
+                  <input type="checkbox" name="show" value={c.id} checked={!v.hidden.includes(c.id)} class="accent-primary" />
+                  <span class="truncate">{c.name}</span>
+                </label>
+                <button type="button" aria-label={`Move ${c.name} up`} class={MOVE} {...{ "@click": "const r = $el.closest('[data-col]'); if (r.previousElementSibling?.matches('[data-col]')) { r.previousElementSibling.before(r); $el.focus(); $dispatch('bike:moved') }" }}>
+                  <Icon name="arrow-up" size={13} />
+                </button>
+                <button type="button" aria-label={`Move ${c.name} down`} class={MOVE} {...{ "@click": "const r = $el.closest('[data-col]'); if (r.nextElementSibling?.matches('[data-col]')) { r.nextElementSibling.after(r); $el.focus(); $dispatch('bike:moved') }" }}>
+                  <Icon name="arrow-down" size={13} />
+                </button>
+              </div>
             ))}
-          <button type="submit" class="mt-1 h-8 cursor-pointer rounded-[6px] border border-line text-[14px] font-medium hover:bg-fill">
-            Save columns
-          </button>
+          <label class="mt-1 flex h-7 items-center gap-2 border-t border-fill pt-1 text-[14px]">
+            <input type="checkbox" name="frozen" value="1" checked={v.frozen} class="accent-primary" />
+            Freeze the first column
+          </label>
         </form>
         <a href={`${base}/export`} class={cn(ITEM, "border-t border-fill")}>
           Export as CSV

@@ -4,9 +4,13 @@
 // table with the person's access, also when another person's change arrives (live updates).
 import { ledgerOf, type Column } from "../../appfile/file.ts";
 import { RowTag } from "../table/row-tag.tsx";
+import { HoverCardBox, LinkedCard, LinkedHover, LinkedName } from "../table/linked-card.tsx";
+import { companyFormats } from "../../kernel/settings.ts";
+import { findRow } from "../../kernel/reads.ts";
 import { StepMenu } from "../table/step-menu.tsx";
 import { forEachAdd, ForEachDialog, forEachState } from "./for-each.tsx";
 import { KernelError } from "../../kernel/company.ts";
+import { canAtAll } from "../../kernel/call.ts";
 import { asPerson } from "../../kernel/reads.ts";
 import { undo, write, type Ctx as WriteCtx, type Op } from "../../kernel/write.ts";
 import { dayIn, displayValue, formatMoney, US, type Formats } from "../../lib/format.ts";
@@ -24,6 +28,7 @@ import { deletePreview, type DeletePreview } from "../../kernel/delete-preview.t
 import { saveUpload } from "../../kernel/uploads.ts";
 import { appsFor } from "../../kernel/reads.ts";
 import { FileField } from "../record/file-question.tsx";
+import { asPills, DateInput, GrowingNote, moneyAttrs, Pills } from "../record/inputs.tsx";
 import { deleteApp, deleteImpact } from "../../kernel/delete-app.ts";
 import { AppMenu, DeleteAppDialog } from "./app-menu.tsx";
 import { rowHistory } from "../../kernel/history.ts";
@@ -33,10 +38,11 @@ import { AppTabs } from "./customize.tsx";
 import { BulkActions, Chips, FilterMenu, MoveChoices, OptionsMenu, ViewPicker } from "./toolbar.tsx";
 import { deleteView, saveTablePrefs, saveView, tablePrefsFor, viewsFor, type SavedView } from "../../kernel/saved-views.ts";
 import { movesForAll } from "../../kernel/reads.ts";
-import { choicesFor, laneCards, namesFor, sheetView, type Cell, type RowGroup, type SheetQuery, type SheetView, type ViewRow } from "./sheet.ts";
+import { choicesFor, laneCards, namesFor, sheetView, viewRow, type Cell, type RowGroup, type SheetQuery, type SheetView, type ViewRow } from "./sheet.ts";
 // F16 · filter words: the Filter menu's words box.
 import { hasModel } from "../../ai/settings.ts";
 import { saidOf } from "./filter-words.tsx";
+import { HelpButton, HelpCardSlot, helpRoutes } from "./help.tsx";
 
 const PAGE = "/a/:app";
 const CELL_INPUT = "h-8 w-full min-w-36 rounded-[6px] border border-primary bg-white px-2 text-[15px] outline-none shadow-[0_0_0_3px_#DCEEFF]";
@@ -66,11 +72,12 @@ function StepCell({ v, row, base }: { v: SheetView; row: ViewRow; base: string }
   return <StepMenu steps={v.sheet.steps ?? []} at={row.step} moves={row.moves} title={row.title} label={`Move ${row.title} on`} action={(step) => `${base}/move?row=${row.id}&step=${step}`} target="#table" />;
 }
 
-function CellText({ cell }: { cell: Cell }) {
+function CellText({ cell, base }: { cell: Cell; base?: string }) {
   const c = cell.column;
   if (c.type === "step") return null;
   if (!cell.text) return <span class="text-[#90A1B9]">—</span>;
   if (c.type === "person") return <PersonChip name={cell.text} />;
+  if (c.type === "link" && base && typeof cell.value === "string") return <LinkedName base={base} id={cell.value} link={!cell.editable}>{cell.text}</LinkedName>;
   if (c.type === "file" && typeof cell.value === "string")
     return (
       <a href={`/files/${cell.value}`} target="_blank" rel="noreferrer" class="inline-flex">
@@ -81,9 +88,24 @@ function CellText({ cell }: { cell: Cell }) {
   return <>{cell.text}</>;
 }
 
+// A tree's row (M28): set in by its level, with a fold that hides the rows under it (table-keys.js).
+function TreeFold({ row }: { row: ViewRow }) {
+  return (
+    <span class="-mr-1 inline-flex shrink-0 items-center" style={`padding-left:${(row.level ?? 0) * 18}px`}>
+      {row.branch ? (
+        <button type="button" data-fold aria-label="Hide the rows under it" aria-expanded="true" class="inline-flex size-5 cursor-pointer items-center justify-center rounded-[4px] text-muted transition-transform hover:bg-fill hover:text-ink aria-[expanded=false]:-rotate-90">
+          <Icon name="chevron-down" size={14} />
+        </button>
+      ) : (
+        <span class="inline-block size-5" />
+      )}
+    </span>
+  );
+}
+
 function TableRow({ v, row, base, state }: { v: SheetView; row: ViewRow; base: string; state: string }) {
   return (
-    <tr class={ROW} data-row={row.id}>
+    <tr class={ROW} data-row={row.id} {...(row.level !== undefined ? { "data-level": row.level } : {})}>
       <td class={CHECK}>{v.canPick ? <RowCheck id={row.id} label={`Pick ${row.title}`} /> : null}</td>
       {row.cells.map((cell, i) => {
         const c = cell.column;
@@ -97,16 +119,19 @@ function TableRow({ v, row, base, state }: { v: SheetView; row: ViewRow; base: s
               <StepCell v={v} row={row} base={base} />
             ) : c.id === v.sheet.titleColumn ? (
               <span class="flex min-w-0 items-center gap-2">
-              <a href={`${base}?${state}&row=${row.id}`} class="block min-w-0 flex-1 cursor-pointer" hx-get={`${base}/row?${state}&row=${row.id}`} hx-target="#panel" hx-swap="outerHTML" hx-push-url={`${base}?${state}&row=${row.id}`}>
-                {i === 0 && hasTile(c) ? <TitleTile id={row.id} name={row.title || cell.text} /> : <CellText cell={cell} />}
-              </a>
+              {row.level !== undefined ? <TreeFold row={row} /> : null}
+              <LinkedHover base={base} id={c.type === "link" && typeof cell.value === "string" ? cell.value : null}>
+                <a href={`${base}?${state}&row=${row.id}`} class="block min-w-0 flex-1 cursor-pointer" hx-get={`${base}/row?${state}&row=${row.id}`} hx-target="#panel" hx-swap="outerHTML" hx-push-url={`${base}?${state}&row=${row.id}`}>
+                  {i === 0 && hasTile(c) ? <TitleTile id={row.id} name={row.title || cell.text} /> : <CellText cell={cell} />}
+                </a>
+              </LinkedHover>
               <RowTag sheet={v.sheet} row={row} f={v.formats} />
               </span>
             ) : c.id === ledgerOf(v.sheet)?.amount && typeof cell.value === "number" && cell.value > 0 ? (
               // A ledger's amount above zero reads "+3 days", so entries in and out read apart (M29).
               <>+{cell.text}</>
             ) : (
-              <CellText cell={cell} />
+              <CellText cell={cell} base={base} />
             )}
           </td>
         );
@@ -209,8 +234,15 @@ function Cards({ v, cards, next, step, base, state }: { v: Pick<SheetView, "colu
   );
 }
 
+// Freeze the first column (Options › Columns): the check column and the name stay in view while the table scrolls
+// sideways, on the row's own white.
+const FROZEN = cn(
+  "[&_tr>:nth-child(-n+2)]:sticky [&_tr>:nth-child(-n+2)]:z-[1] [&_tr>:nth-child(-n+2)]:bg-inherit [&_thead_tr>:nth-child(-n+2)]:z-[2]",
+  "[&_tr>:nth-child(1)]:left-0 [&_tr>:nth-child(2)]:left-10 [&_tr>:nth-child(2)]:shadow-[1px_0_0_#E3E6EA]",
+);
+
 // The table and its totals: the part every write and every live update redraws.
-export function SheetTable({ v, base, open }: { v: SheetView; base: string; open?: boolean }) {
+export function SheetTable({ v, base, open }: { v: SheetView; base: string; open?: boolean | string }) {
   const state = stateOf(v);
   const sortHref = (col: Column) => {
     const dir = v.sort?.column === col.id && v.sort.dir === "asc" ? "desc" : "asc";
@@ -227,12 +259,12 @@ export function SheetTable({ v, base, open }: { v: SheetView; base: string; open
     );
   return (
     <div id="table" {...refresh} style={UNDER_TOOLBAR} {...{ "x-init": "picked = []" }}>
-      <Grid label={v.sheet.name}>
+      <Grid label={v.sheet.name} class={cn(v.frozen && FROZEN)}>
         <thead>
           <tr class="group/head">
             <th class={CHECK}>{v.canPick ? <AllCheck /> : null}</th>
             {v.columns.map((c) => (
-              <Head icon={COLUMN_ICONS[c.type]} right={numeric(c)} sorted={v.sort?.column === c.id ? v.sort.dir : null} href={sortHref(c)}>
+              <Head icon={COLUMN_ICONS[c.type]} right={numeric(c)} sorted={v.sort?.column === c.id ? v.sort.dir : null} href={sortHref(c)} width={v.widths[c.id]} resize={`${base}/width?${state}&col=${c.id}`}>
                 {c.name}
               </Head>
             ))}
@@ -271,9 +303,9 @@ function countText(v: SheetView) {
 }
 
 // open: the form opens as soon as the table is drawn (the Do it yourself link, ?new=1).
-function AddRowButton({ v, base, state, open }: { v: SheetView; base: string; state: string; open?: boolean }) {
+function AddRowButton({ v, base, state, open }: { v: SheetView; base: string; state: string; open?: boolean | string }) {
   return (
-    <tr id="new-row" {...(open ? { "hx-get": `${base}/new?${state}`, "hx-trigger": "load", "hx-swap": "outerHTML" } : {})}>
+    <tr id="new-row" {...(open ? { "hx-get": `${base}/new?${state}${typeof open === "string" ? open : ""}`, "hx-trigger": "load", "hx-swap": "outerHTML" } : {})}>
       <td class={CHECK} />
       <td colspan={v.columns.length}>
         <button type="button" class="-ml-2 inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[6px] px-2 text-[14.5px] text-muted hover:bg-fill hover:text-ink" hx-get={`${base}/new?${state}`} hx-target="#new-row" hx-swap="outerHTML">
@@ -287,7 +319,14 @@ function AddRowButton({ v, base, state, open }: { v: SheetView; base: string; st
 
 // An input for one value: a list for choices, people and links, text for the rest (typed as the table reads it).
 // typed: what was typed before a refusal, shown as it was (a stored value is read as the table reads it).
-function ValueInput({ column, value, choices, attrs, typed, f = US }: { column: Column; value: unknown; choices: { id: string; name: string }[] | null; attrs?: Record<string, unknown>; typed?: string; f?: Formats }) {
+// form: a new row's question (pills for a few choices, a calendar beside a date), not a cell's editor.
+function ValueInput({ column, value, choices, attrs, typed, f = US, form }: { column: Column; value: unknown; choices: { id: string; name: string }[] | null; attrs?: Record<string, unknown>; typed?: string; f?: Formats; form?: boolean }) {
+  if (form && choices && asPills(column, choices)) {
+    const { autofocus, ...rest } = attrs ?? {};
+    return <Pills column={column} value={value} choices={choices} autofocus={!!autofocus} extra={rest} />;
+  }
+  if (form && column.type === "long_text") return <GrowingNote column={column} text={typed ?? inputText(column.type, value, f)} class={CELL_INPUT.replace("h-8 ", "")} {...(attrs ? { attrs } : {})} />;
+  if (form && column.type === "date") return <DateInput column={column} text={typed ?? inputText(column.type, value, f)} f={f} class={CELL_INPUT} {...(attrs ? { attrs } : {})} />;
   if (choices)
     return (
       <select name={`v.${column.id}`} aria-label={column.name} class={CELL_INPUT} {...attrs}>
@@ -299,7 +338,7 @@ function ValueInput({ column, value, choices, attrs, typed, f = US }: { column: 
         ))}
       </select>
     );
-  return <input name={`v.${column.id}`} aria-label={column.name} value={typed ?? inputText(column.type, value, f)} autocomplete="off" class={CELL_INPUT} {...attrs} />;
+  return <input name={`v.${column.id}`} aria-label={column.name} value={typed ?? inputText(column.type, value, f)} autocomplete="off" class={CELL_INPUT} {...moneyAttrs(column, f)} {...attrs} />;
 }
 
 function Problem({ text, colspan }: { text: string; colspan?: number }) {
@@ -346,6 +385,12 @@ function SheetToolbar({ v, base, views, words }: { v: SheetView; base: string; v
               </a>
             ))
         : null}
+      {/* An admin's + for a sheet: Customize, with "Add a sheet to …" typed in, not sent (as the + for a column). */}
+      {v.admin ? (
+        <a href={`${base}/customize?say=${encodeURIComponent(`Add a sheet to ${v.app.file.name}: `)}`} aria-label="Add a sheet" class="inline-flex size-7 shrink-0 items-center justify-center rounded-[6px] text-muted hover:bg-active-nav hover:text-ink">
+          <Icon name="plus" size={14} />
+        </a>
+      ) : null}
       <span class="flex-1" />
       <span x-show="!picked.length" class="inline-flex items-center gap-0.5">
         <label class="inline-flex h-7 w-52 shrink-0 items-center gap-2 rounded-[6px] px-2 text-[14.5px] text-muted hover:bg-active-nav focus-within:text-ink focus-within:ring-1 focus-within:ring-line">
@@ -392,7 +437,7 @@ function SheetToolbar({ v, base, views, words }: { v: SheetView; base: string; v
   );
 }
 
-function DataPage({ v, base, color, open, panel, views, words }: { v: SheetView; base: string; color: string; open: boolean; panel?: JSX.Element | null; views: SavedView[]; words?: { said: string[]; model: boolean } }) {
+function DataPage({ v, base, color, open, panel, views, words }: { v: SheetView; base: string; color: string; open: boolean | string; panel?: JSX.Element | null; views: SavedView[]; words?: { said: string[]; model: boolean } }) {
   return (
     <>
       <TopBar title={v.app.file.name} icon={<Icon name={v.app.file.icon} color={color} />}>
@@ -403,12 +448,15 @@ function DataPage({ v, base, color, open, panel, views, words }: { v: SheetView;
             {v.sheet.addAction ?? `New ${v.rowOne}`}
           </button>
         ) : null}
+        {words?.model ? <HelpButton base={base} /> : null}
         {v.admin ? <AppMenu base={base} name={v.app.file.name} sheetCount={v.tabs.length} importInto={v.canAdd && words?.model ? { app: v.app.key, sheet: v.sheet.id, name: v.sheet.name } : null} /> : null}
       </TopBar>
       <div class="relative min-h-0 flex-1 overflow-auto" x-data="{ picked: [] }" {...{ "@keydown.window.slash": "if (!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)) { $event.preventDefault(); document.getElementById('search').focus() }" }}>
         <SheetToolbar v={v} base={base} views={views} words={words} />
         <Chips v={v} base={base} people={v.people} />
+        {words?.model ? <HelpCardSlot base={base} /> : null}
         <SheetTable v={v} base={base} open={open} />
+        <HoverCardBox />
         <div id="dialog" />
         <div id="toast" />
         {panel ?? <div id="panel" />}
@@ -465,6 +513,29 @@ function valuesFrom(form: Record<string, unknown>, columns: Column[], f: Formats
   }
   return { values };
 }
+
+// The check route on an answer, as it is typed or picked, its words into `target`.
+const checkAttrs = (base: string, sheet: string, col: string, target: string) => ({ "hx-post": `${base}/check?sheet=${sheet}&col=${col}`, "hx-trigger": "input changed delay:300ms, change", "hx-target": target, "hx-swap": "innerHTML" });
+
+// One answer's problem as typed: a required one left empty, or text that doesn't read as its type; else nothing.
+function problemOf(col: Column, raw: unknown, f: Formats): string {
+  const text = typeof raw === "string" ? raw : "";
+  if (!text.trim()) return col.required ? `${col.name} is needed.` : "";
+  if (col.type === "choice" || col.type === "person" || col.type === "link" || col.type === "file") return "";
+  const p = parseInput(col.type, text, col.name, f);
+  return p.ok ? "" : p.error;
+}
+
+// A new row's link given in the address (a record's "Add renewal"): "&v.<column>=<row>", passed on to its form.
+const prefillOf = (c: Ctx) =>
+  Object.entries(c.req.query())
+    .filter(([k]) => /^v\.[\w-]+$/.test(k))
+    .map(([k, x]) => `&${k}=${encodeURIComponent(x)}`)
+    .join("");
+const givenOf = (c: Ctx, v: SheetView): Record<string, string> =>
+  Object.fromEntries(v.sheet.columns.filter((x) => x.type === "link" && c.req.query(`v.${x.id}`)).map((x) => [`v.${x.id}`, c.req.query(`v.${x.id}`)!]));
+// The links a new row's form carries without asking them (kept in hidden inputs); the kernel checks them as any value.
+const givenLinks = (v: SheetView, form: Record<string, unknown>) => v.sheet.columns.filter((x) => x.type === "link" && !v.quick.some((q) => q.id === x.id) && typeof form[`v.${x.id}`] === "string");
 
 const rowOf = (v: SheetView, id: string | undefined) => {
   const r = v.rows.find((x) => x.id === id);
@@ -533,8 +604,8 @@ const dataRoutes: RouteDef[] = [
       const rowId = c.req.query("row");
       const rec = rowId ? await read(c, d, (call) => readRecord(call, key, rowId)).catch((e) => (e instanceof KernelError ? null : Promise.reject(e))) : null;
       return c.html(
-        <Shell shell={shell} title={v.app.file.name} scripts={["table-keys.js", "board.js", "table-pages.js"]}>
-          <DataPage v={v} views={views} base={`/a/${key}`} color={color} open={c.req.query("new") === "1" && v.canAdd} panel={rec ? <RecordPanel rec={rec} base={`/a/${key}`} state={stateOf(v)} /> : null} words={{ said: saidOf(c), model: await hasModel(d.sql, company(c).address) }} />
+        <Shell shell={shell} title={v.app.file.name} scripts={["table-keys.js", "board.js", "table-pages.js", "inputs.js"]}>
+          <DataPage v={v} views={views} base={`/a/${key}`} color={color} open={c.req.query("new") === "1" && v.canAdd && (prefillOf(c) || true)} panel={rec ? <RecordPanel rec={rec} base={`/a/${key}`} state={stateOf(v)} /> : null} words={{ said: saidOf(c), model: await hasModel(d.sql, company(c).address) }} />
         </Shell>,
       );
     },
@@ -569,6 +640,57 @@ const dataRoutes: RouteDef[] = [
       const base = `/a/${c.req.param("app")}`;
       const out = await read(c, d, (call) => laneCards(call, c.req.param("app")!, queryOf(c), c.req.query("lane") ?? ""));
       return c.html(<Cards v={out.v} cards={out.cards} next={out.next} step={out.step.id} base={base} state={stateOf({ ...out.v, layout: "board" })} />);
+    },
+  },
+  {
+    // A linked row's hover card: read as this person, so a row they can't see shows nothing of it.
+    method: "get",
+    path: `${PAGE}/card`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const out = await read(c, d, async (call) => {
+        const found = await findRow(call, c.req.query("row") ?? "", await appsFor(call));
+        const { names, load } = await namesFor(call, found.app, found.sheet);
+        await load([found.row]);
+        const row = await viewRow(call, found.app, found.sheet, found.row, names, await companyFormats(call.tx, call.ctx.company));
+        return { row, href: `/a/${found.app.key}?sheet=${found.sheet.id}&row=${found.row.id}`, sheetName: found.sheet.name, titleColumn: found.sheet.titleColumn };
+      }).catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
+      if (!out) return c.html(<span class="text-muted">That row doesn't exist, or you can't see it.</span>);
+      return c.html(<LinkedCard {...out} />);
+    },
+  },
+  {
+    // Checks as you type (Bike 1's M16): what is wrong with one answer, in the words the save would refuse it with,
+    // before anything is sent; nothing when it reads. Nothing is written.
+    method: "post",
+    path: `${PAGE}/check`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const form = await c.req.parseBody();
+      const out = await read(c, d, async (call) => {
+        const app = (await appsFor(call)).find((a) => a.key === c.req.param("app"));
+        const sheet = app?.file.sheets.find((s) => s.id === c.req.query("sheet"));
+        const col = sheet?.columns.find((x) => x.id === c.req.query("col"));
+        if (!app || !sheet || !col || !(await canAtAll(call, app, sheet, "see"))) return "";
+        return problemOf(col, form[`v.${col.id}`], await companyFormats(call.tx, call.ctx.company));
+      });
+      return c.html(<>{out}</>);
+    },
+  },
+  {
+    // A linked row's name: its own app's page, with the row open.
+    method: "get",
+    path: `${PAGE}/linked`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const to = await read(c, d, async (call) => {
+        const found = await findRow(call, c.req.query("row") ?? "", await appsFor(call));
+        return `/a/${found.app.key}?sheet=${found.sheet.id}&row=${found.row.id}`;
+      }).catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
+      return to ? c.redirect(to, 303) : c.notFound();
     },
   },
   {
@@ -663,7 +785,8 @@ const dataRoutes: RouteDef[] = [
         for (const col of v.quick) choices[col.id] = await choicesFor(call, v.app, col);
         return { v, choices };
       });
-      return c.html(<NewRow v={out.v} base={`/a/${c.req.param("app")}`} choices={out.choices} />);
+      const given = givenOf(c, out.v);
+      return c.html(<NewRow v={out.v} base={`/a/${c.req.param("app")}`} choices={out.choices} {...(Object.keys(given).length ? { typed: given } : {})} />);
     },
   },
   {
@@ -679,7 +802,7 @@ const dataRoutes: RouteDef[] = [
         c,
         d,
         (v) => {
-          const got = valuesFrom(form, v.quick, v.formats);
+          const got = valuesFrom(form, [...v.quick, ...givenLinks(v, form)], v.formats);
           if ("problem" in got) throw new KernelError(got.problem);
           values = got.values;
           return [{ kind: "add", app: v.app.key, sheet: v.sheet.id, values }];
@@ -820,20 +943,43 @@ const dataRoutes: RouteDef[] = [
     },
   },
   {
-    // Options › Columns: which columns this person sees, kept for them.
+    // Options › Columns: which columns this person sees, in what order, and whether the name column stays in view;
+    // kept for them.
     method: "post",
     path: `${PAGE}/columns`,
     access: "person",
     partOf: PAGE,
     handle: async (c, d) => {
       const key = c.req.param("app")!;
-      const shown = (await c.req.parseBody({ all: true })).show;
-      const show = new Set((Array.isArray(shown) ? shown : shown ? [shown] : []).map(String));
+      const body = await c.req.parseBody({ all: true });
+      const list = (x: unknown) => (Array.isArray(x) ? x : x ? [x] : []).map(String);
+      const show = new Set(list(body.show));
       const v = await viewOf(c, d, queryOf(c));
       const hidden = v.sheet.columns.filter((x) => !x.hintFor && x.id !== v.sheet.titleColumn && !show.has(x.id)).map((x) => x.id);
       const before = await tablePrefsFor(d.sql, whoOf(c, d), key, v.sheet.id);
-      await saveTablePrefs(d.sql, whoOf(c, d), key, v.sheet.id, { order: before?.order ?? [], widths: before?.widths ?? {}, frozen: before?.frozen ?? false, hidden });
+      const order = list(body.order).filter((id) => v.sheet.columns.some((x) => x.id === id));
+      await saveTablePrefs(d.sql, whoOf(c, d), key, v.sheet.id, { order: order.length ? order : (before?.order ?? []), widths: before?.widths ?? {}, frozen: body.frozen === "1", hidden });
+      // Saved at once from the open menu: the table redraws under it, the menu stays open.
+      if (c.req.header("hx-request")) return c.body(null, 204, { "HX-Trigger": "bike:table" });
       return goTo(c, `/a/${key}?${stateOf(v)}`);
+    },
+  },
+  {
+    // A column widened (or narrowed) by its header's edge: kept for this person.
+    method: "post",
+    path: `${PAGE}/width`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const key = c.req.param("app")!;
+      const v = await viewOf(c, d, queryOf(c));
+      const col = v.sheet.columns.find((x) => x.id === c.req.query("col"));
+      const px = Math.round(Number(c.req.query("px")));
+      if (!col || !Number.isFinite(px)) return c.body(null, 400);
+      const before = await tablePrefsFor(d.sql, whoOf(c, d), key, v.sheet.id);
+      const widths = { ...(before?.widths ?? {}), [col.id]: Math.min(800, Math.max(60, px)) };
+      await saveTablePrefs(d.sql, whoOf(c, d), key, v.sheet.id, { order: before?.order ?? [], hidden: before?.hidden ?? [], frozen: before?.frozen ?? false, widths });
+      return c.body(null, 204);
     },
   },
   {
@@ -1047,7 +1193,7 @@ const panelRoutes: RouteDef[] = [
       const rec = await recordOf(c, d);
       const rel = rec.related.find((r) => `${r.app.key}/${r.sheet.id}/${r.column.id}` === c.req.query("in"));
       if (!rel) throw new KernelError("That sheet doesn't exist, or you can't see it.");
-      return c.html(<RelatedTable rel={rel} />);
+      return c.html(<RelatedTable rel={rel} rowId={rec.row.id} />);
     },
   },
   {
@@ -1155,20 +1301,24 @@ function NewRow({ v, base, choices, typed, problem }: { v: SheetView; base: stri
   const start = v.sheet.steps?.find((s) => s.start);
   const asked = new Set(v.quick.map((q) => q.id));
   return (
-    <tr id="new-row" aria-label={`New ${v.rowOne}`} class="bg-primary-light/40" hx-post={`${base}/add?${state}`} hx-trigger="keydown[key=='Enter']" hx-include="this" hx-target="#table" hx-swap="outerHTML">
-      <td class={CHECK} />
+    <tr id="new-row" aria-label={`New ${v.rowOne}`} class="bg-primary-light/40" hx-post={`${base}/add?${state}`} hx-trigger="keydown[key=='Enter'&&!shiftKey]" hx-include="this" hx-target="#table" hx-swap="outerHTML">
+      <td class={CHECK}>
+        {givenLinks(v, typed ?? {}).map((x) => (
+          <input type="hidden" name={`v.${x.id}`} value={String(typed![`v.${x.id}`])} />
+        ))}
+      </td>
       {v.columns.map((col, i) => (
         <td class="!py-1" {...(i === 0 ? { "hx-get": `${base}/table?${state}`, "hx-trigger": "keydown[key=='Escape'] from:closest tr", "hx-target": "#table", "hx-swap": "outerHTML" } : {})}>
           {asked.has(col.id) && col.type === "file" ? (
             <FileField column={col} value={typeof typed?.[`v.${col.id}`] === "string" && typed[`v.${col.id}`] ? String(typed[`v.${col.id}`]) : null} name={null} action={`${base}/upload?sheet=${v.sheet.id}&col=${col.id}`} flat />
           ) : asked.has(col.id) ? (
-            <ValueInput column={col} value={typed ? typed[`v.${col.id}`] : undefined} {...(typed && typeof typed[`v.${col.id}`] === "string" ? { typed: typed[`v.${col.id}`] as string } : {})} choices={choices[col.id] ?? null} attrs={i === 0 ? { autofocus: true } : {}} f={v.formats} />
+            <ValueInput column={col} value={typed ? typed[`v.${col.id}`] : undefined} {...(typed && typeof typed[`v.${col.id}`] === "string" ? { typed: typed[`v.${col.id}`] as string } : {})} choices={choices[col.id] ?? null} attrs={{ ...(i === 0 ? { autofocus: true } : {}), ...checkAttrs(base, v.sheet.id, col.id, "#new-row-problem") }} f={v.formats} form />
           ) : col.type === "step" && start ? (
             <Pill tone={stepTone(start)}>{start.name}</Pill>
           ) : null}
         </td>
       ))}
-      {problem ? <ProblemCell text={problem} /> : null}
+      <ProblemCell text={problem ?? ""} />
     </tr>
   );
 }
@@ -1177,7 +1327,7 @@ function NewRow({ v, base, choices, typed, problem }: { v: SheetView; base: stri
 // row's last cell instead, on the same line.
 function ProblemCell({ text }: { text: string }) {
   return (
-    <td role="alert" class="!border-r-0 text-[13.5px] whitespace-normal text-danger">
+    <td id="new-row-problem" data-problem role="alert" class="!border-r-0 text-[13.5px] whitespace-normal text-danger">
       {text}
     </td>
   );
@@ -1265,4 +1415,4 @@ const deleteAppRoutes: RouteDef[] = [
   },
 ];
 
-export const appRoutes: RouteDef[] = [...dataRoutes, ...forEachRoutes, ...panelRoutes, ...deleteAppRoutes];
+export const appRoutes: RouteDef[] = [...dataRoutes, ...forEachRoutes, ...panelRoutes, ...deleteAppRoutes, ...helpRoutes];

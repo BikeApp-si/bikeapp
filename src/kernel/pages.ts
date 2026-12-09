@@ -8,8 +8,8 @@ import type { Column, Sheet } from "../appfile/file.ts";
 import { q } from "../tables/ddl.ts";
 import { asThePerson } from "./asking.ts";
 import { linkTarget, type Call } from "./call.ts";
-import { countRows, type Count } from "./counts.ts";
-import { columnOf, columnSql, enumerable, groupable, groupKeySql, groupMatchSql, mustBeInDatabase, orderOf, orderSql, Params, sortKey, summedColumns, type GroupBy, type Sort } from "./query.ts";
+import { aboutIfLarge, countRows, type Count } from "./counts.ts";
+import { columnOf, columnSql, enumerable, groupable, groupKeySql, groupMatchSql, monthByDate, mustBeInDatabase, orderOf, orderSql, Params, sortKey, summedColumns, type GroupBy, type Sort } from "./query.ts";
 import { finished, listRows, rowOf, whereOf, type Query, type Row } from "./reads.ts";
 import { tableOf, type LoadedApp } from "./setup.ts";
 
@@ -85,6 +85,14 @@ async function monthParts(call: Call, app: LoadedApp, sheet: Sheet, c: Column, w
   return async (i) => list[i] ?? null;
 }
 
+// People's teams by name, each a part, then the rows whose person has no team (G5).
+async function teamParts(call: Call, sheet: Sheet, g: GroupBy, within: (p: Params) => string): Promise<Parts> {
+  const teams = await call.tx.unsafe<{ team: string }[]>(`select distinct team from ${q(call.setup.schema)}.people where coalesce(team, '') <> '' order by team`);
+  const keyed = (key: string): Part => ({ match: (p) => groupMatchSql(sheet, g, key, p, call.setup.schema), order: within });
+  const list = [...teams.map((t) => keyed(t.team)), keyed("")];
+  return async (i) => list[i] ?? null;
+}
+
 // The parts a sort reads: by a named value, one value at a time; from high to low, the rows with a value, then the
 // rest; else one part in the sort's order (or the sheet's own).
 function sortParts(call: Call, app: LoadedApp, sheet: Sheet, sort: Sort | undefined, group: GroupBy | null | undefined): Parts {
@@ -103,12 +111,13 @@ function sortParts(call: Call, app: LoadedApp, sheet: Sheet, sort: Sort | undefi
   return async (i) => list[i] ?? null;
 }
 
-async function groupParts(call: Call, app: LoadedApp, sheet: Sheet, group: GroupBy | null | undefined): Promise<Parts> {
+async function groupParts(call: Call, app: LoadedApp, sheet: Sheet, group: GroupBy | null | undefined, sort: Sort | undefined): Promise<Parts> {
   const none = (p: Params) => (void p, "");
   if (!group) return one(none);
   const c = columnOf(sheet, group.column);
   if (!groupable(sheet, group)) return one(none);
-  return group.by === "month" ? monthParts(call, app, sheet, c, none) : valueParts(call, app, sheet, c, "asc", none);
+  if (group.by === "team") return teamParts(call, sheet, group, none);
+  return group.by === "month" ? monthParts(call, app, sheet, c, monthByDate(sheet, sort) ? () => columnSql(c) : none) : valueParts(call, app, sheet, c, "asc", none);
 }
 
 // One page of the sheet's rows the person may see, from where the cursor is; next: where the next page starts, or
@@ -118,7 +127,7 @@ export async function pageRows(call: Call, app: LoadedApp, sheet: Sheet, qy: Pag
     const rows = await listRows(call, app.key, sheet.id, { ...qy, limit: limit + 1, offset: at.off });
     return { rows: rows.slice(0, limit), next: rows.length > limit ? { ...at, off: at.off + limit } : null };
   }
-  const groups = await groupParts(call, app, sheet, qy.group);
+  const groups = await groupParts(call, app, sheet, qy.group, qy.sort);
   const sorts = sortParts(call, app, sheet, qy.sort, qy.group);
   const table = tableOf(call.setup, app, sheet);
   const found: Record<string, unknown>[] = [];
@@ -178,14 +187,24 @@ export async function groupTotals(call: Call, app: LoadedApp, sheet: Sheet, qy: 
     const where = await whereOf(call, app, sheet, qy, p);
     const ids = Object.keys(money);
     const sums = ids.map((id, i) => `, coalesce(sum(${money[id]}), 0)::numeric as s${i}`).join("");
-    const rows = await asThePerson(call, () => call.tx.unsafe(`select coalesce(${groupKeySql(sheet, group)}, '') as k, count(*)::bigint as n${sums} from ${table} r where ${where} group by 1`, p.list as never[]));
+    const rows = await asThePerson(call, () => call.tx.unsafe(`select coalesce(${groupKeySql(sheet, group, call.setup.schema)}, '') as k, count(*)::bigint as n${sums} from ${table} r where ${where} group by 1`, p.list as never[]));
     for (const r of rows) out.set(String(r.k), { count: { n: Number(r.n), about: false }, sums: Object.fromEntries(ids.map((id, i) => [id, Number(r[`s${i}`])])) });
     for (const k of keys) if (!out.has(k)) out.set(k, { count: { n: 0, about: false }, sums: {} });
     return out;
   }
   for (const k of new Set(keys)) {
     const p = new Params();
-    const where = `${await whereOf(call, app, sheet, qy, p)} and ${groupMatchSql(sheet, group, k, p)}`;
+    const where = `${await whereOf(call, app, sheet, qy, p)} and ${groupMatchSql(sheet, group, k, p, call.setup.schema)}`;
+    // A month holding more rows than are counted exactly, before anyone's access, is about (decided Dec 9): row
+    // security would read each of them to count the person's.
+    if (group.by === "month" && k) {
+      const inside = new Params();
+      const about = await aboutIfLarge(call, table, { sql: groupMatchSql(sheet, group, k, inside), p: inside }, where, p);
+      if (about) {
+        out.set(k, { count: about, sums: null });
+        continue;
+      }
+    }
     out.set(k, await countRows(call, table, where, p, money));
   }
   return out;

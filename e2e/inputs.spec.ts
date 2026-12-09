@@ -17,52 +17,58 @@ async function openContracts(page: Page) {
   await expect(page.getByRole("button", { name: "New contract" }).first()).toBeVisible();
 }
 
-// Skipped: Freewheel adds a row in the table (plan §9j F9, decided default 5); money isn't formatted as typed and a
-// person is a plain list, with no search or titles (no §9j line found).
-test.skip("a contract from the keyboard: money formatted as typed, the owner picked from the list", async ({ page }) => {
+// Freewheel: a contract is added in the table (plan §9j F9, decided default 5), its amount formatted as typed (G5); its
+// owner is picked in the record's Edit (7b) from a list with each person's title, and ⌘Enter saves.
+test("a contract from the keyboard: money formatted as typed, the owner picked from the list", async ({ page }) => {
   await signIn(page, SUB, "wade@fernwood.dev");
   await openContracts(page);
   await page.getByRole("button", { name: "New contract" }).first().click();
-  const form = page.getByRole("dialog", { name: "New contract" });
+  const row = page.getByRole("row", { name: "New contract" });
+  await expect(row.getByLabel("Customer")).toBeFocused();
   await page.keyboard.type("Tidewater");
-  await page.keyboard.press("Enter");
+  await row.getByLabel("Value a year").focus();
   await page.keyboard.type("12000");
-  await expect(form.getByLabel("Value a year")).toHaveValue("12,000");
+  await expect(row.getByLabel("Value a year")).toHaveValue("12,000");
   await page.keyboard.press("Backspace");
   await page.keyboard.type("5");
-  await expect(form.getByLabel("Value a year")).toHaveValue("12,005");
+  await expect(row.getByLabel("Value a year")).toHaveValue("12,005");
+  await page.keyboard.press("Enter");
+  await page.getByRole("link", { name: "Tidewater", exact: true }).click();
 
   // The owner: ↓ opens the list, typing searches, Enter picks; each person with their title.
-  await form.getByRole("button", { name: "Show all questions" }).click();
-  await form.getByRole("button", { name: "Owner" }).focus();
+  const form = page.getByRole("complementary", { name: "Tidewater" });
+  await form.getByRole("button", { name: "Edit" }).click();
+  await form.getByRole("button", { name: "Owner", exact: true }).focus();
   await page.keyboard.press("ArrowDown");
   const list = page.getByRole("listbox", { name: "Owner" });
   await expect(list.getByRole("option", { name: /Priya Nair.*Engineering lead/ })).toBeVisible();
   await shot(page, "b-person-list");
   await page.keyboard.type("rit");
-  await expect(list.getByRole("option")).toHaveCount(1);
+  await expect(list.getByRole("option").filter({ visible: true })).toHaveCount(1);
   await page.keyboard.press("Enter");
-  await expect(form.getByRole("button", { name: "Owner" })).toContainText("Rita Gomez");
-  await expect(form.getByRole("button", { name: "Owner" })).toBeFocused();
+  await expect(form.getByRole("button", { name: "Owner", exact: true })).toContainText("Rita Gomez");
+  await expect(form.getByRole("button", { name: "Owner", exact: true })).toBeFocused();
 
   await page.keyboard.press("ControlOrMeta+Enter");
-  const panel = page.getByRole("dialog", { name: "Tidewater" });
+  const panel = page.getByRole("complementary", { name: "Tidewater" });
   await expect(panel.getByText("$12,005")).toBeVisible();
   await expect(panel.getByText("Rita Gomez")).toBeVisible();
 });
 
-// Skipped: Freewheel adds a row in the table (plan §9j F9, decided default 5); a few choices are a plain list, not
-// pills, and there is no note that grows (no §9j line found).
-test.skip("Maya's time off: Type as pills by arrows and clicks, and a note that grows", async ({ page }) => {
+// Freewheel: time off is requested in the table's new row (plan §9j F9, decided default 5), its Type as pills; the note
+// grows as it is typed, Shift+Enter a new line in it.
+test("Maya's time off: Type as pills by arrows and clicks, and a note that grows", async ({ page }) => {
   await signIn(page, SUB, "maya@fernwood.dev");
   await page.getByRole("link", { name: /^Time off/ }).click();
-  await page.getByRole("link", { name: "Request time off" }).click();
-  const form = page.getByRole("dialog", { name: "Request time off" });
+  await page.getByRole("button", { name: "Request time off" }).first().click();
+  const form = page.getByRole("row", { name: "New request" });
   const type = form.getByRole("radiogroup", { name: "Type" });
-  // The first question is focused: the first pill. Arrows move and pick.
-  await expect(type.getByRole("radio", { name: "Vacation" })).toBeFocused();
+  // Once the row has put the keyboard in its first question, the first pill takes it; arrows move and pick.
+  await expect(form.locator("[autofocus]")).toBeFocused();
+  await type.getByRole("radio", { name: "Vacation" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(type.getByRole("radio", { name: "Sick" })).toHaveAttribute("aria-checked", "true");
+  await expect(type.getByRole("radio", { name: "Sick" })).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await expect(type.getByRole("radio", { name: "Vacation" })).toHaveAttribute("aria-checked", "true");
   // By mouse; Type must be answered, so clicking the picked one keeps it.
@@ -73,31 +79,34 @@ test.skip("Maya's time off: Type as pills by arrows and clicks, and a note that 
 
   await form.getByLabel("From").fill("Dec 21, 2026");
   await form.getByLabel("To").fill("Dec 22, 2026");
-  const note = form.getByLabel("Note");
+  const note = form.getByLabel("Note", { exact: true });
   const before = await height(note);
   await note.fill("Visiting family over the holidays.\nBack on the 23rd.\nLaptop with me.\nReachable by phone.");
   expect(await height(note)).toBeGreaterThan(before + 40);
   await shot(page, "a-pills-and-note");
-  await form.getByRole("button", { name: "Create request" }).click();
-  await expect(page.getByRole("dialog", { name: "Maya Chen" }).getByText("Reachable by phone.", { exact: false })).toBeVisible();
+  await form.getByLabel("To").press("Enter");
+  await expect(form).toHaveCount(0);
+  await page.getByRole("row", { name: /Reachable by phone/ }).getByRole("link", { name: "Maya Chen" }).click();
+  const panel = page.getByRole("complementary", { name: "Maya Chen" });
+  await expect(panel.getByText("Reachable by phone.", { exact: false })).toBeVisible();
 });
 
 // Found by Wade (Nov 1): Create with a required pill left empty, then picked, did nothing; its message stayed.
-// Skipped: no pills or Request time off form in Freewheel; a row is added in the table (plan §9j F9, decided default 5).
-test.skip("a required pill left empty, then picked: Create works", async ({ page }) => {
+// Freewheel: the request is a new row of the table, its refusal in the kernel's words (F9).
+test("a required pill left empty, then picked: Create works", async ({ page }) => {
   await signIn(page, SUB, "maya@fernwood.dev");
   await page.getByRole("link", { name: /^Time off/ }).click();
-  await page.getByRole("link", { name: "Request time off" }).click();
-  const form = page.getByRole("dialog", { name: "Request time off" });
-  await form.getByRole("button", { name: "Create request" }).click();
+  await page.getByRole("button", { name: "Request time off" }).first().click();
+  const form = page.getByRole("row", { name: "New request" });
+  await form.getByLabel("From").fill("Jan 4, 2027");
+  await form.getByLabel("To").fill("Jan 4, 2027");
+  await form.getByLabel("To").press("Enter");
   await expect(form.getByText("Type is needed.")).toBeVisible();
   await form.getByRole("radiogroup", { name: "Type" }).getByRole("radio", { name: "Personal" }).click();
   await expect(form.getByText("Type is needed.")).toHaveCount(0);
-  await form.getByLabel("From").fill("Jan 4, 2027");
-  await form.getByLabel("To").fill("Jan 4, 2027");
-  await form.getByRole("button", { name: "Create request" }).click();
-  await expect(page.getByRole("dialog", { name: "Request time off" })).toHaveCount(0);
-  await expect(page.getByRole("dialog", { name: "Maya Chen" })).toBeVisible();
+  await form.getByLabel("To").press("Enter");
+  await expect(page.getByRole("row", { name: "New request" })).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: /^Added/ })).toBeVisible();
 });
 
 // Skipped: row file questions take uploads now, but as Choose a file / Replace / Remove, with no drop zone or image

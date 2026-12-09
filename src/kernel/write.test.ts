@@ -44,7 +44,7 @@ describe("the one door", () => {
     const before = (await rows("contracts__contracts")).length;
     const err = await write(sql, as(WADE), [{ kind: "add", app: "contracts", sheet: "contracts", values: { value: "lots" } }]).catch((e: KernelError) => e);
     expect(err).toBeInstanceOf(KernelError);
-    expect((err as KernelError).errors).toEqual(expect.arrayContaining(["Customer is required."]));
+    expect((err as KernelError).errors).toEqual(expect.arrayContaining(["Customer is needed."]));
     expect((await rows("contracts__contracts")).length).toBe(before);
   });
 
@@ -74,7 +74,7 @@ describe("the one door", () => {
         { kind: "add", app: "contracts", sheet: "contracts", values: { customer: "One", value: 1 } },
         { kind: "add", app: "contracts", sheet: "contracts", values: { customer: "Two" } },
       ]),
-    ).rejects.toThrow("Value a year is required.");
+    ).rejects.toThrow("Value a year is needed.");
     expect((await rows("contracts__contracts")).length).toBe(before);
     const w = await write(sql, as(WADE), [
       { kind: "add", app: "contracts", sheet: "contracts", values: { customer: "One", value: 1 } },

@@ -74,10 +74,10 @@ export function guardSql(schema: string): string[] {
 
 // Tables the app may add to but never change or remove from: the record (change sets, the Audit log's events, notes,
 // app versions, the AI log) and what was set up from it. Jobs are marked, never changed in what they do.
-const ONLY_ADDED = ["change_sets", "changes", "rule_runs", "app_changes", "events", "notes", "app_versions", "ontology_versions", "ai_calls"];
-const NEVER_CHANGED = ["customize_suggestions"];
+const ONLY_ADDED = ["change_sets", "changes", "rule_runs", "app_changes", "events", "notes", "app_versions", "ontology_versions", "ai_calls", "dashboard_versions"];
+const NEVER_CHANGED = ["customize_suggestions", "tutorials"];
 const NEVER_REMOVED = ["chats", "messages", "plans"];
-const PRIVATE = ["chats", "messages", "plans", "dashboards", "dashboard_drafts", "dashboard_summaries"];
+const PRIVATE = ["chats", "messages", "plans", "dashboards", "dashboard_drafts", "dashboard_summaries", "dashboard_versions"];
 
 // Every table of the schema locked as above, and the app's role given what it may do; safe to run again.
 export function lockSql(schema: string): string {
@@ -141,10 +141,12 @@ export function dashboardPolicySql(schema: string): string[] {
   const me = once(s, "fw_person");
   const seen = `${system} or shared or maker = ${me}`;
   return [
-    ...["dashboards", "dashboard_drafts", "dashboard_summaries"].map((t) => `drop policy if exists fw_viewer on ${s}.${t}`),
+    ...["dashboards", "dashboard_drafts", "dashboard_summaries", "dashboard_versions"].map((t) => `drop policy if exists fw_viewer on ${s}.${t}`),
     `create policy fw_viewer on ${s}.dashboards using (${seen}) with check (${seen})`,
     `create policy fw_viewer on ${s}.dashboard_drafts using (${system} or author = ${me}) with check (${system} or author = ${me})`,
     `create policy fw_viewer on ${s}.dashboard_summaries using (${system} or person = ${me}) with check (${system} or person = ${me})`,
+    // A version is seen by whoever may see its dashboard (the subquery reads dashboards under their own policy).
+    `create policy fw_viewer on ${s}.dashboard_versions using (${system} or exists (select 1 from ${s}.dashboards d where d.id = dashboard)) with check (${system} or exists (select 1 from ${s}.dashboards d where d.id = dashboard))`,
   ];
 }
 

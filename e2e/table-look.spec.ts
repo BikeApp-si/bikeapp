@@ -193,9 +193,8 @@ test("Maya's role view is on the shared table", async ({ page }) => {
 
 // Small thing 5: a record's panel has its lines where the main panel has them, the header's at 56 px and the title
 // block's at 136 px (the table header's). Small thing 6: the sidebar and the top bar in their faint blue.
-// Left: Freewheel's record panel puts the move buttons under the title (F10), so its title block is 95 px, not Bike 1's
-// 80 px (whose moves are a step menu beside the title), and its line falls at 151, not 136. No §9j line found.
-test.skip("the record panel's lines meet the main panel's; the frame in its faint blue", async ({ page }) => {
+// Freewheel's record panel keeps its move buttons under the title (F10), on a 28 px line, so the block is 80 px (G5).
+test("the record panel's lines meet the main panel's; the frame in its faint blue", async ({ page }) => {
   await signIn(page, "fernwood", "wade@fernwood.dev");
   await page.goto(host("fernwood", "/home"));
   await page.getByRole("link", { name: "Customer contracts" }).first().click();

@@ -45,9 +45,9 @@ async function edit(page: Page, at: Awaited<ReturnType<typeof cell>>, column: st
 // Freewheel: a row's box is "Pick <its title>", not "Select".
 const pickBox = (page: Page, name: string) => row(page, name).getByRole("checkbox", { name: `Pick ${name}` });
 
-// Skipped: the Data tab draws the cost centres in tree order with their totals, but without the folds (Hide / Show the
-// rows under it) or the foot's Sum of Spent (no §9j line found).
-test.skip("cost centres read as a tree with their totals, and a fold hides a branch (m28-a)", async ({ page }) => {
+// The Data tab draws the cost centres in tree order, set in by level, with their totals and a fold on each row with
+// rows under it (G5).
+test("cost centres read as a tree with their totals, and a fold hides a branch (m28-a)", async ({ page }) => {
   await signIn(page, SUB, "wade@fernwood.dev");
   await openCentres(page);
   const table = page.getByRole("table", { name: "Cost centres" });
@@ -61,13 +61,15 @@ test.skip("cost centres read as a tree with their totals, and a fold hides a bra
   await shot(page, "built-a-table");
 
   await row(page, "Operations").getByRole("button", { name: "Hide the rows under it" }).click();
-  await expect(row(page, "Office")).toHaveCount(0);
+  // Freewheel: a folded row is hidden on the page, not taken out of it.
+  await expect(row(page, "Office")).toBeHidden();
   await expect(total(page, "Operations")).toHaveText("$278");
   await row(page, "Operations").getByRole("button", { name: "Show the rows under it" }).click();
   await expect(row(page, "Office")).toBeVisible();
 
-  // Sorted, the table is flat.
-  await page.goto(page.url().replace(/\?.*$/, "") + "?sheet=centres");
+  // Sorted, the table is flat. Freewheel: sorted by the name's header.
+  await table.getByRole("columnheader").nth(1).getByRole("link").click();
+  await expect(page).toHaveURL(/sort=/);
   await expect(row(page, "Cloud hosting").getByRole("button", { name: /rows under it/ })).toHaveCount(0);
 });
 

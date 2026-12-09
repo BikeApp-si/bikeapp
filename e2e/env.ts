@@ -4,7 +4,8 @@ import path from "node:path";
 // dev service (3200) or the dev and test databases. E2E_SLOT (0 by default) gives a run its own port and database, so
 // two runs can go at once: slot n serves on 3300 + 10n, its outbox on the port after, and uses freewheel_e2e_n.
 export const SLOT = Number(process.env.E2E_SLOT ?? 0);
-export const E2E_PORT = 3300 + SLOT * 10;
+// E2E_PORT for a port of its own beside the slots' (the slot still names the database).
+export const E2E_PORT = Number(process.env.E2E_PORT ?? 3300 + SLOT * 10);
 export const E2E_MAIL_PORT = E2E_PORT + 1;
 export const E2E_ROOT_HOST = `localhost:${E2E_PORT}`;
 export const E2E_DB = SLOT ? `freewheel_e2e_${SLOT}` : "freewheel_e2e";

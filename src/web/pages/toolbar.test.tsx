@@ -111,7 +111,9 @@ describe("the toolbar", () => {
     const b = await asWade();
     const shown = ["value", "start", "renews", "owner", "days_left", "status"];
     const saved = await b.part(address, "/a/contracts/columns?sheet=contracts", new URLSearchParams(shown.map((s) => ["show", s])));
-    expect(saved.res.headers.get("hx-redirect")).toBe("/a/contracts?sheet=contracts");
+    // Saved at once from the open menu: the table is told to redraw.
+    expect(saved.status).toBe(204);
+    expect(saved.res.headers.get("hx-trigger")).toBe("bike:table");
     expect(head((await page(b, "/a/contracts")).html)).not.toContain("Notice");
     await b.part(address, "/a/contracts/columns?sheet=contracts", new URLSearchParams([...shown, "notice"].map((s) => ["show", s])));
     expect(head((await page(b, "/a/contracts")).html)).toContain("Notice");

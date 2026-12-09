@@ -72,7 +72,7 @@ test("Wade splits the contract form into tabs, then changes what a new contract 
   // History, then the related sheets with their counts (as form-tabs.spec.ts reads them).
   await page.getByRole("cell", { name: "Northwind", exact: true }).getByRole("link").click();
   const record = page.locator("aside#panel").and(page.getByRole("complementary", { name: "Northwind", exact: true }));
-  await expect(record.getByRole("navigation", { name: "Record" }).getByRole("button")).toHaveText(["Details", "History", /^Renewals ?\d+$/, /^Contacts ?\d+$/]);
+  await expect(record.getByRole("navigation", { name: "Record" }).getByRole("button")).toHaveText(["Details", /^Renewals ?\d+$/, /^Contacts ?\d+$/, "History"]);
 });
 
 test("Wade asks for a receipt only over $75; the rule for new expenses changes with it", async ({ page }) => {

@@ -19,6 +19,8 @@ import { cn, PrimaryButton, Shell, TopBar } from "../kit.tsx";
 import { company, person, type Ctx, type Deps, type RouteDef } from "../routes.ts";
 import { PersonChip } from "../table/grid.tsx";
 import { shellFor } from "./frame.tsx";
+import { makePracticeCopy, practiceSettings, removePractice, type PracticeSettings } from "../../kernel/practice.ts";
+import { singleMode } from "../host.ts";
 
 const COLUMN = "mx-auto flex max-w-[800px] flex-col";
 const LABEL = "flex min-h-8 items-center justify-between pt-3.5 pb-1 text-[15px] font-medium text-muted";
@@ -31,6 +33,8 @@ const TABS = [
   { key: "company", label: "Company", href: "/settings" },
   { key: "money", label: "Money and dates", href: "/settings/money" },
   { key: "admins", label: "Admins", href: "/settings/admins" },
+  // A practice copy is made on bikeapp.si only (kernel/practice.ts): a company's own server holds one company.
+  { key: "practice", label: "Practice", href: "/settings/practice", hosted: true },
   { key: "mcp", label: "MCP", href: "/settings/mcp" },
   { key: "ai", label: "AI", href: "/settings/ai" },
 ] as const;
@@ -373,6 +377,51 @@ function AiTab({ k, use, now, timeZone, edit }: { k: KeyShown | null; use: AiUse
   );
 }
 
+// Settings › Practice (0.7, S5, S5b; G6): in the company, its copies and Make a practice copy; in a copy, where it came
+// from, the day it goes, and Remove it now (asked twice).
+function PracticeTab({ practice, name }: { practice: NonNullable<PracticeSettings>; name: string }) {
+  if (practice.kind === "copy")
+    return (
+      <div class={COLUMN}>
+        <div class={LABEL}>Practice</div>
+        <div class={LAST_ROW} x-data="{ sure: false }">
+          <span class="flex-1 text-base font-medium">
+            A practice copy of {practice.company}, removed on {practice.until}
+          </span>
+          <button type="button" class={cn(OUTLINED, "text-ink")} x-show="!sure" {...{ "@click": "sure = true" }}>
+            Remove it now
+          </button>
+          <button type="button" class={cn(OUTLINED, "text-ink")} x-cloak x-show="sure" {...{ "@click": "sure = false" }}>
+            Keep it
+          </button>
+          <button type="button" class={cn(OUTLINED, "border-danger text-danger")} x-cloak x-show="sure" hx-post="/settings/practice/remove" hx-swap="none" hx-disabled-elt="this">
+            Remove
+          </button>
+        </div>
+      </div>
+    );
+  return (
+    <div class={COLUMN}>
+      <div class={LABEL}>Practice</div>
+      {practice.copies.map((c) => (
+        <div class={ROW}>
+          <span class="flex-1 text-base font-medium">{c.name}</span>
+          <span class="text-[15px] text-muted">Until {c.until}</span>
+          <a href={c.url} class="text-[15px] font-medium text-primary-text hover:underline">
+            Open
+          </a>
+        </div>
+      ))}
+      <div class={LAST_ROW}>
+        <span class="flex-1 text-base font-medium">A copy of {name} to try changes in</span>
+        <button type="button" class={cn(OUTLINED, "text-ink")} hx-post="/settings/practice/make" hx-swap="none" hx-disabled-elt="this">
+          Make a practice copy
+        </button>
+      </div>
+    </div>
+  );
+}
+
 async function aiPage(c: Ctx, d: Deps) {
   const { company: co, person: by } = who(c);
   const now = d.now();
@@ -392,7 +441,7 @@ async function page(c: Ctx, d: Deps, tab: Tab, body: Child) {
     <Shell shell={shell} title="Settings">
       <TopBar title="Settings" icon={<SystemIcon page="settings" />}>
         <nav aria-label="Settings" class="flex shrink-0 items-center gap-2">
-          {TABS.map((t) => (
+          {TABS.filter((t) => !("hosted" in t) || !singleMode()).map((t) => (
             <a href={t.href} {...(t.key === tab ? { "aria-current": "page" } : {})} class={cn(OUTLINED, t.key === tab ? "border-muted text-ink" : "text-muted hover:text-ink")}>
               {t.label}
             </a>
@@ -441,6 +490,49 @@ export const settingsRoutes: RouteDef[] = [
     },
   },
   { method: "get", path: "/settings/ai", access: "admin", handle: aiPage },
+  {
+    method: "get",
+    path: "/settings/practice",
+    access: "admin",
+    handle: async (c, d) => {
+      const practice = await practiceSettings(d.sql, { ...who(c), now: d.now(), timeZone: company(c).timeZone });
+      if (!practice) return c.notFound();
+      return page(c, d, "practice", <PracticeTab practice={practice} name={company(c).name} />);
+    },
+  },
+  {
+    // Copying takes a moment; then the admin is in the copy, signed in, at its own address.
+    method: "post",
+    path: "/settings/practice/make",
+    access: "admin",
+    partOf: "/settings/practice",
+    handle: async (c, d) => {
+      let url: string;
+      try {
+        url = (await makePracticeCopy(d.sql, { ...who(c), now: d.now() })).url;
+      } catch (e) {
+        if (e instanceof KernelError) return c.text(e.errors.join(" "), 400);
+        throw e;
+      }
+      return (c.header("HX-Redirect", url), c.body(null, 200));
+    },
+  },
+  {
+    method: "post",
+    path: "/settings/practice/remove",
+    access: "admin",
+    partOf: "/settings/practice",
+    handle: async (c, d) => {
+      let url: string | null;
+      try {
+        url = (await removePractice(d.sql, { ...who(c), now: d.now() })).companyUrl;
+      } catch (e) {
+        if (e instanceof KernelError) return c.text(e.errors.join(" "), 400);
+        throw e;
+      }
+      return (c.header("HX-Redirect", url ?? "/home"), c.body(null, 200));
+    },
+  },
   {
     method: "post",
     path: "/settings/ai/key",

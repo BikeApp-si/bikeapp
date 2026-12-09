@@ -109,7 +109,7 @@ describe("rows with empty required columns from an import", () => {
 
   it("an ordinary edit still can't leave a required column empty", async () => {
     const [taxi] = await sql.unsafe(`select __id from ${S}.spend__expenses where what = 'Taxi'`);
-    await expect(write(sql, as(ADA), [{ kind: "change", app: "spend", sheet: "expenses", row: taxi!.__id, values: { category: null } }])).rejects.toThrow("Category is required.");
+    await expect(write(sql, as(ADA), [{ kind: "change", app: "spend", sheet: "expenses", row: taxi!.__id, values: { category: null } }])).rejects.toThrow("Category is needed.");
   });
 
   it("refuses someone who isn't in People", async () => {

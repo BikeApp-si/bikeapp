@@ -16,13 +16,14 @@ async function contracts(page: Page) {
   await expect(page.getByText(/Count 12$/)).toBeVisible();
 }
 
-// Skipped: a record's rows have no copy button and a related tab no Add link yet (no §9j line found).
-test.skip("a record: rows, copy and edit on hover, sections that fold, related rows as a table", async ({ page, context }) => {
+// Freewheel: the record is a side panel (an aside named by the row) whose tabs are buttons, History last (Dec 9); a
+// folded section's rows are hidden, not taken out.
+test("a record: rows, copy and edit on hover, sections that fold, related rows as a table", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await contracts(page);
-  await page.getByRole("cell", { name: "Northwind", exact: true }).click();
-  const panel = page.getByRole("dialog", { name: "Northwind" });
-  await expect(panel.getByRole("tab")).toHaveText(["Details", /^Renewals/, /^Contacts/, "History"]);
+  await page.getByRole("cell", { name: "Northwind", exact: true }).getByRole("link").click();
+  const panel = page.getByRole("complementary", { name: "Northwind" });
+  await expect(panel.getByRole("navigation", { name: "Record" }).getByRole("button")).toHaveText(["Details", /^Renewals/, /^Contacts/, "History"]);
   await expect(panel.getByRole("button", { name: "Basics" })).toHaveAttribute("aria-expanded", "true");
   await shot(page, "h-record");
 
@@ -37,48 +38,44 @@ test.skip("a record: rows, copy and edit on hover, sections that fold, related r
   await copy.click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("$38,400");
   await panel.getByRole("button", { name: "Change Value a year" }).click();
-  await expect(panel.getByLabel("Value a year")).toBeFocused();
+  await expect(panel.getByLabel("Value a year", { exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(panel).toBeVisible();
 
   await panel.getByRole("button", { name: "Dates" }).click();
   await expect(panel.getByRole("button", { name: "Dates" })).toHaveAttribute("aria-expanded", "false");
-  await expect(panel.getByText("Renews on")).toHaveCount(0);
+  await expect(panel.getByText("Renews on")).toBeHidden();
 
-  await panel.getByRole("tab", { name: /^Contacts/ }).click();
+  await panel.getByRole("navigation", { name: "Record" }).getByRole("button", { name: /^Contacts/ }).click();
   await expect(panel.getByRole("columnheader").first()).toBeVisible();
   await expect(panel.getByRole("link", { name: /Add contact/i })).toBeVisible();
   await shot(page, "k-related");
 });
 
-// Skipped: no new-row form in Freewheel; a row is added in the table (plan §9j F9, decided default 5).
-test.skip("a new form: no box until a question has focus; the keyboard still fills it", async ({ page }) => {
+// Freewheel: a row is added in the table (plan §9j F9, decided default 5), so the form's look is the record's Edit
+// (7b): no box until a question has focus, Tab moves on, and what's wrong is said as it is typed. Left unsaved.
+test("a new form: no box until a question has focus; the keyboard still fills it", async ({ page }) => {
   await contracts(page);
-  await page.getByRole("link", { name: /New contract/ }).or(page.getByRole("button", { name: /New contract/ })).first().click();
-  const form = page.getByRole("dialog", { name: /New contract/ });
-  const customer = form.getByLabel("Customer");
-  await expect(customer).toBeFocused();
-  const value = form.getByLabel("Value a year").locator("xpath=ancestor::label");
+  await page.getByRole("cell", { name: "Northwind", exact: true }).getByRole("link").click();
+  const form = page.getByRole("complementary", { name: "Northwind" });
+  await form.getByRole("button", { name: "Edit" }).click();
+  const customer = form.getByLabel("Customer", { exact: true });
+  const value = form.getByLabel("Value a year", { exact: true });
   await expect(value).toHaveCSS("border-top-color", NO_LINE);
-  await expect(form.getByText("Required")).toHaveCount(2);
+  await expect(form.getByText("Required").first()).toBeVisible();
   await shot(page, "i-new-quick");
 
-  await page.keyboard.press("Enter");
-  await expect(form.getByLabel("Value a year")).toBeFocused();
+  await customer.focus();
+  await page.keyboard.press("Tab");
+  await expect(value).toBeFocused();
   await expect(value).not.toHaveCSS("border-top-color", NO_LINE);
+  await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("lots");
   await expect(form.getByText("Value a year must be an amount, like 41,000.")).toBeVisible();
-  await form.getByLabel("Value a year").fill("");
-
-  await form.getByRole("button", { name: "Show all questions" }).click();
-  await expect(form.getByRole("button", { name: "Dates" })).toBeVisible();
-  await shot(page, "i-new");
-
-  await form.getByRole("button", { name: "Basics" }).click();
-  await form.getByRole("button", { name: /^Create contract$/ }).click();
-  // What must be answered opens its section again, with the message.
+  await customer.fill("");
   await expect(form.getByText("Customer is needed.")).toBeVisible();
   await shot(page, "i-new-errors");
+  await form.getByRole("button", { name: "Cancel" }).click();
 });
 
 // Skipped: no request form with "What happens next" in Freewheel; a row is added in the table (plan §9j F9, decided

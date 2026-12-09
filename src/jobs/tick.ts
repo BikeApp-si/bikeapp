@@ -8,6 +8,7 @@ import { queueWeeklyEmails } from "../kernel/weekly.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { q } from "../tables/ddl.ts";
 import { failInterrupted, runQueued } from "./run.ts";
+import { isPractice, removeExpiredPractice } from "../kernel/practice.ts";
 import { building, inCompany, SYSTEM } from "../tenancy.ts";
 
 // The morning jobs and the outbox, from Bike 1's server/jobs/tick.ts. Every hour each company is checked in its own
@@ -59,6 +60,8 @@ async function eachCompany(sql: postgres.Sql, only: Only, fn: (c: { address: str
 
 export async function tick(sql: postgres.Sql, at = new Date(), only: Only = {}): Promise<void> {
   await eachCompany(sql, only, async (c) => {
+    // A practice copy 30 days old goes first; nothing runs in it after (kernel/practice.ts).
+    if (await removeExpiredPractice(sql, c.address, at)) return;
     const hour = hourIn(c.timeZone, at);
     if (hour >= 6) await runRepeats(sql, c.address, at);
     if (hour >= 6) await runDateRules(sql, c.address, at);
@@ -89,6 +92,8 @@ export type Send = (mail: Mail) => Promise<void>;
 export async function sendOutbox(sql: postgres.Sql, send: Send, only: Only = {}): Promise<void> {
   await eachCompany(sql, only, async (c) => {
     const s = q(schemaFor(c.address));
+    // A practice copy emails no one: what it queues is kept as sent and never goes out.
+    if (await isPractice(sql, c.address)) return void (await sql.unsafe(`update ${s}.outbox set sent_at = now() where sent_at is null`));
     const ids = await sql.unsafe<{ id: string }[]>(`select id from ${s}.outbox where sent_at is null order by created_at, seq`);
     for (const { id } of ids)
       await sql.begin(async (tx) => {

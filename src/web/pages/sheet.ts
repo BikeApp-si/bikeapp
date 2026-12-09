@@ -20,7 +20,7 @@ export const NO_APP = "That app doesn't exist, or you can't see it.";
 
 export type Cell = { column: Column; value: unknown; text: string; editable: boolean };
 // dated: a dated sheet's row in force, still to come or over (M30); reversed: a ledger's entry another reverses (M29).
-export type ViewRow = { id: string; title: string; cells: Cell[]; step: Step | null; moves: Step[]; dated?: DatedState; reversed?: boolean };
+export type ViewRow = { id: string; title: string; cells: Cell[]; step: Step | null; moves: Step[]; dated?: DatedState; reversed?: boolean; level?: number; branch?: boolean };
 // count: exact, or about (about: true) when counting every row would be slow (G4).
 export type SheetTab = { id: string; name: string; count: number; about: boolean };
 // A group of the table's rows (Options › Group), with its own count and money sums (none while the count is about).
@@ -58,7 +58,16 @@ export type SheetView = {
   canShare: boolean;
   admin: boolean; // a company admin: Customize and the + after the last column
   formats: Formats; // the company's money, numbers and dates (Settings › Money and dates)
+  widths: Record<string, number>; // columns this person widened, in px
+  frozen: boolean; // the name column stays in view while the table scrolls sideways
+  order: string[]; // the person's own order of the columns
 };
+
+// A column's place: the name first, then the person's order, then the rest as the sheet has them.
+export function columnRank(sheet: Sheet, order: string[]): (id: string) => number {
+  const at = new Map(sheet.columns.map((c, i) => [c.id, i]));
+  return (id) => (id === sheet.titleColumn ? -1 : order.includes(id) ? order.indexOf(id) : order.length + (at.get(id) ?? 0));
+}
 
 // What the table shows: the sheet, search, sort and filters (in the database), the layout and grouping, the columns
 // left out, and the saved view it came from, if any.
@@ -132,7 +141,7 @@ export async function sheetView(call: Call, appKey: string, qy: SheetQuery = {},
         [qy.view, app.id, sheet.id, call.ctx.person],
       )
     : [];
-  const [prefs] = await call.tx.unsafe<{ columns: { hidden: string[] } }[]>(`select columns from ${S}.table_prefs where person = $1 and app = $2 and sheet = $3`, [call.ctx.person, app.id, sheet.id]);
+  const [prefs] = await call.tx.unsafe<{ columns: { hidden: string[]; order?: string[]; widths?: Record<string, number>; frozen?: boolean } }[]>(`select columns from ${S}.table_prefs where person = $1 and app = $2 and sheet = $3`, [call.ctx.person, app.id, sheet.id]);
   if (saved) qy = { ...qy, filters: qy.filters?.length ? qy.filters : saved.filters, sort: qy.sort ?? saved.sort, layout: qy.layout ?? (saved.layout === "board" ? "board" : "table"), group: qy.group ?? saved.group_by };
   qy = { ...qy, hidden: qy.hidden ?? saved?.columns?.hidden ?? prefs?.columns.hidden ?? [] };
   const sort = qy.sort && sheet.columns.some((c) => c.id === qy.sort!.column) ? qy.sort : null;
@@ -155,14 +164,18 @@ export async function sheetView(call: Call, appKey: string, qy: SheetQuery = {},
     const own = tabs.find((t) => t.id === sheet.id)!;
     if (!filters.length && !search) Object.assign(own, { count: totals.count.n, about: totals.count.about });
   }
+  // The person's own order of the columns (Options › Columns), the name first (G5).
+  const rank = columnRank(sheet, prefs?.columns.order ?? []);
+  const byRank = <T,>(list: T[], id: (x: T) => string) => [...list].sort((a, b) => rank(id(a)) - rank(id(b)));
   const { names, load } = await namesFor(call, app, sheet);
   const draw = async (found: Row[]) => {
     await load(found);
     const out: ViewRow[] = [];
-    for (const r of found) out.push(await viewRow(call, app, sheet, r, names, f));
+    // A tree read as a tree keeps each row's level and whether rows sit under it, for its folds.
+    for (const r of found) out.push({ ...(await viewRow(call, app, sheet, r, names, f)), ...(r.level !== undefined ? { level: r.level, branch: !!r.branch } : {}) });
     const reversed = await reversedAmong(call, app, sheet, out.map((r) => r.id));
     for (const r of out) if (reversed.has(r.id)) r.reversed = true;
-    return out.map((r) => ({ ...r, cells: r.cells.filter((c) => !hidden.includes(c.column.id)) }));
+    return out.map((r) => ({ ...r, cells: byRank(r.cells.filter((c) => !hidden.includes(c.column.id)), (c) => c.column.id) }));
   };
   const page: PageQuery = { ...where, ...(sort ? { sort } : {}), ...(group && layout === "table" ? { group } : {}) };
   const at = later ?? firstPage(totals.count.about);
@@ -193,7 +206,10 @@ export async function sheetView(call: Call, appKey: string, qy: SheetQuery = {},
     app,
     sheet,
     tabs,
-    columns: tableColumns(sheet).filter((c) => !hidden.includes(c.id)),
+    columns: byRank(tableColumns(sheet).filter((c) => !hidden.includes(c.id)), (c) => c.id),
+    widths: prefs?.columns.widths ?? {},
+    frozen: !!prefs?.columns.frozen,
+    order: prefs?.columns.order ?? [],
     rows,
     items,
     next,
@@ -260,13 +276,14 @@ export async function laneCards(call: Call, appKey: string, qy: SheetQuery, step
 // added up in SQL. after: the group the page before ended in; end: whether this is the last page.
 async function groupedItems(call: Call, app: LoadedApp, sheet: Sheet, qy: PageQuery, g: GroupBy, found: Row[], rows: ViewRow[], names: Awaited<ReturnType<typeof namesFor>>["names"], big: boolean, after: string | null, end: boolean): Promise<{ items: Item[]; last: string | null }> {
   const c = sheet.columns.find((x) => x.id === g.column)!;
-  const keys = found.map((r) => groupKeyOf(g, r.data[c.id]));
+  const teams = g.by === "team" ? await teamsOf(call) : undefined;
+  const keys = found.map((r) => groupKeyOf(g, r.data[c.id], teams));
   const totals = await groupTotals(call, app, sheet, qy, g, [...(after !== null ? [after] : []), ...keys], big);
   const labelOf = (key: string) =>
     !key
-      ? `No ${c.name.toLowerCase()}`
-      : g.by === "month"
-        ? formatMonth(key)
+      ? `No ${(g.by === "team" ? "team" : c.name).toLowerCase()}`
+      : g.by === "month" || g.by === "team"
+        ? (g.by === "month" ? formatMonth(key) : key)
         : c.type === "step"
           ? (sheet.steps?.find((s) => s.id === key)?.name ?? key)
           : c.type === "choice"
@@ -293,6 +310,12 @@ async function groupedItems(call: Call, app: LoadedApp, sheet: Sheet, qy: PageQu
   });
   if (end && at !== null) items.push({ kind: "subtotal", group: groupOf(at) });
   return { items, last: at };
+}
+
+// Each person's team, as People has it.
+async function teamsOf(call: Call): Promise<Map<string, string>> {
+  const rows = await call.tx.unsafe<{ id: string; team: string | null }[]>(`select id::text as id, team from "${call.setup.schema}".people`);
+  return new Map(rows.filter((r) => r.team).map((r) => [r.id, r.team!]));
 }
 
 // The choices a cell's editor offers: a choice's options, the company's people, or the rows a link may point at.

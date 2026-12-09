@@ -7,7 +7,8 @@ import { host, signIn } from "./helpers.ts";
 
 const SUB = "fernwood-s4";
 
-// Deferred: the practice copy isn't in Freewheel (plan §9j F18, decided Dec 7: "deferred: the practice copy").
+// Built in G6 (src/kernel/practice.ts; its page tests in src/web/pages/settings-practice.test.tsx). Still skipped:
+// this flow hasn't been run in a browser here yet.
 test.skip("Wade makes a practice copy and lands in it", async ({ page }) => {
   await signIn(page, SUB, "wade@fernwood.dev");
   await page.goto(host(SUB, "/settings/practice"));

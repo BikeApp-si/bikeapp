@@ -97,8 +97,9 @@ test("Wade changes a time-off request's type from the Time off table, with a dro
   await expect(page.getByRole("status").filter({ hasText: "Changed Type on Maya Chen" })).toBeVisible();
 });
 
-// Not built in Freewheel: a linked row's preview card on hover (Bike 1's M18 chips and cards); no §9j line found.
-test.skip("a Renewal's contract shows its card on hover", async ({ page }) => {
+// Freewheel: the name is a link where the cell can't be changed; Wade can change this one, so a click opens its
+// editor, and the card's Open goes to the contract (G5).
+test("a Renewal's contract shows its card on hover", async ({ page }) => {
   await signIn(page, SUB, "wade@fernwood.dev");
   await openContracts(page, "Renewals");
   await expect(page.getByRole("columnheader", { name: "New value a year" })).toBeVisible();
@@ -106,7 +107,7 @@ test.skip("a Renewal's contract shows its card on hover", async ({ page }) => {
   // Hovered again if the sheet was still swapping in the first time.
   await expect(async () => {
     await page.mouse.move(0, 0);
-    await page.getByRole("link", { name: "Northwind" }).first().hover();
+    await page.getByRole("table").getByText("Northwind", { exact: true }).first().hover();
     await expect(card).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 15_000 });
   await expect(card.locator("xpath=..").getByText("Value a year")).toBeVisible();

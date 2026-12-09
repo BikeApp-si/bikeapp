@@ -37,6 +37,20 @@ export async function countRows(call: Call, table: string, where: string, p: Par
   return { count: { n: Math.max(limit, about), about: true }, sums: null };
 }
 
+// A part of a big table, by inside (SQL over r, before anyone's access), counted "about" with the same estimate as
+// above when that part alone holds more rows than are counted exactly: row security would have to read every one
+// of them to say whose each is, which no index can answer (decided Dec 9, for a month's group). Null when the part
+// is small enough to count as usual.
+export async function aboutIfLarge(call: Call, table: string, inside: { sql: string; p: Params }, where: string, p: Params): Promise<Count | null> {
+  const limit = EXACT.upTo + 1;
+  const [r] = await call.tx.unsafe<{ n: string }[]>(`select count(*)::bigint as n from (select 1 from ${table} r where ${inside.sql} limit ${limit}) x`, inside.p.list as never[]);
+  if (Number(r!.n) < limit) return null;
+  const [t] = await call.tx.unsafe<{ n: number }[]>(`select reltuples::float8 as n from pg_class where oid = $1::regclass`, [table]);
+  const size = Number(t?.n ?? -1);
+  const n = (size > 0 ? await sample(call, table, where, p, size) : null) ?? (await planned(call, table, where, p));
+  return { n, about: true };
+}
+
 // The matching rows in a sample of the table's pages, scaled to the table; null when the sample finds too few.
 async function sample(call: Call, table: string, where: string, p: Params, size: number): Promise<number | null> {
   const pct = Math.min(100, Math.max(0.001, (100 * SAMPLE_ROWS) / size));
