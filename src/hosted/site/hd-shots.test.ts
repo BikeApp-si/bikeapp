@@ -22,7 +22,7 @@ function widthOf(b: Buffer): number {
 
 describe("the site's screenshots", () => {
   it("are all HD", () => {
-    const shots = readdirSync(DIR).filter((f) => /\.(png|jpe?g)$/i.test(f) && !NOT_SHOTS.has(f));
+    const shots = readdirSync(DIR).filter((f) => /\.(png|jpe?g)$/i.test(f) && !NOT_SHOTS.has(f) && !f.endsWith("-og.png"));
     expect(shots.length).toBeGreaterThan(0);
     const low = shots.map((f) => [f, widthOf(readFileSync(DIR + f))] as const).filter(([, w]) => w < MIN_WIDTH);
     expect(low, "screenshots under 1,280 px wide").toEqual([]);

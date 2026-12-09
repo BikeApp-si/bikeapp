@@ -244,22 +244,16 @@ test("the open Bike: GitHub in the header and footer, the first fold's pill, Pri
   await expect(page.getByText(`git clone --branch v2.0.0 ${REPO}.git`)).toBeVisible();
 });
 
-// Not built: the dark header chosen Dec 6 (plan §9j F17) wraps its links on a phone and has no Menu button. No §9j
-// line on a phone menu.
-test.skip("on a phone, the menu drops down the site's pages and Log in, and takes you there", async ({ page }) => {
+// On a phone the header's links fold into Menu: every group's pages, Videos, GitHub and Log in.
+test("on a phone, Menu shows the site's pages and Log in, and takes you there", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${ROOT}/`);
-  await expect(page.getByRole("navigation", { name: "Site", exact: true })).toBeHidden();
-  await page.getByRole("button", { name: "Menu" }).click();
-  const menu = page.getByRole("navigation", { name: "Site menu" });
-  for (const name of ["Why Bike", "Apps", "How it works", "Features", "Docs", "Pricing", "Contact", "Log in", "GitHub"]) await expect(menu.getByRole("link", { name, exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
+  const menu = page.getByRole("navigation", { name: "Menu", exact: true });
   await expect(menu).toBeHidden();
-  await page.getByRole("button", { name: "Menu" }).click();
-  await menu.getByRole("link", { name: "Features", exact: true }).click();
+  await page.getByText("Menu", { exact: true }).click();
+  for (const name of ["Why Bike", "App sets", "How it works", "Every feature", "Docs", "Minimum AI", "Pricing", "Contact", "Videos", "Log in"]) await expect(menu.getByRole("link", { name, exact: true }).first(), name).toBeVisible();
+  await menu.getByRole("link", { name: "Every feature", exact: true }).click();
   await expect(page).toHaveURL(/\/features$/);
-  await expect(menu).toBeHidden();
-  await page.getByRole("button", { name: "Menu" }).click();
-  await page.mouse.click(200, 800);
-  await expect(menu).toBeHidden();
+  await expect(page.getByRole("navigation", { name: "Menu", exact: true })).toBeHidden();
 });

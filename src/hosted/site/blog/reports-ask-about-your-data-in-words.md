@@ -47,6 +47,8 @@ Bike then checks the query. Every name in it is checked against your apps; anyth
 
 No number in a Bike report comes from an AI. A language model can write a fluent sentence with a wrong figure in it, and in a report that is the one thing you can't afford. So the model writes the question and the words around the answer, and Bike works out every figure.
 
+![How a report is worked out: you ask, the AI writes a query, Bike checks it, and Bike adds up every figure from your rows](blog-reports-computed.png "How Bike works, as this post tells it.")
+
 ## Only what the asker may see
 
 A report runs with the access of the person asking. If someone may see only their team's expense claims, a report they run counts only their team's expense claims. There is no way to ask a cleverer question and see rows you aren't allowed to see, because the report never reads them: access is checked by Bike, and again by the database, on every read.

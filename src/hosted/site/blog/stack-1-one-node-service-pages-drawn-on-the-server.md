@@ -29,6 +29,8 @@ Email works the same way. Emails that can wait go into an outbox in the database
 
 **The trade-off.** One process means one place for everything to share. Bike's worker runs beside the pages by default; for more room, a second process can serve pages with its worker switched off. Beyond that, Bike grows by running on a bigger machine. For a company of 10 to 50 people, that is the right trade: far fewer moving parts, for a limit most companies of that size will never reach.
 
+![One Node service: pages, the kernel, MCP for agents, email and jobs in one process, with Postgres beside it](blog-stack-1-process.png "Bike’s own stack.")
+
 ## Pages drawn on the server, with Hono
 
 The web framework underneath, the library that answers each request, is **Hono**: a small, fast framework for TypeScript.
@@ -49,6 +51,8 @@ A page that never changed until you reloaded it would feel old. Two small librar
 On top of these, Bike has five small scripts of its own, each for one feature: keyboard moves in a table, dragging cards on a board, the search box that opens with ⌘K, the boxes for typing a sign-in code, and live updates.
 
 Live updates use server-sent events, a simple way for the server to keep telling an open page that something happened. When someone changes a sheet, Bike tells each open page of that company which sheets changed, and never the values. The page's parts then ask again, with their own person's access, and redraw. So even a live update can't leak a row to someone who shouldn't see it.
+
+![A click, the server draws the part of the page that changes, and HTMX swaps it in](blog-stack-1-request.png "Bike’s own stack.")
 
 ## No front-end build
 

@@ -58,6 +58,8 @@ Two things make undo safe rather than risky.
 
 A deleted row isn't gone, either. Its values are kept with the change that deleted it, and Undo puts it back.
 
+![How Undo stays safe: it writes the change’s opposite as a new change, only while nothing has changed since](blog-audit-undo.png "How Bike works, as this post tells it.")
+
 ## Agents and email replies, on the same record
 
 Two ways of changing data are newer than clicking, and both go on the same record.

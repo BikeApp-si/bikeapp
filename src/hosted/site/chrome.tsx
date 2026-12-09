@@ -52,7 +52,10 @@ input::placeholder{color:${DIM}}
 ${THEME_CSS}`;
 
 // The whole page: head, header, the page's own parts, footer. home: the home page.
-export function SitePage({ title, description, home = false, children }: { title: string; description?: string; home?: boolean; children?: Child }) {
+// A page's own preview card and its article facts (a blog post); other pages use the site's card.
+export type PageCard = { image: string; alt: string; path: string; published?: string; jsonLd?: object };
+export function SitePage({ title, description, home = false, card, children }: { title: string; description?: string; home?: boolean; card?: PageCard; children?: Child }) {
+  const image = card ? `https://bikeapp.si/site/${card.image}` : "https://bikeapp.si/og.png";
   // Standards mode, so the page lays out as designed.
   return (
     <>
@@ -65,14 +68,19 @@ export function SitePage({ title, description, home = false, children }: { title
         {description ? <meta name="description" content={description} /> : null}
         {/* The preview image a link shows in LinkedIn, WhatsApp or Slack. */}
         <meta property="og:site_name" content="Bike" />
-        <meta property="og:type" content="website" />
+        <meta property="og:type" content={card?.published ? "article" : "website"} />
+        {card ? <link rel="canonical" href={`https://bikeapp.si${card.path}`} /> : null}
+        {card ? <meta property="og:url" content={`https://bikeapp.si${card.path}`} /> : null}
+        {description ? <meta property="og:description" content={description} /> : null}
+        {card?.published ? <meta property="article:published_time" content={card.published} /> : null}
         <meta property="og:title" content={title} />
-        <meta property="og:image" content="https://bikeapp.si/og.png" />
+        <meta property="og:image" content={image} />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
-        <meta property="og:image:alt" content="Bike: the apps your company runs on, built from how you work" />
+        <meta property="og:image:alt" content={card?.alt ?? "Bike: the apps your company runs on, built from how you work"} />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:image" content="https://bikeapp.si/og.png" />
+        <meta name="twitter:image" content={image} />
+        {card?.jsonLd ? <script type="application/ld+json">{raw(JSON.stringify(card.jsonLd).replace(/</g, "\\u003c"))}</script> : null}
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" href="/icon.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/apple-icon.png" />
