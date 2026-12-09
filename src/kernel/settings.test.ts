@@ -86,6 +86,16 @@ describe("settings", () => {
     await expect(updateSettings(sql, COMPANY, ADA, { fiscalYearStart: 13 })).rejects.toThrow(/month the year starts/);
   });
 
+  it("keeps the company's time zone, which its dates, reminders and emails follow (Fernwood, Dec 9)", async () => {
+    expect((await getSettings(sql, COMPANY, ADA)).timeZone).toBe("UTC");
+    expect(await updateSettings(sql, COMPANY, ADA, { timeZone: "UTC" })).toEqual({ changed: false });
+    await updateSettings(sql, COMPANY, ADA, { timeZone: "Asia/Kolkata" }, AT);
+    expect((await getSettings(sql, COMPANY, ADA)).timeZone).toBe("Asia/Kolkata");
+    expect((await lastEvent("settings.updated"))?.details).toEqual({ timeZone: { from: "UTC", to: "India Standard Time · Bengaluru" } });
+    await expect(updateSettings(sql, COMPANY, ADA, { timeZone: "Mars/Olympus" })).rejects.toThrow(/time zone from the list/);
+    await expect(updateSettings(sql, COMPANY, MAYA, { timeZone: "UTC" })).rejects.toThrow(/Only admins/);
+  });
+
   it("refuses everyone who isn't an admin, in the kernel", async () => {
     await expect(getSettings(sql, COMPANY, MAYA)).rejects.toThrow(/Only admins/);
     await expect(addAdmin(sql, COMPANY, MAYA, MAYA)).rejects.toThrow(/Only admins/);

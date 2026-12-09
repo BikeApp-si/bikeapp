@@ -51,3 +51,9 @@ export function timeZoneOptions(zone: string | null) {
   if (browserZone && isTimeZone(browserZone)) return [{ id: browserZone, label: browserZone.replace(/_/g, " ") }, ...TIME_ZONES];
   return TIME_ZONES;
 }
+
+// A zone as people name it: "India Standard Time · Bengaluru", or its own name for one not on the list.
+export const timeZoneLabel = (id: string) => TIME_ZONES.find((z) => z.id === id)?.label ?? id.replace(/_/g, " ");
+
+// Settings' choices: the list, with the company's own zone added first when it isn't on it.
+export const timeZoneChoices = (current: string) => (TIME_ZONES.some((z) => z.id === current) ? TIME_ZONES : [{ id: current, label: timeZoneLabel(current) }, ...TIME_ZONES]);

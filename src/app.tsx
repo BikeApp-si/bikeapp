@@ -6,6 +6,7 @@ import type { Child } from "hono/jsx";
 import type postgres from "postgres";
 import type { Live } from "./live.ts";
 import { mcpRoute } from "./mcp/http.ts";
+import { oauthRoutes } from "./mcp/oauth.tsx";
 import { serveAsset } from "./web/assets.ts";
 import { galleryRoutes } from "./web/pages/gallery.tsx";
 import { KernelError } from "./kernel/company.ts";
@@ -64,7 +65,7 @@ export type AppOptions = {
 };
 
 // The pages of the open Bike; the hosted service adds its own.
-export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...inboxRoutes, ...auditRoutes, ...ontologyRoutes, ...peopleRoutes, ...accountsRoutes, ...statementRoutes, ...settingsRoutes, ...commandRoutes, ...frameRoutes, ...customizeRoutes, ...appRoutes, ...tidyRoutes, ...fileRoutes, ...galleryRoutes, ...emailRoutes];
+export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...inboxRoutes, ...auditRoutes, ...ontologyRoutes, ...peopleRoutes, ...accountsRoutes, ...statementRoutes, ...settingsRoutes, ...commandRoutes, ...frameRoutes, ...customizeRoutes, ...appRoutes, ...tidyRoutes, ...fileRoutes, ...galleryRoutes, ...emailRoutes, ...oauthRoutes];
 
 // F16 · reports asked in plain words: the Reports page, and a report's panel, Save and schedule, Run again, CSV and PDF.
 import { reportsRoutes } from "./web/pages/reports.tsx";
@@ -118,7 +119,8 @@ export function createApp(opts: AppOptions = {}) {
 
   // The address picks the place; a form posted from another site is refused.
   app.use("*", async (c, next) => {
-    if (c.req.method === "POST" && c.req.path !== "/mcp") {
+    // The apps' own server-to-server calls (registering, trading a code) carry no cookie to steal.
+    if (c.req.method === "POST" && !["/mcp", "/oauth/register", "/oauth/token"].includes(c.req.path)) {
       const origin = c.req.header("origin");
       if (origin && URL.parse(origin)?.host !== c.req.header("host")) return c.body("Not from this address.", 403);
     }

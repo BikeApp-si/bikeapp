@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import type { PlannerOutput } from "../../ai/prompts/workspace-planner@2.ts";
 import { PACK_PLAN } from "./fixtures.ts";
 import { readForBuild } from "../../files/documents.ts";
-import { buildPlanParts, checkBuildPlan, findPeopleTable, knownPeople, matchPeople, readLabel, type ReadTable, type ReadText } from "./build.ts";
+import { buildPlanParts, checkBuildPlan, findPeopleTable, knownPeople, matchPeople, missingPeople, readLabel, type ReadTable, type ReadText } from "./build.ts";
 
 // Bike 1's server/kernel/plans/build.test.ts. The synthetic pack (test/files/pack) as 4a reads it, and a plan for it as prompt 1 might write it,
 // checked by the kernel and shown as 4b.
@@ -39,6 +39,24 @@ describe("reading the pack (4a)", () => {
     expect(by("contracts.csv", "Account Owner")?.matched).toBe(12);
     // Candidates are outside the company: their emails aren't people.
     expect(matches.some((m) => m.file === "candidates.csv")).toBe(false);
+  });
+
+  it("names the people the exports mention who aren't in People, from columns that name people (Fernwood, Dec 8)", () => {
+    const deals: ReadTable = { file: "deals.csv", from: null, table: [["Deal", "Owner", "Value"], ["Parent app", "Krishna", "31750"], ["Patient portal", "Wade", "64000"], ["Driver app", "Priya", "38500"], ["Learning portal", "Krishna", "27500"]] };
+    const activities: ReadTable = { file: "activities.csv", from: null, table: [["Deal", "By", "Note"], ["Parent app", "priya@fernwood.dev", "Called"]] };
+    const companies: ReadTable = { file: "companies.csv", from: null, table: [["Company", "City"], ["Orchard Schools", "Austin"]] };
+    const known = [{ name: "Wade Wilson", email: "wade@fernwood.dev" }];
+    // Wade is known by his first name; Priya by name and by email is one person, named once.
+    expect(missingPeople([deals, activities, companies], null, known, "wade@fernwood.dev")).toEqual(["Krishna", "Priya"]);
+    expect(missingPeople([deals], null, [...known, { name: "Krishna Rao", email: "krishna@fernwood.dev" }, { name: "Priya Nair", email: "priya@fernwood.dev" }], "wade@fernwood.dev")).toEqual([]);
+  });
+
+  it("lists them in the plan with where to add them, so their rows keep who they belong to", () => {
+    const parts = buildPlanParts({ ...PACK_PLAN }, [], ["Krishna", "Priya"]);
+    const text = parts.flatMap((p) => (p.kind === "text" ? [p.text] : [])).join(" ");
+    expect(text).toContain("Krishna and Priya aren't in People yet");
+    expect(parts.some((p) => p.kind === "link" && p.href === "/people")).toBe(true);
+    expect(buildPlanParts({ ...PACK_PLAN }, []).some((p) => p.kind === "link")).toBe(false);
   });
 
   it("finds no People table when nothing lists the company's people", () => {

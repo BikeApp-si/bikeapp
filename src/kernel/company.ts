@@ -15,6 +15,7 @@ import { companySql, q } from "../tables/ddl.ts";
 import { booksSql } from "../books/schema.ts";
 import { chatPolicySql, guardSql, lockSql, sheetPolicySql } from "../tables/security.ts";
 import { building } from "../tenancy.ts";
+import { oauthSql } from "../mcp/oauth-sql.ts";
 
 export type Person = { id: string; name: string; email: string; manager?: string | null; admin?: boolean };
 
@@ -99,6 +100,8 @@ export function kernelSql(schema: string): string[] {
     `alter table ${s}.people add column if not exists title text, add column if not exists team text, add column if not exists start_date date, add column if not exists no_manager text, add column if not exists setup_role text`,
     // Settings (9b, M26): the company's website, address and how it writes money, numbers and dates; its logo (settings.ts).
     `alter table ${s}.company add column if not exists website text, add column if not exists street text, add column if not exists city text, add column if not exists address_region text, add column if not exists country text, add column if not exists currency text, add column if not exists number_grouping text, add column if not exists date_style text, add column if not exists fiscal_year_start integer`,
+    // Admins may say yes from their own AI (Settings › MCP, off until an admin turns it on): approve in tools.ts.
+    `alter table ${s}.company add column if not exists approve_in_chat boolean not null default false`,
     `create table if not exists ${s}.company_logo (one boolean primary key default true check (one), name text not null, mime text not null, bytes bytea not null, updated_at timestamptz not null, updated_by uuid references ${s}.people (id))`,
     `create or replace trigger change_sets_only_added before update or delete on ${s}.change_sets for each row execute function ${s}.only_added()`,
     `create or replace trigger changes_only_added before update or delete on ${s}.changes for each row execute function ${s}.only_added()`,
@@ -145,6 +148,8 @@ export function kernelSql(schema: string): string[] {
     `create or replace trigger messages_kept before delete on ${s}.messages for each row execute function ${s}.kept()`,
     `create or replace trigger plans_kept before delete on ${s}.plans for each row execute function ${s}.kept()`,
     `create or replace trigger jobs_kept before delete or update of kind, payload on ${s}.jobs for each row execute function ${s}.kept()`,
+    // S5 · apps that connect by signing in (mcp/oauth.tsx): their registrations and the codes they trade.
+    ...oauthSql(s),
     // F19 · row security: every table locked to its company, chats to their author, the record kept as written.
     ...guardSql(schema),
     ...chatPolicySql(schema),

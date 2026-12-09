@@ -100,6 +100,43 @@ export function matchPeople(tables: ReadTable[], peopleFile: string | null, know
   return out;
 }
 
+// Who the exports name that isn't in People: values of columns whose header names a person (Owner, By, Assigned to,
+// Rep, Employee…) or that hold the company's own emails, matching no one known. One name per person: an email whose
+// first part is a name already listed counts once. Bike can't add them itself (People needs each one's work email), so
+// the plan lists them and points to People; rows that name someone missing lose that value or are left out.
+const PERSON_HEADER = /\b(owner|by|assigned|assignee|rep|representative|employee|manager|approver|agent|salesperson|handled)\b/i;
+export function missingPeople(tables: ReadTable[], peopleFile: string | null, known: Known[], own: string): string[] {
+  const keys = new Set<string>();
+  const firsts = new Map<string, number>();
+  for (const p of known) {
+    keys.add(p.email.toLowerCase());
+    if (p.name) keys.add(p.name.toLowerCase());
+    const first = p.name.split(/\s+/)[0]?.toLowerCase();
+    if (first) firsts.set(first, (firsts.get(first) ?? 0) + 1);
+  }
+  const isKnown = (v: string) => keys.has(v) || firsts.get(v) === 1;
+  const ownDomain = domain(own);
+  const found = new Map<string, string>(); // a lower-case key (the name, or an email's first part) → as written
+  for (const t of tables) {
+    if (t.file === peopleFile) continue;
+    const [header = [], ...rows] = t.table;
+    header.forEach((column, c) => {
+      const values = rows.map((r) => (r[c] ?? "").trim()).filter(Boolean);
+      if (!values.length) return;
+      const ownEmails = values.filter((v) => EMAIL.test(v) && domain(v) === ownDomain).length;
+      if (!PERSON_HEADER.test(column) && ownEmails < values.length * 0.6) return;
+      for (const v of values) {
+        if (isKnown(v.toLowerCase())) continue;
+        if (EMAIL.test(v) && domain(v) !== ownDomain) continue;
+        const name = EMAIL.test(v) ? v.split("@")[0]! : v;
+        const key = name.toLowerCase().split(/[\s._-]+/)[0]!;
+        if (!found.has(key)) found.set(key, EMAIL.test(v) ? name.charAt(0).toUpperCase() + name.slice(1) : v);
+      }
+    });
+  }
+  return [...found.values()].sort((a, b) => a.localeCompare(b)).slice(0, 20);
+}
+
 // ── The check of prompt 1's plan ──
 
 export type BuildFacts = {
@@ -168,9 +205,10 @@ export function checkBuildPlan(p: PlannerOutput, f: BuildFacts): string[] {
 
 // ── 4b, the plan reply ──
 
+const names = (xs: string[]) => (xs.length === 2 ? `${xs[0]} and ${xs[1]}` : joinAnd(xs));
 const joinAnd = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")}, and ${xs.at(-1)}`);
 
-export function buildPlanParts(p: PlannerOutput, tables: ReadTable[]): Part[] {
+export function buildPlanParts(p: PlannerOutput, tables: ReadTable[], missing: string[] = []): Part[] {
   const rows = new Map(tables.map((t) => [t.file, rowsOf(t)]));
   const data = (files: string[]) => (files.length ? files.map((f) => `${f} · ${plural(rows.get(f) ?? 0, "row")}`).join(", ") : "—");
   const table: Part = {
@@ -189,6 +227,12 @@ export function buildPlanParts(p: PlannerOutput, tables: ReadTable[]): Part[] {
     { kind: "text", text: p.lead },
     table,
     ...(after ? [{ kind: "text", text: after } as Part] : []),
+    ...(missing.length
+      ? ([
+          { kind: "text", text: `${names(missing)} ${missing.length === 1 ? "isn't" : "aren't"} in People yet, so the rows that name them would come in without who they belong to. Add them in People, with their work emails, before Build all.` },
+          { kind: "link", label: "Open People", href: "/people", outline: true },
+        ] as Part[])
+      : []),
     { kind: "text", text: "Nothing goes live until you say so." },
     { kind: "buttons", buttons: [{ action: "build", label: "Build all", primary: true }] },
   ];

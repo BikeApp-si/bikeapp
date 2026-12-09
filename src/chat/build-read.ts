@@ -9,7 +9,7 @@ import { flagInstructions, readForBuild, type Flag } from "../files/documents.ts
 import { SheetError } from "../files/sheet-reader.ts";
 import { readChat, savePlan, touchChat, updateMessage, waitingPlan, type Part } from "../kernel/chats.ts";
 import { planContext } from "../kernel/plans/context.ts";
-import { buildPlanParts, checkBuildPlan, findPeopleTable, knownPeople, matchPeople, readLabel, type ReadTable, type ReadText } from "../kernel/plans/build.ts";
+import { buildPlanParts, checkBuildPlan, findPeopleTable, knownPeople, matchPeople, missingPeople, readLabel, type ReadTable, type ReadText } from "../kernel/plans/build.ts";
 import { openFile } from "./files.ts";
 import { workFor, type ChatJob, type Work } from "./work.ts";
 
@@ -105,7 +105,7 @@ export async function runBuildRead(sql: postgres.Sql, job: BuildReadJob): Promis
     const summary = `People and ${plan.capabilities.length} ${plan.capabilities.length === 1 ? "app" : "apps"}`;
     await k.tx(async (tx) => {
       await savePlan(tx, k.w, job.chatId, job.replyId, draft, { name: title, summary });
-      await updateMessage(tx, k.w, job.replyId, { text: "", parts: buildPlanParts(plan, tables), status: "done" });
+      await updateMessage(tx, k.w, job.replyId, { text: "", parts: buildPlanParts(plan, tables, missingPeople(tables, found?.file ?? null, known, pc.user.email)), status: "done" });
       await touchChat(tx, k.w, job.chatId, { title });
     });
   } catch (e) {

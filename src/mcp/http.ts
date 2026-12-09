@@ -5,6 +5,7 @@ import type postgres from "postgres";
 import { agentForKey, countCall } from "../kernel/agents.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { handle } from "./protocol.ts";
+import { originOf, resourceMetadataUrl } from "./oauth.tsx";
 import { askingAs, inCompany, SYSTEM } from "../tenancy.ts";
 import { onlyCompany } from "../kernel/directory.ts";
 import { singleMode } from "../web/host.ts";
@@ -47,7 +48,8 @@ export function mcpRoute(sql: postgres.Sql, opts: { rootHost: string; read?: pos
 
     const key = c.req.header("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
     const agent = await agentForKey(sql, company, key);
-    if (!agent) return rpcError(c, 401, "This needs an agent's key for this company, from Bike's Settings.", { "WWW-Authenticate": 'Bearer realm="Bike"' });
+    // An app that signs in (mcp/oauth.tsx) reads where to from here.
+    if (!agent) return rpcError(c, 401, "This needs an agent's key for this company, from Bike's Settings.", { "WWW-Authenticate": `Bearer realm="Bike", resource_metadata="${resourceMetadataUrl(originOf(c as never))}"` });
     askingAs(agent.person);
     const now = opts.now?.() ?? new Date();
     const counted = await countCall(sql, company, agent.id, now);
