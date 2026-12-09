@@ -51,23 +51,3 @@ export function ErpSection() {
     </section>
   );
 }
-
-// After it (Dec 9): "Meet Bike", with one large screenshot of the app.
-export function MeetBike() {
-  return (
-    <section class="meet" id="meet">
-      <div class="wrap" style="text-align:center">
-        <h2 class="big meeth"><span class="bold">Meet Bike</span></h2>
-        <p class="waylead">Every app your company runs on, in one place: its rows, its steps and its records, with the people, the approvals and the books behind them.</p>
-        <p class="meetline">An afternoon to build your custom ERP. <span class="grad">Runs without AI.</span></p>
-        <p class="meetsmall">$0.15 and 40 seconds an app, once. Point and click keeps your AI bill near zero. <a href="/minimum-ai">Know how →</a></p>
-        <div class="win meetwin">
-          <div class="winbar"><i></i><i></i><i></i><span>fernwood.bikeapp.si/a/contracts</span></div>
-          <a href="/site/app-record.jpg" data-zoom aria-label="Bike: customer contracts as a table, with Lumen Retail’s record open beside it: its step, details, dates and documents (opens larger)">
-            <img src="/site/app-record.jpg" alt="Bike: customer contracts as a table, with Lumen Retail’s record open beside it: its step, details, dates and documents" loading="lazy" style="display:block;width:100%;height:auto" />
-          </a>
-        </div>
-      </div>
-    </section>
-  );
-}
