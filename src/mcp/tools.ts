@@ -346,6 +346,7 @@ export const TOOLS: Tool<z.ZodType>[] = [
 import { saveFile } from "../chat/files.ts";
 import { send } from "../chat/send.ts";
 import { readChat, type Message } from "../kernel/chats.ts";
+import { chatView, type PlanView } from "../chat/view.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { q } from "../tables/ddl.ts";
 import { workspaceUrl } from "../web/host.ts";
@@ -354,18 +355,27 @@ export const MAKING_APPS =
   "A company's apps are made all at once, not one at a time: from a write-up of how the company works (its teams, the work each does step by step, who approves what, and the rules it follows), with its policies and the exports from its old systems, so the questions and their choices come from the real values. Draft the write-up with the admin, ask them for their policies and exports, and send them all with plan_apps: Bike plans every app the company needs together, with the connections and rules between them, and the rows each export brings in. Nothing is made until the admin reads the plan and clicks Build all in Bike. One missing app later: plan_apps with a description of it. An app that exists: change it with customize.";
 
 // Home's reply to plan_apps, as text: the plan's lead, its apps, what follows, and where to click Build all.
-function homeText(m: Message, link: string): string {
+function homeText(m: Message, link: string, plans: Record<string, PlanView> = {}): string {
   const out: string[] = m.text ? [m.text] : [];
   for (const p of m.parts) {
     if (p.kind === "text" || p.kind === "collapsed") out.push(p.text);
     else if (p.kind === "table") out.push([p.columns.join(" · "), ...p.rows.map((r) => r.join(" · "))].join("\n"));
     else if (p.kind === "note") out.push(`${p.title}: ${p.text}`);
-    else if (p.kind === "plan") out.push("Bike planned one app.");
+    else if (p.kind === "plan") out.push(planText(plans[p.planId]));
   }
   if (m.status === "failed") return [...out, `Bike couldn't plan from that. ${link}`].join("\n\n");
   const button = m.parts.flatMap((p) => (p.kind === "buttons" ? p.buttons : [])).find((b) => b.primary)?.label ?? (m.parts.some((p) => p.kind === "plan") ? "Create" : null);
   out.push(button ? `Nothing is made yet. Show the admin this plan and send them to Bike to read it and click "${button}": ${link}` : `The admin can read it in Bike: ${link}`);
   out.push("To answer a question, or add a file or a correction, call plan_apps again with this chat_id.");
+  return out.join("\n\n");
+}
+
+// An app plan as the admin reads it on Home: its lead, the app, then the side panel's sections in plain text.
+export function planText(plan: PlanView | undefined): string {
+  if (!plan) return "Bike planned one app.";
+  const out = [plan.lead, ...(plan.brief ? [plan.brief] : []), `${plan.name}: ${plan.summary}`];
+  for (const sec of plan.sections) out.push([`${sec.heading}:`, ...sec.lines.map((l) => `- ${l}`)].join("\n"));
+  if (plan.alsoChanges.length) out.push(["Also changes:", ...plan.alsoChanges.map((a) => `- ${a.capability}: ${a.change} (${a.reason})`)].join("\n"));
   return out.join("\n\n");
 }
 
@@ -409,9 +419,64 @@ TOOLS.push(
       });
       const until = Date.now() + PLAN_WAIT.ms;
       for (;;) {
-        const reply = (await s.sql.begin((tx) => readChat(tx, w, sent.chatId))).messages.at(-1)!;
-        if (reply.status !== "working") return `chat_id "${sent.chatId}"\n\n${homeText(reply, homeLink(s, sent.chatId))}`;
+        const view = await s.sql.begin((tx) => chatView(tx, w, sent.chatId));
+        const reply = view.messages.at(-1)!;
+        if (reply.status !== "working") return `chat_id "${sent.chatId}"\n\n${homeText(reply, homeLink(s, sent.chatId), view.plans)}`;
         if (Date.now() > until) return `Bike is still planning (chat_id "${sent.chatId}"). Call plan_apps again in a minute with this chat_id and an empty write-up to read the plan, or the admin can watch it in Bike: ${homeLink(s, sent.chatId)}`;
+        await new Promise((r) => setTimeout(r, PLAN_WAIT.every));
+      }
+    },
+  }),
+);
+
+// customize (Bike 1's MCP customize tool; the guidance above already sends agents here): an admin's AI asks for a
+// change to an app that exists, as the admin would type it in the app's Customize chat. Bike plans it and shows the
+// preview there; it changes nothing. The admin reads the preview in Bike and clicks Apply.
+import { sendCustomize } from "../chat/customize.ts";
+import { plansOf } from "../kernel/customize/propose.ts";
+
+// The preview, as text: what Bike will change and where, then where the admin clicks Apply.
+function previewText(m: Message, plans: Awaited<ReturnType<typeof plansOf>>, link: string): string {
+  const out: string[] = m.text ? [m.text] : [];
+  for (const p of m.parts) {
+    if (p.kind === "text" || p.kind === "collapsed") out.push(p.text);
+    else if (p.kind === "table") out.push([p.columns.join(" · "), ...p.rows.map((r) => r.join(" · "))].join("\n"));
+    else if (p.kind === "change") {
+      const plan = plans.find((x) => x.id === p.planId);
+      if (!plan) continue;
+      const d = plan.draft;
+      out.push([d.reply, `${d.title}:`, ...d.words.map((x) => `- ${x.explain}${x.where ? ` (${x.where})` : ""}`)].filter(Boolean).join("\n"));
+      out.push(`Nothing has changed yet. Show the admin this preview and send them to Bike to read it and click "Apply": ${link}`);
+    }
+  }
+  if (m.status === "failed") out.push(`Bike couldn't make that change. ${link}`);
+  return out.join("\n\n");
+}
+
+TOOLS.push(
+  tool({
+    name: "customize",
+    description:
+      "Asks Bike to change an app that exists, in plain words, as the admin would type it in the app's Customize chat: add a question or a step, change who sees or does what, add or change a rule (a reminder, a daily digest, an approval). Bike checks it against the app and answers with a preview of every change; it changes nothing. The admin reads the preview in Bike and clicks Apply. A change that would move or convert data is refused with the reason. Only admins can customize. Can take a minute.",
+    input: z.object({
+      app: z.string().min(1).describe("The app's name, as list_apps gives it"),
+      text: z.string().min(1).describe("The change, in plain words"),
+    }),
+    annotations: { title: "Change an app", readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    run: async (args, s) => {
+      const w = { company: s.company, person: s.agent.person, now: nowOf(s) };
+      const [me] = await s.sql.unsafe<{ admin: boolean }[]>(`select admin from ${q(schemaFor(s.company))}.people where id = $1`, [s.agent.person]);
+      if (!me?.admin) throw new KernelError("Only admins can do that.");
+      const app = await reading(s, async (call) => (await appsFor(call)).find((a) => norm(a.file.name) === norm(args.app) || a.key === args.app));
+      if (!app) throw new KernelError(`There's no app called ${args.app}.`);
+      const sent = await sendCustomize(s.sql, w, app.id, args.text, "typed");
+      void sent.work();
+      const link = workspaceUrl(s.company, `/a/${app.key}/customize`);
+      const until = Date.now() + PLAN_WAIT.ms;
+      for (;;) {
+        const [reply, plans] = await s.sql.begin(async (tx) => [(await readChat(tx, w, sent.chatId)).messages.find((m) => m.id === sent.replyId)!, await plansOf(tx, w, sent.chatId)] as const);
+        if (reply.status !== "working") return previewText(reply, plans, link);
+        if (Date.now() > until) return `Bike is still working on it. The admin can watch it in Bike: ${link}`;
         await new Promise((r) => setTimeout(r, PLAN_WAIT.every));
       }
     },

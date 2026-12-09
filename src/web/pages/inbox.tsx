@@ -3,6 +3,8 @@
 import type { Child } from "hono/jsx";
 import { inBooks } from "../../books/access.ts";
 import { draftsToPost } from "../../books/drafts.ts";
+import { decideHeld, heldFor, type HeldItem } from "../../kernel/agents.ts";
+import { KernelError } from "../../kernel/company.ts";
 import { markUpdatesSeen, toDo, updatesFor, waitingOnOthers } from "../../kernel/inbox.ts";
 import { appsFor, asPerson } from "../../kernel/reads.ts";
 import { dayIn, formatDay } from "../../lib/format.ts";
@@ -27,6 +29,41 @@ const RowName = ({ look, title }: { look: Look | undefined; title: string }) => 
     <span class="shrink-0 text-muted">· {look?.name}</span>
   </span>
 );
+// Agents' bigger changes waiting on this person (F6): what the agent would do, with Approve and Decline. Approved, it
+// is made as the agent asked, checked again now; declined, nothing is made.
+function AgentChanges({ held }: { held: HeldItem[] }) {
+  if (!held.length) return null;
+  return (
+    <section aria-label="Agents" class="flex flex-col gap-2">
+      <h2 class="m-0 mt-2.5 flex items-center gap-2 px-1 text-[12.5px] font-medium text-muted">
+        <span class="inline-flex">
+          <Icon name="bot" size={16} />
+        </span>
+        Agents
+      </h2>
+      <Box>
+        {held.map((h, i) => (
+          <div class={cn(rowClass(i), "min-h-14 py-2")}>
+            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span class="flex items-center gap-2 text-[14.5px]">
+                <span class="font-medium text-ink">{h.agent}</span>
+                <span class="text-ink">· Approve or decline</span>
+              </span>
+              <span class="text-[13px] text-muted">{h.what}</span>
+            </span>
+            <button type="button" hx-post={`/inbox/agent/${h.id}?choice=decline`} class="h-8 shrink-0 rounded-[8px] border border-line bg-white px-3 text-[13.5px] text-ink hover:bg-[#F6F8FB]">
+              Decline
+            </button>
+            <button type="button" hx-post={`/inbox/agent/${h.id}?choice=approve`} class="h-8 shrink-0 rounded-[8px] bg-primary px-3 text-[13.5px] font-medium text-white hover:bg-primary-hover">
+              Approve
+            </button>
+          </div>
+        ))}
+      </Box>
+    </section>
+  );
+}
+
 const hrefOf = (looks: Map<string, Look>, i: { app: string; sheetId: string; rowId: string }) => `/a/${looks.get(i.app)?.key ?? i.app}?sheet=${i.sheetId}&row=${i.rowId}`;
 
 export const inboxRoutes: RouteDef[] = [
@@ -44,12 +81,12 @@ export const inboxRoutes: RouteDef[] = [
       const colours = new Map(shell.apps.map((a) => [a.id, a]));
       const apps = await asPerson(d.sql, co.address, me.id, d.now(), (call) => appsFor(call));
       const looks = new Map<string, Look>(apps.map((a) => [a.id, { key: a.key, name: a.file.name, icon: <Icon name={a.file.icon} size={16} color={colours.get(a.key)?.color} /> }]));
-      const [todos, waits, updates, drafts] = await Promise.all([toDo(d.sql, who), waitingOnOthers(d.sql, who), updatesFor(d.sql, who), inBooks(d.sql, who, draftsToPost)]);
+      const [todos, waits, updates, drafts, held] = await Promise.all([toDo(d.sql, who), waitingOnOthers(d.sql, who), updatesFor(d.sql, who), inBooks(d.sql, who, draftsToPost), heldFor(d.sql, co.address, me.id)]);
       if (tab === "updates") await markUpdatesSeen(d.sql, who);
       const today = dayIn(d.now(), co.timeZone);
       const fresh = updates.filter((u) => u.isNew).length;
       const count = (n: number, label?: string) => (n ? <span class={label ? "font-normal text-primary" : "font-normal text-muted"}>{label ? `${n} ${label}` : n}</span> : null);
-      const counts: Record<Tab, Child> = { todo: count(todos.length + drafts.length), waiting: count(waits.length), updates: count(fresh, "new") };
+      const counts: Record<Tab, Child> = { todo: count(todos.length + drafts.length + held.length), waiting: count(waits.length), updates: count(fresh, "new") };
       let body: Child;
       if (tab === "todo") {
         const groups = apps.map((a) => [a.id, todos.filter((t) => t.app === a.id)] as const).filter(([, list]) => list.length);
@@ -78,8 +115,9 @@ export const inboxRoutes: RouteDef[] = [
             </Box>
           </section>
         ) : null;
-        body = groups.length || accounts ? (
-          [...groups.map(([id, list]) => (
+        const agents = held.length ? <AgentChanges held={held} /> : null;
+        body = groups.length || accounts || agents ? (
+          [agents, ...groups.map(([id, list]) => (
             <section aria-label={looks.get(id)?.name} class="flex flex-col gap-2">
               <h2 class="m-0 mt-2.5 flex items-center gap-2 px-1 text-[12.5px] font-medium text-muted">
                 <span class="inline-flex">{looks.get(id)?.icon}</span>
@@ -161,6 +199,24 @@ export const inboxRoutes: RouteDef[] = [
           </div>
         </Shell>,
       );
+    },
+  },
+  {
+    method: "post",
+    path: "/inbox/agent/:id",
+    access: "person",
+    partOf: "/inbox",
+    handle: async (c, d) => {
+      const now = d.now();
+      const choice = c.req.query("choice") === "approve" ? "approve" : "decline";
+      if (!/^[0-9a-f-]{36}$/i.test(c.req.param("id") ?? "")) return c.text("That isn't waiting on you.", 400);
+      try {
+        await decideHeld(d.sql, { company: company(c).address, person: person(c).id, way: "screen", today: dayIn(now, company(c).timeZone), now }, c.req.param("id") ?? "", choice);
+      } catch (e) {
+        if (e instanceof KernelError) return c.text(e.errors.join(" "), 400);
+        throw e;
+      }
+      return (c.header("HX-Redirect", "/inbox"), c.body(null, 200));
     },
   },
 ];
