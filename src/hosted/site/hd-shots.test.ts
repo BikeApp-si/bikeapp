@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { DASHLETS } from "./hero-dashlets.tsx";
+import { HERO_SETS } from "./hero-dashlets.tsx";
 
 // Only HD screenshots on the site (Dec 9; the site only, not test captures): every screenshot is at least 1,280 pixels wide, so it stays sharp at
 // its widest place on a page (about 760 points) on a 2x screen, give or take. Icons and the share card aren't screenshots.
@@ -27,7 +27,7 @@ describe("the site's screenshots", () => {
     const low = shots.map((f) => [f, widthOf(readFileSync(DIR + f))] as const).filter(([, w]) => w < MIN_WIDTH);
     expect(low, "screenshots under 1,280 px wide").toEqual([]);
   });
-  it("and the home page's close-up cuts are HD too: two pixels of the file per point shown", () => {
-    for (const d of DASHLETS) expect(widthOf(readFileSync(DIR + d.src)), d.src).toBeGreaterThanOrEqual(2 * d.width * d.zoom);
+  it("and the first fold's videos have their posters: about two pixels of the file per point shown (1,120)", () => {
+    for (const v of HERO_SETS.flatMap((s) => [s.bike, s.claude])) expect(widthOf(readFileSync(DIR + v.poster)), v.poster).toBeGreaterThanOrEqual(2000);
   });
 });
