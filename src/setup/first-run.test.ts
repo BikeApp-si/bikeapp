@@ -39,7 +39,7 @@ afterAll(async () => {
   const admin = connect(base);
   await admin.unsafe(`drop database if exists ${DB} with (force)`);
   await admin.end();
-});
+}, 60_000); // dropping it waits on a checkpoint, as slow as making it while the whole suite runs
 
 const ANA = { company: "Acme Ltd", name: "Ana Ruiz", email: "Ana@Acme.example", timeZone: "Asia/Kolkata" };
 

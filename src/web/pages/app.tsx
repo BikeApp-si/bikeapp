@@ -33,7 +33,7 @@ import { AppTabs } from "./customize.tsx";
 import { BulkActions, Chips, FilterMenu, MoveChoices, OptionsMenu, ViewPicker } from "./toolbar.tsx";
 import { deleteView, saveTablePrefs, saveView, tablePrefsFor, viewsFor, type SavedView } from "../../kernel/saved-views.ts";
 import { movesForAll } from "../../kernel/reads.ts";
-import { choicesFor, namesFor, sheetView, type Cell, type RowGroup, type SheetQuery, type SheetView, type ViewRow } from "./sheet.ts";
+import { choicesFor, laneCards, namesFor, sheetView, type Cell, type RowGroup, type SheetQuery, type SheetView, type ViewRow } from "./sheet.ts";
 // F16 · filter words: the Filter menu's words box.
 import { hasModel } from "../../ai/settings.ts";
 import { saidOf } from "./filter-words.tsx";
@@ -115,65 +115,97 @@ function TableRow({ v, row, base, state }: { v: SheetView; row: ViewRow; base: s
   );
 }
 
-// One group's heading row, its rows and its subtotal (Options › Group).
-function GroupRows({ v, g, base, state }: { v: SheetView; g: RowGroup; base: string; state: string }) {
+// A group's heading row, and its subtotal after its last row (Options › Group). A count that is about leaves its sums out.
+function GroupHead({ v, g }: { v: SheetView; g: RowGroup }) {
+  return (
+    <tr class="h-9 border-b border-line bg-hover" data-group={g.key}>
+      <td class={CHECK} />
+      <td colspan={v.columns.length} class="font-medium">
+        {g.label}
+        <span class="ml-2 font-normal text-muted">{countWords(g.count, g.about)}</span>
+      </td>
+    </tr>
+  );
+}
+
+function GroupFoot({ v, g }: { v: SheetView; g: RowGroup }) {
+  return (
+    <tr class="h-9 border-b border-line text-[14px] text-muted">
+      <td class={CHECK} />
+      {v.columns.map((c, i) => (
+        <td class={cn(numeric(c) && "text-right tabular-nums")}>{i === 0 ? `Count ${countWords(g.count, g.about)}` : c.type === "money" && c.id in g.sums ? `Sum ${formatMoney(g.sums[c.id]!, v.formats)}` : ""}</td>
+      ))}
+    </tr>
+  );
+}
+
+// A page of the table's body, and the row that asks for the next page as it scrolls into view (G4).
+function Items({ v, base, state }: { v: SheetView; base: string; state: string }) {
   return (
     <>
-      <tr class="h-9 border-b border-line bg-hover" data-group={g.key}>
-        <td class={CHECK} />
-        <td colspan={v.columns.length} class="font-medium">
-          {g.label}
-          <span class="ml-2 font-normal text-muted">{g.count}</span>
-        </td>
-      </tr>
-      {g.rows.map((r) => (
-        <TableRow v={v} row={r} base={base} state={state} />
-      ))}
-      <tr class="h-9 border-b border-line text-[14px] text-muted">
-        <td class={CHECK} />
-        {v.columns.map((c, i) => (
-          <td class={cn(numeric(c) && "text-right tabular-nums")}>{i === 0 ? `Count ${g.count}` : c.type === "money" && c.id in g.sums ? `Sum ${formatMoney(g.sums[c.id]!, v.formats)}` : ""}</td>
-        ))}
-      </tr>
+      {v.items.map((it) => (it.kind === "row" ? <TableRow v={v} row={it.row} base={base} state={state} /> : it.kind === "group" ? <GroupHead v={v} g={it.group} /> : <GroupFoot v={v} g={it.group} />))}
+      {v.next ? (
+        <tr data-more aria-hidden="true" hx-get={`${base}/rows?${state}&at=${v.next}${v.lastGroup !== null ? `&after=${encodeURIComponent(v.lastGroup)}` : ""}`} hx-trigger="intersect once" hx-swap="outerHTML">
+          <td colspan={v.columns.length + 1} class="!h-px !border-0 !p-0" />
+        </tr>
+      ) : null}
     </>
   );
+}
+
+// "10.2M" for an estimate (G4): a million and more to one decimal, else three figures, with "about" before it.
+export function countWords(n: number, about: boolean): string {
+  if (!about) return String(n);
+  if (n >= 1_000_000) return `about ${(Math.round(n / 100_000) / 10).toLocaleString("en-US")}M`;
+  const step = 10 ** Math.max(0, String(Math.round(n)).length - 3);
+  return `about ${(Math.round(n / step) * step).toLocaleString("en-US")}`;
 }
 
 // The board (Options › Layout): a column per step, sharing the width (at least 180 px each, as Bike 1's), a card per
 // row; drag a card to move it (board.js).
 function Board({ v, base, state }: { v: SheetView; base: string; state: string }) {
   const lanes = v.sheet.steps ?? [];
-  const extra = v.columns.filter((c) => c.id !== v.sheet.titleColumn && c.type !== "step").slice(0, 3);
   return (
     <div class="flex min-h-[60vh] gap-3 overflow-x-auto p-4 pl-10" data-board={`${base}/move?${state}`} aria-label={`${v.sheet.name} as a board`}>
       {lanes.map((s) => {
-        const cards = v.rows.filter((r) => r.step?.id === s.id);
+        const lane = v.lanes?.find((l) => l.step.id === s.id);
         return (
           <section class="flex min-w-[180px] flex-1 basis-0 flex-col gap-2 rounded-[8px] border border-line p-2 transition-colors" data-lane={s.id} aria-label={s.name}>
             <h3 class="flex h-7 items-center gap-2 px-1 text-[14.5px]">
               <Pill tone={stepTone(s)}>{s.name}</Pill>
-              <span class="text-muted">{cards.length}</span>
+              <span class="text-muted">{countWords(lane?.count ?? 0, lane?.about ?? false)}</span>
             </h3>
-            {cards.map((r) => (
-              <article draggable="true" data-card={r.id} aria-label={r.title || "New row"} class="cursor-grab rounded-[6px] border border-line bg-white p-2.5 text-[14.5px] hover:border-primary-border active:cursor-grabbing">
-                <a href={`${base}?${state}&row=${r.id}`} class="block font-medium" hx-get={`${base}/row?${state}&row=${r.id}`} hx-target="#panel" hx-swap="outerHTML" hx-push-url={`${base}?${state}&row=${r.id}`}>
-                  {r.title || "New row"}
-                </a>
-                {extra.map((c) => {
-                  const cell = r.cells.find((x) => x.column.id === c.id);
-                  return cell?.text ? (
-                    <div class="mt-1 flex justify-between gap-2 text-[13.5px]">
-                      <span class="text-muted">{c.name}</span>
-                      <span class="truncate text-nav">{cell.text}</span>
-                    </div>
-                  ) : null;
-                })}
-              </article>
-            ))}
+            <Cards v={v} cards={lane?.cards ?? []} next={lane?.next ?? null} step={s.id} base={base} state={state} />
           </section>
         );
       })}
     </div>
+  );
+}
+
+// A board column's cards, and the one that asks for its next cards as it scrolls into view (G4).
+function Cards({ v, cards, next, step, base, state }: { v: Pick<SheetView, "columns" | "sheet">; cards: ViewRow[]; next: string | null; step: string; base: string; state: string }) {
+  const extra = v.columns.filter((c) => c.id !== v.sheet.titleColumn && c.type !== "step").slice(0, 3);
+  return (
+    <>
+      {cards.map((r) => (
+        <article draggable="true" data-card={r.id} aria-label={r.title || "New row"} class="cursor-grab rounded-[6px] border border-line bg-white p-2.5 text-[14.5px] hover:border-primary-border active:cursor-grabbing">
+          <a href={`${base}?${state}&row=${r.id}`} class="block font-medium" hx-get={`${base}/row?${state}&row=${r.id}`} hx-target="#panel" hx-swap="outerHTML" hx-push-url={`${base}?${state}&row=${r.id}`}>
+            {r.title || "New row"}
+          </a>
+          {extra.map((c) => {
+            const cell = r.cells.find((x) => x.column.id === c.id);
+            return cell?.text ? (
+              <div class="mt-1 flex justify-between gap-2 text-[13.5px]">
+                <span class="text-muted">{c.name}</span>
+                <span class="truncate text-nav">{cell.text}</span>
+              </div>
+            ) : null;
+          })}
+        </article>
+      ))}
+      {next ? <div data-more aria-hidden="true" class="h-px" hx-get={`${base}/lane?${state}&lane=${encodeURIComponent(step)}&at=${next}`} hx-trigger="intersect once" hx-swap="outerHTML" /> : null}
+    </>
   );
 }
 
@@ -214,9 +246,7 @@ export function SheetTable({ v, base, open }: { v: SheetView; base: string; open
           </tr>
         </thead>
         <tbody data-keys>
-          {v.groups
-            ? v.groups.map((g) => <GroupRows v={v} g={g} base={base} state={state} />)
-            : v.rows.map((r) => <TableRow v={v} row={r} base={base} state={state} />)}
+          <Items v={v} base={base} state={state} />
           {v.canAdd ? <AddRowButton v={v} base={base} state={state} open={open} /> : null}
         </tbody>
         <tfoot>
@@ -232,10 +262,12 @@ export function SheetTable({ v, base, open }: { v: SheetView; base: string; open
   );
 }
 
-// "Count 12", and "Count 12 · showing 4" while a filter or a search hides rows (Bike 1's footer, Oct 27).
+// "Count 12", and "Count 12 · showing 4" while a filter or a search hides rows (Bike 1's footer, Oct 27); "Count about
+// 10.2M" when counting every row would be slow (G4).
 function countText(v: SheetView) {
-  const all = v.tabs.find((t) => t.id === v.sheet.id)?.count ?? v.count;
-  return v.filters.length || v.search ? `Count ${all} · showing ${v.count}` : `Count ${v.count}`;
+  const tab = v.tabs.find((t) => t.id === v.sheet.id);
+  const all = tab ? countWords(tab.count, tab.about) : countWords(v.count, v.about);
+  return v.filters.length || v.search ? `Count ${all} · showing ${countWords(v.count, v.about)}` : `Count ${countWords(v.count, v.about)}`;
 }
 
 // open: the form opens as soon as the table is drawn (the Do it yourself link, ?new=1).
@@ -388,9 +420,10 @@ function DataPage({ v, base, color, open, panel, views, words }: { v: SheetView;
 // ---- Writes ----
 
 // Runs a write and redraws the table with its Undo bar; a refusal comes back in plain words.
-async function written(c: Ctx, d: Deps, ops: (v: SheetView) => Op[] | Promise<Op[]>, words: (v: SheetView) => string | Promise<string>, onRefused?: (text: string, v: SheetView) => Response | Promise<Response>) {
+// need: the rows the write names, read wherever they are in the table (it is read a page at a time).
+async function written(c: Ctx, d: Deps, ops: (v: SheetView) => Op[] | Promise<Op[]>, words: (v: SheetView) => string | Promise<string>, onRefused?: (text: string, v: SheetView) => Response | Promise<Response>, need: string[] = []) {
   const base = `/a/${c.req.param("app")}`;
-  const before = await viewOf(c, d, queryOf(c));
+  const before = await viewOf(c, d, { ...queryOf(c), rows: need });
   let set: string;
   let text: string;
   try {
@@ -500,7 +533,7 @@ const dataRoutes: RouteDef[] = [
       const rowId = c.req.query("row");
       const rec = rowId ? await read(c, d, (call) => readRecord(call, key, rowId)).catch((e) => (e instanceof KernelError ? null : Promise.reject(e))) : null;
       return c.html(
-        <Shell shell={shell} title={v.app.file.name} scripts={["table-keys.js", "board.js"]}>
+        <Shell shell={shell} title={v.app.file.name} scripts={["table-keys.js", "board.js", "table-pages.js"]}>
           <DataPage v={v} views={views} base={`/a/${key}`} color={color} open={c.req.query("new") === "1" && v.canAdd} panel={rec ? <RecordPanel rec={rec} base={`/a/${key}`} state={stateOf(v)} /> : null} words={{ said: saidOf(c), model: await hasModel(d.sql, company(c).address) }} />
         </Shell>,
       );
@@ -514,6 +547,31 @@ const dataRoutes: RouteDef[] = [
     handle: async (c, d) => c.html(<SheetTable v={await viewOf(c, d, queryOf(c))} base={`/a/${c.req.param("app")}`} />),
   },
   {
+    // The table's next page as it scrolls (G4): its rows, group headings and subtotals, and the row that asks for more.
+    method: "get",
+    path: `${PAGE}/rows`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const qy = queryOf(c);
+      if (!qy.at) return c.body(null, 400);
+      const v = await viewOf(c, d, { ...qy, layout: "table" });
+      return c.html(<Items v={v} base={`/a/${c.req.param("app")}`} state={stateOf(v)} />);
+    },
+  },
+  {
+    // A board column's next cards as it scrolls (G4).
+    method: "get",
+    path: `${PAGE}/lane`,
+    access: "person",
+    partOf: PAGE,
+    handle: async (c, d) => {
+      const base = `/a/${c.req.param("app")}`;
+      const out = await read(c, d, (call) => laneCards(call, c.req.param("app")!, queryOf(c), c.req.query("lane") ?? ""));
+      return c.html(<Cards v={out.v} cards={out.cards} next={out.next} step={out.step.id} base={base} state={stateOf({ ...out.v, layout: "board" })} />);
+    },
+  },
+  {
     // A cell's editor: its value as typed, Enter saves, Esc puts it back.
     method: "get",
     path: `${PAGE}/cell`,
@@ -523,7 +581,7 @@ const dataRoutes: RouteDef[] = [
       const base = `/a/${c.req.param("app")}`;
       const { row: rowId, col } = c.req.query();
       const out = await read(c, d, async (call) => {
-        const v = await sheetView(call, c.req.param("app")!, queryOf(c));
+        const v = await sheetView(call, c.req.param("app")!, { ...queryOf(c), rows: rowId ? [rowId] : [] });
         const cell = rowOf(v, rowId).cells.find((x) => x.column.id === col && x.editable);
         if (!cell) throw new KernelError("You can't change that here.");
         return { v, cell, choices: await choicesFor(call, v.app, cell.column) };
@@ -564,6 +622,7 @@ const dataRoutes: RouteDef[] = [
           c.header("HX-Reswap", "innerHTML");
           return c.html(<CellEditor base={base} state={stateOf(v)} rowId={rowId!} cell={cell} choices={choices} typed={typeof typed === "string" && !choices ? typed : undefined} problem={problem ?? text} f={v.formats} />);
         },
+        rowId ? [rowId] : [],
       );
     },
   },
@@ -586,6 +645,8 @@ const dataRoutes: RouteDef[] = [
         d,
         (v) => [{ kind: "move", app: v.app.key, sheet: v.sheet.id, row: rowOf(v, rowId).id, step: step ?? "" }],
         (v) => `Moved ${rowOf(v, rowId).title} to ${v.sheet.steps?.find((s) => s.id === step)?.name ?? ""}`,
+        undefined,
+        rowId ? [rowId] : [],
       );
     },
   },
@@ -665,7 +726,7 @@ const dataRoutes: RouteDef[] = [
     handle: async (c, d) => {
       const ids = (await c.req.parseBody({ all: true })).row;
       const picked = (Array.isArray(ids) ? ids : ids ? [ids] : []).map(String);
-      const v = await viewOf(c, d, queryOf(c));
+      const v = await viewOf(c, d, { ...queryOf(c), rows: picked });
       const rows = v.rows.filter((r) => picked.includes(r.id));
       // What goes with them and what stays with a pick emptied, or why they can't go (Bike 1's 7e).
       let preview: DeletePreview | null = null;
@@ -695,6 +756,8 @@ const dataRoutes: RouteDef[] = [
           return picked.map((id) => ({ kind: "delete" as const, app: v.app.key, sheet: v.sheet.id, row: rowOf(v, id).id }));
         },
         (v) => (picked.length === 1 ? `Deleted ${rowOf(v, picked[0]).title}` : `Deleted ${picked.length} ${v.sheet.row?.many ?? "rows"}`),
+        undefined,
+        picked,
       );
       return res;
     },
@@ -811,6 +874,8 @@ const dataRoutes: RouteDef[] = [
           const column = v.sheet.columns.find((x) => x.id === col);
           return `Changed ${column?.name ?? ""} on ${what}`;
         },
+        undefined,
+        picked,
       );
     },
   },

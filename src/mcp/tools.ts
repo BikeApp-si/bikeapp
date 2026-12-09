@@ -591,3 +591,40 @@ TOOLS.push(
     },
   }),
 );
+
+// make_dashboard (G3): an admin's AI asks for a dashboard, or a change to one, in words. Bike proposes it and keeps the
+// proposal for the admin, who sees it with their numbers in Bike and clicks Save; nothing is saved here. The answer
+// names the tiles, never a number: Bike works those out for each person who opens it.
+import { designDashboard } from "../chat/dashboard.ts";
+import { getDraft, listDashboards } from "../kernel/dashboard/store.ts";
+
+const KIND_WORDS = { kpi: "a number", bar: "bars", line: "a line over time", table: "a short table", summary: "a summary Bike writes when someone clicks Refresh summary" } as const;
+
+TOOLS.push(
+  tool({
+    name: "make_dashboard",
+    description:
+      "Asks Bike for a dashboard, as the admin would type it on Bike's Dashboards page: say what it should show in plain words (numbers, bars, a line over time, a short table, a summary). Give dashboard, a dashboard's name, to change that one instead. Bike proposes the tiles and saves nothing: the admin opens the link, sees the preview with their own numbers, and clicks Save. Each person who opens a saved dashboard sees numbers over only the rows they may see. Admins only.",
+    input: z.object({
+      request: z.string().min(1).describe("What the dashboard should show, in plain words"),
+      dashboard: z.string().optional().describe("The name of a dashboard to change"),
+    }),
+    annotations: { title: "Propose a dashboard", readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    run: async ({ request, dashboard }, s) => {
+      if (s.agent.readOnly) throw new KernelError("This agent only reads, so it can't propose a dashboard.");
+      if (s.agent.apps) throw new KernelError("This agent works in some apps only; make the dashboard in Bike.");
+      const w = { company: s.company, person: s.agent.person, now: nowOf(s) };
+      const of = dashboard ? (await s.sql.begin((tx) => listDashboards(tx, w))).find((d) => d.title.toLowerCase() === dashboard.trim().toLowerCase()) : null;
+      if (dashboard && !of) throw new KernelError(`There is no dashboard “${dashboard}” you can see.`);
+      const draftId = await designDashboard(s.sql, w, request, of?.id ?? null);
+      const draft = await s.sql.begin((tx) => getDraft(tx, w, draftId));
+      const link = workspaceUrl(s.company, of ? `/dashboards/${of.id}/change?draft=${draftId}` : `/dashboards/new?draft=${draftId}`);
+      return [
+        `Bike proposes the dashboard “${draft.title}”${of ? `, in place of “${of.title}” as it is now` : ""}:`,
+        ...draft.spec.tiles.map((t) => `- ${t.title}: ${KIND_WORDS[t.kind]}`),
+        "",
+        `Nothing is saved yet. The admin sees it with their own numbers and clicks Save in Bike: ${link}`,
+      ].join("\n");
+    },
+  }),
+);

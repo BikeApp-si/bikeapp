@@ -101,8 +101,27 @@ describe("an app file compiled to tables", () => {
   });
 
   it("indexes links and steps, and makes a unique question unique, case and spaces aside", () => {
-    expect(table("notes").indexes.map((i) => i.on)).toEqual(["deal", "topic"]);
+    expect(table("notes").indexes.filter((i) => !i.name.endsWith("_sort_ix") && !i.search && i.on !== "__seq").map((i) => i.on)).toEqual(["deal", "topic"]);
     expect(table("deals").indexes.find((i) => i.unique)?.on).toBe(`lower(btrim("email"))`);
+  });
+
+  it("indexes the order rows were written in, each column a table sorts by, choices and text for search (G4)", () => {
+    const on = (t: string) => table(t).indexes.map((i) => [i.on, !!i.search]);
+    expect(on("deals")).toEqual(expect.arrayContaining([
+      ["__seq", false],
+      [`lower("name"), "__seq"`, false],
+      [`"name" gin_trgm_ops`, true],
+      [`lower("email"), "__seq"`, false],
+      [`"value", "__seq"`, false],
+      [`"budget__from", "__seq"`, false],
+      [`"from", "__seq"`, false],
+      [`"kind", "__seq"`, false],
+      [`"status", "__seq"`, false],
+      [`"total", "__seq"`, false],
+    ]));
+    // Nothing for what is worked out when read, and nothing for lines, which are read with their document.
+    expect(table("deals").indexes.some((i) => i.on.includes(`"left"`))).toBe(false);
+    expect(table("lines").indexes.map((i) => i.on)).toEqual(["__parent"]);
   });
 
   it("only adds to a ledger", () => {

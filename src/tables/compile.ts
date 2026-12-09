@@ -9,8 +9,9 @@ import { stored } from "../expr/worked-out.ts";
 export type App = { key: string; id: string; file: CapabilityFile };
 export type Fk = { table: string; onDelete: "cascade" | "set null" | "no action" };
 export type ColumnSpec = { name: string; sql: string; notNull?: boolean; default?: string; primaryKey?: boolean; references?: Fk; allowed?: string[]; from?: string };
-// on: a column name, or an expression (already quoted) for the unique checks.
-export type IndexSpec = { name: string; on: string; unique?: boolean };
+// on: a column name, or an expression (already quoted) for the unique checks, sorts and search. search: a trigram
+// index (gin), made only where Postgres has pg_trgm (apply.ts).
+export type IndexSpec = { name: string; on: string; unique?: boolean; search?: boolean };
 export type TableSpec = { name: string; app: string; sheet: string; kind: Sheet["kind"]; columns: ColumnSpec[]; indexes: IndexSpec[]; appendOnly: boolean };
 
 export class CompileError extends Error {}
@@ -113,8 +114,36 @@ export function compileApp(app: App, resolve: Resolve): TableSpec[] {
     }
     // No two rows share this value, case and the spaces around it aside (N1, as Bike 1 compares: lower(btrim(...))).
     for (const c of sheet.columns.filter((x) => x.unique)) indexes.push({ name: indexName(name, `${c.id}_unique`), on: `lower(btrim("${c.id}"))`, unique: true });
+    // Fast at any size (G4): the order rows were written in, each column a table sorts by, picked values and search.
+    if (sheet.kind !== "lines") indexes.push(...speedIndexes(name, sheet, columns));
     return { name, app: app.key, sheet: sheet.id, kind: sheet.kind, columns, indexes, appendOnly: sheet.kind === "ledger" };
   });
+}
+
+// The indexes that keep a big table fast (G4), as the kernel reads it (kernel/query.ts, kernel/pages.ts): the order
+// rows were written in; a btree on each column a table sorts by, with that order after it, so a page of a sorted table
+// is read straight from the index (text by its lower case, as it sorts); a btree on a choice, so a filter, a group or
+// a sort by it reads only its rows (steps, people and links have theirs); and a trigram index on each text column for
+// search. Lines are read with their document, so they have none of these.
+const SORTED = new Set(["number", "money", "percent", "days", "date", "datetime"]);
+const SEARCHED = new Set(["text", "long_text", "email", "phone", "url"]);
+const SHORT_TEXT = new Set(["text", "email", "phone", "url"]);
+function speedIndexes(table: string, sheet: Sheet, columns: ColumnSpec[]): IndexSpec[] {
+  const out: IndexSpec[] = [{ name: indexName(table, "__seq"), on: "__seq" }];
+  const kept = new Set(columns.map((c) => c.name));
+  for (const c of sheet.columns) {
+    if (c.hintFor) continue;
+    const id = `"${c.id.replace(/"/g, '""')}"`;
+    const stored = c.type === "computed" && kept.has(c.id);
+    if (SORTED.has(c.type) || (stored && c.result !== "text")) out.push({ name: indexName(table, `${c.id}_sort`), on: `${id}, "__seq"` });
+    else if (c.type === "money_range") out.push({ name: indexName(table, `${c.id}_sort`), on: `"${c.id.replace(/"/g, '""')}__from", "__seq"` });
+    else if (SHORT_TEXT.has(c.type) || (stored && c.result === "text")) out.push({ name: indexName(table, `${c.id}_sort`), on: `lower(${id}), "__seq"` });
+    // A step, choice, person or linked row: each value's rows in the order they were written, so a big table reads a
+    // page of one value (a sort, a group, a board's column) straight from the index, whoever is asking.
+    else if (["step", "choice", "person", "link"].includes(c.type)) out.push({ name: indexName(table, `${c.id}_sort`), on: `${id}, "__seq"` });
+    if (SEARCHED.has(c.type)) out.push({ name: indexName(table, `${c.id}_trgm`), on: `${id} gin_trgm_ops`, search: true });
+  }
+  return out;
 }
 
 // Every app of a company at once, so links between apps resolve.

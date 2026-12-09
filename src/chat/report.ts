@@ -47,10 +47,10 @@ const table = (r: ReportResult) => ({
   totals: Object.fromEntries(r.columns.flatMap((c, i) => (c.format === "money" || c.format === "number" ? [[c.name, r.rows.reduce((n, row) => n + (typeof row[i] === "number" ? (row[i] as number) : 0), 0)]] : []))),
 });
 
-// Everything the report writer is told, read as the admin: the apps they can see (structure only, by name), the
+// Everything the report writer (and the dashboard designer) is told, read as the admin: the apps they can see (structure only, by name), the
 // rows and date ranges in each sheet (counts, never rows), People's names, and the company. The same read gives the
 // names the kernel checks the query against, so the AI can't name an app the admin can't see.
-async function contextFor(sql: postgres.Sql, w: ReportWho) {
+export async function contextFor(sql: postgres.Sql, w: ReportWho) {
   const now = nowOf(w);
   const read = await asPerson(sql, w.company, w.person, now, async (call) => {
     mustBeAdmin(call);

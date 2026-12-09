@@ -21,7 +21,11 @@ describe("SQL for compiled tables", () => {
 
   it("adds a new question as a new column, empty for the rows already there", () => {
     const c = changeSql("co_acme", tables([name]), tables([name, { id: "phone", name: "Phone", type: "phone" }]));
-    expect(c.sql).toEqual([`alter table "co_acme"."hr__people_list" add column "phone" text`]);
+    expect(c.sql).toEqual([
+      `alter table "co_acme"."hr__people_list" add column "phone" text`,
+      `create index if not exists "hr_people_list__phone_sort_ix" on "co_acme"."hr__people_list" (lower("phone"), "__seq")`,
+      `create index if not exists "hr_people_list__phone_trgm_ix" on "co_acme"."hr__people_list" using gin ("phone" gin_trgm_ops)`,
+    ]);
   });
 
   it("keeps a question that was taken out, with its values", () => {

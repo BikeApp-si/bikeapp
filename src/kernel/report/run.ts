@@ -181,6 +181,12 @@ const truthy = (v: unknown) => v === true;
 // call: a read as the admin, on the day of asOf (asPerson with asOf).
 export async function runReport(call: Call, q: ReportQuery, opts: { asOf?: Date } = {}): Promise<ReportResult> {
   mustBeAdmin(call);
+  return runQuery(call, q, opts);
+}
+
+// The same run for anyone (a dashboard's tile, G3): checked against the apps this person can see and read with their
+// own access, so someone who sees only their own rows adds up only those.
+export async function runQuery(call: Call, q: ReportQuery, opts: { asOf?: Date } = {}): Promise<ReportResult> {
   const asOf = opts.asOf ?? call.ctx.now ?? new Date();
   const today = call.setup.today;
   const visible = await visibleFiles(call);

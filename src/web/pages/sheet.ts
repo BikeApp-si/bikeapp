@@ -8,8 +8,9 @@ import { reversedAmong } from "../../kernel/ledger.ts";
 import { canAtAll, linkTarget, may, titleOf, tryLoad, type Call } from "../../kernel/call.ts";
 import { KernelError } from "../../kernel/company.ts";
 import { quickOf } from "../../kernel/form.ts";
-import type { Filter, GroupBy, Sort } from "../../kernel/query.ts";
-import { appsFor, listRows, movesFor, sheetTotals, type Row } from "../../kernel/reads.ts";
+import { countOf, cursorFrom, cursorText, firstPage, groupTotals, pageRows, type PageQuery } from "../../kernel/pages.ts";
+import { groupable, groupKeyOf, type Filter, type GroupBy, type Sort } from "../../kernel/query.ts";
+import { appsFor, listRows, movesFor, type Row } from "../../kernel/reads.ts";
 import type { LoadedApp } from "../../kernel/setup.ts";
 import { shown } from "../../kernel/values.ts";
 import { companyFormats } from "../../kernel/settings.ts";
@@ -20,16 +21,25 @@ export const NO_APP = "That app doesn't exist, or you can't see it.";
 export type Cell = { column: Column; value: unknown; text: string; editable: boolean };
 // dated: a dated sheet's row in force, still to come or over (M30); reversed: a ledger's entry another reverses (M29).
 export type ViewRow = { id: string; title: string; cells: Cell[]; step: Step | null; moves: Step[]; dated?: DatedState; reversed?: boolean };
-export type SheetTab = { id: string; name: string; count: number };
-// A group of the table's rows (Options › Group), with its own count and money sums.
-export type RowGroup = { key: string; label: string; rows: ViewRow[]; count: number; sums: Record<string, number> };
+// count: exact, or about (about: true) when counting every row would be slow (G4).
+export type SheetTab = { id: string; name: string; count: number; about: boolean };
+// A group of the table's rows (Options › Group), with its own count and money sums (none while the count is about).
+export type RowGroup = { key: string; label: string; count: number; about: boolean; sums: Record<string, number> };
+// What the table's body shows, in order: a group's heading, its rows, then its subtotal.
+export type Item = { kind: "row"; row: ViewRow } | { kind: "group"; group: RowGroup } | { kind: "subtotal"; group: RowGroup };
+// A board's column: a step, its count, and its first cards; next: where its next cards start.
+export type Lane = { step: Step; count: number; about: boolean; cards: ViewRow[]; next: string | null };
 export type SheetView = {
   app: LoadedApp;
   sheet: Sheet;
   tabs: SheetTab[];
   columns: Column[];
-  rows: ViewRow[];
+  rows: ViewRow[]; // the rows drawn, with any asked for by id
+  items: Item[]; // this page of the table's body
+  next: string | null; // where the next page starts, or null at the end
+  lastGroup: string | null; // the group the page ends in
   count: number;
+  about: boolean; // the count is an estimate (and the sums are left out)
   sums: Record<string, number>;
   canAdd: boolean;
   canDelete: boolean;
@@ -43,7 +53,7 @@ export type SheetView = {
   layout: "table" | "board";
   hidden: string[];
   view: string | null;
-  groups: RowGroup[] | null;
+  lanes: Lane[] | null;
   people: { id: string; name: string }[];
   canShare: boolean;
   admin: boolean; // a company admin: Customize and the + after the last column
@@ -52,7 +62,14 @@ export type SheetView = {
 
 // What the table shows: the sheet, search, sort and filters (in the database), the layout and grouping, the columns
 // left out, and the saved view it came from, if any.
-export type SheetQuery = { sheet?: string; search?: string; sort?: Sort | null; filters?: Filter[]; group?: GroupBy | null; layout?: "table" | "board"; hidden?: string[]; view?: string | null };
+// upto: how many rows the table had loaded, drawn again after a change (100 to 1,000); rows: rows to read as well, by id
+// (the one being changed); at and after: a later page (the cursor, and the group the page before ended in).
+export type SheetQuery = { sheet?: string; search?: string; sort?: Sort | null; filters?: Filter[]; group?: GroupBy | null; layout?: "table" | "board"; hidden?: string[]; view?: string | null; upto?: number; rows?: string[]; at?: string; after?: string };
+
+// The rows a page holds, and a board column's cards at a time.
+export const PAGE_ROWS = 100;
+export const LANE_CARDS = 25;
+const MOST_ROWS = 1000;
 
 // The sheets a person works in on the Data tab: a document's lines are read with their document (F10).
 const tabbed = (s: Sheet) => !s.parentSheet;
@@ -120,30 +137,70 @@ export async function sheetView(call: Call, appKey: string, qy: SheetQuery = {},
   qy = { ...qy, hidden: qy.hidden ?? saved?.columns?.hidden ?? prefs?.columns.hidden ?? [] };
   const sort = qy.sort && sheet.columns.some((c) => c.id === qy.sort!.column) ? qy.sort : null;
   const search = qy.search?.trim() ?? "";
-  const tabs: SheetTab[] = [];
-  for (const s of visible) tabs.push({ id: s.id, name: s.name, count: (await sheetTotals(call, app.key, s.id)).count });
   const filters = (qy.filters ?? []).filter((f) => sheet.columns.some((c) => c.id === f.column));
-  const where = { ...(search ? { search } : {}), ...(filters.length ? { filters } : {}) };
-  const found = await listRows(call, app.key, sheet.id, { ...(sort ? { sort } : {}), ...where });
-  const { names, load } = await namesFor(call, app, sheet);
-  await load(found);
-  const rows: ViewRow[] = [];
-  for (const r of found) rows.push(await viewRow(call, app, sheet, r, names, f));
-  const reversed = await reversedAmong(call, app, sheet, rows.map((r) => r.id));
-  for (const r of rows) if (reversed.has(r.id)) r.reversed = true;
-  const totals = await sheetTotals(call, app.key, sheet.id, where);
   const hidden = (qy.hidden ?? []).filter((id) => id !== sheet.titleColumn);
-  const group = qy.group && sheet.columns.some((c) => c.id === qy.group!.column && !c.hintFor) ? qy.group : null;
+  const group = qy.group && sheet.columns.some((c) => c.id === qy.group!.column && !c.hintFor) && groupable(sheet, qy.group) ? qy.group : null;
   const layout = qy.layout === "board" && sheet.steps?.length ? "board" : "table";
-  const shownRows = rows.map((r) => ({ ...r, cells: r.cells.filter((c) => !hidden.includes(c.column.id)) }));
+  const where: PageQuery = { ...(search ? { search } : {}), ...(filters.length ? { filters } : {}) };
+  const later = cursorFrom(qy.at);
+  // The tabs' counts and the totals are read with the first page only.
+  const tabs: SheetTab[] = [];
+  let totals = { count: { n: 0, about: false }, sums: {} as Record<string, number> | null };
+  if (!later) {
+    for (const s of visible) {
+      const t = s.id === sheet.id && !filters.length && !search ? null : await countOf(call, app, s, {}, false);
+      tabs.push({ id: s.id, name: s.name, count: t?.count.n ?? 0, about: t?.count.about ?? false });
+    }
+    totals = await countOf(call, app, sheet, where);
+    const own = tabs.find((t) => t.id === sheet.id)!;
+    if (!filters.length && !search) Object.assign(own, { count: totals.count.n, about: totals.count.about });
+  }
+  const { names, load } = await namesFor(call, app, sheet);
+  const draw = async (found: Row[]) => {
+    await load(found);
+    const out: ViewRow[] = [];
+    for (const r of found) out.push(await viewRow(call, app, sheet, r, names, f));
+    const reversed = await reversedAmong(call, app, sheet, out.map((r) => r.id));
+    for (const r of out) if (reversed.has(r.id)) r.reversed = true;
+    return out.map((r) => ({ ...r, cells: r.cells.filter((c) => !hidden.includes(c.column.id)) }));
+  };
+  const page: PageQuery = { ...where, ...(sort ? { sort } : {}), ...(group && layout === "table" ? { group } : {}) };
+  const at = later ?? firstPage(totals.count.about);
+  const limit = later ? PAGE_ROWS : Math.min(MOST_ROWS, Math.max(PAGE_ROWS, qy.upto ?? 0));
+  let rows: ViewRow[] = [];
+  let items: Item[] = [];
+  let next: string | null = null;
+  let lastGroup: string | null = null;
+  let lanes: Lane[] | null = null;
+  if (layout === "board") {
+    if (!later) lanes = await lanesOf(call, app, sheet, page, draw);
+    rows = (lanes ?? []).flatMap((l) => l.cards);
+  } else {
+    const got = await pageRows(call, app, sheet, page, at, limit);
+    rows = await draw(got.rows);
+    next = got.next ? cursorText(got.next) : null;
+    items = rows.map((row) => ({ kind: "row" as const, row }));
+    if (group) {
+      const grouped = await groupedItems(call, app, sheet, page, group, got.rows, rows, names, at.big, qy.after ?? null, !got.next);
+      items = grouped.items;
+      lastGroup = grouped.last;
+    }
+  }
+  // The rows asked for by id (the one being changed) are read too, wherever they are in the table.
+  const missing = (qy.rows ?? []).filter((id) => !rows.some((r) => r.id === id));
+  if (missing.length) rows = [...rows, ...(await draw(await listRows(call, app.key, sheet.id, { ids: missing })))];
   return {
     app,
     sheet,
     tabs,
     columns: tableColumns(sheet).filter((c) => !hidden.includes(c.id)),
-    rows: shownRows,
-    count: totals.count,
-    sums: totals.sums,
+    rows,
+    items,
+    next,
+    lastGroup,
+    count: totals.count.n,
+    about: totals.count.about,
+    sums: totals.sums ?? {},
     canAdd: await canAtAll(call, app, sheet, "add"),
     canDelete: !ledgerOf(sheet) && (await canAtAll(call, app, sheet, "delete")),
     // Picking stays with those whose role may delete here, also on a ledger where nothing is deleted (M29).
@@ -157,7 +214,7 @@ export async function sheetView(call: Call, appKey: string, qy: SheetQuery = {},
     layout,
     hidden,
     view: saved ? qy.view! : null,
-    groups: group && layout === "table" ? groupRows(sheet, group, found, shownRows, names) : null,
+    lanes,
     people: [...call.setup.people].map(([id, p]) => ({ id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
     canShare: await canAtAll(call, app, sheet, "customize"),
     admin: !!call.setup.people.get(call.ctx.person)?.admin,
@@ -165,32 +222,77 @@ export async function sheetView(call: Call, appKey: string, qy: SheetQuery = {},
   };
 }
 
-// The rows in groups, in the column's own order (steps and choices as set, people by name, months in time), rows
-// without a value last; each group's count and its money sums.
-function groupRows(sheet: Sheet, g: GroupBy, found: Row[], rows: ViewRow[], names: { person: (id: string) => string | undefined }): RowGroup[] {
+type Draw = (found: Row[]) => Promise<ViewRow[]>;
+
+// A board's columns: each step's count and its first cards, read in SQL a column at a time.
+async function lanesOf(call: Call, app: LoadedApp, sheet: Sheet, qy: PageQuery, draw: Draw): Promise<Lane[]> {
+  const stepCol = sheet.columns.find((c) => c.type === "step");
+  if (!stepCol) return [];
+  const out: Lane[] = [];
+  for (const step of sheet.steps ?? []) {
+    const lane: PageQuery = { ...qy, filters: [...(qy.filters ?? []), { column: stepCol.id, op: "in", values: [step.id] }] };
+    const { count } = await countOf(call, app, sheet, lane, false);
+    const got = await pageRows(call, app, sheet, lane, firstPage(count.about), LANE_CARDS);
+    out.push({ step, count: count.n, about: count.about, cards: await draw(got.rows), next: got.next ? cursorText(got.next) : null });
+  }
+  return out;
+}
+
+// One board column's next cards.
+export async function laneCards(call: Call, appKey: string, qy: SheetQuery, stepId: string, given?: Formats): Promise<{ v: SheetView; cards: ViewRow[]; next: string | null; step: Step }> {
+  // The board's state with a later place: no tabs, totals or rows of its own are read.
+  const v = await sheetView(call, appKey, { ...qy, layout: "board", group: null, at: qy.at ?? "0" }, given);
+  const stepCol = v.sheet.columns.find((c) => c.type === "step");
+  const step = v.sheet.steps?.find((s) => s.id === stepId);
+  const at = cursorFrom(qy.at);
+  if (!stepCol || !step || !at) return { v, cards: [], next: null, step: step ?? ({ id: stepId, name: stepId } as Step) };
+  const lane: PageQuery = { ...(v.search ? { search: v.search } : {}), filters: [...v.filters, { column: stepCol.id, op: "in", values: [step.id] }], ...(v.sort ? { sort: v.sort } : {}) };
+  const got = await pageRows(call, v.app, v.sheet, lane, at, LANE_CARDS);
+  const { names, load } = await namesFor(call, v.app, v.sheet);
+  await load(got.rows);
+  const cards: ViewRow[] = [];
+  for (const r of got.rows) cards.push(await viewRow(call, v.app, v.sheet, r, names, v.formats));
+  return { v, cards, next: got.next ? cursorText(got.next) : null, step };
+}
+
+// The page's rows in groups, in the column's own order (steps and choices as set, people by name, months in time),
+// rows without a value last: a heading before each group's first row and its subtotal after its last, counted and
+// added up in SQL. after: the group the page before ended in; end: whether this is the last page.
+async function groupedItems(call: Call, app: LoadedApp, sheet: Sheet, qy: PageQuery, g: GroupBy, found: Row[], rows: ViewRow[], names: Awaited<ReturnType<typeof namesFor>>["names"], big: boolean, after: string | null, end: boolean): Promise<{ items: Item[]; last: string | null }> {
   const c = sheet.columns.find((x) => x.id === g.column)!;
-  const keyOf = (r: Row) => {
-    const x = r.data[c.id];
-    if (x === null || x === undefined || x === "") return "";
-    return g.by === "month" ? String(x).slice(0, 7) : String(x);
-  };
+  const keys = found.map((r) => groupKeyOf(g, r.data[c.id]));
+  const totals = await groupTotals(call, app, sheet, qy, g, [...(after !== null ? [after] : []), ...keys], big);
   const labelOf = (key: string) =>
-    !key ? `No ${c.name.toLowerCase()}` : g.by === "month" ? formatMonth(key) : c.type === "step" ? (sheet.steps?.find((s) => s.id === key)?.name ?? key) : c.type === "choice" ? (c.options?.find((o) => o.id === key)?.name ?? key) : c.type === "person" ? (names.person(key) ?? key) : key;
-  const order = c.type === "step" ? (sheet.steps ?? []).map((s) => s.id) : c.type === "choice" ? (c.options ?? []).map((o) => o.id) : null;
-  const groups = new Map<string, RowGroup>();
-  found.forEach((r, i) => {
-    const key = keyOf(r);
-    const at = groups.get(key) ?? { key, label: labelOf(key), rows: [], count: 0, sums: {} };
-    at.rows.push(rows[i]!);
-    at.count++;
-    for (const m of sheet.columns.filter((x) => x.type === "money")) {
-      const n = r.data[m.id];
-      if (typeof n === "number") at.sums[m.id] = (at.sums[m.id] ?? 0) + n;
+    !key
+      ? `No ${c.name.toLowerCase()}`
+      : g.by === "month"
+        ? formatMonth(key)
+        : c.type === "step"
+          ? (sheet.steps?.find((s) => s.id === key)?.name ?? key)
+          : c.type === "choice"
+            ? (c.options?.find((o) => o.id === key)?.name ?? key)
+            : c.type === "person"
+              ? (names.person(key) ?? key)
+              : c.type === "link"
+                ? names.row(key) || key
+                : key;
+  const groupOf = (key: string): RowGroup => {
+    const t = totals.get(key);
+    return { key, label: labelOf(key), count: t?.count.n ?? 0, about: t?.count.about ?? false, sums: t?.sums ?? {} };
+  };
+  const items: Item[] = [];
+  let at = after;
+  rows.forEach((row, i) => {
+    const key = keys[i]!;
+    if (key !== at) {
+      if (at !== null) items.push({ kind: "subtotal", group: groupOf(at) });
+      items.push({ kind: "group", group: groupOf(key) });
+      at = key;
     }
-    groups.set(key, at);
+    items.push({ kind: "row", row });
   });
-  const rank = (k: string) => (!k ? Infinity : order ? (order.indexOf(k) === -1 ? order.length : order.indexOf(k)) : 0);
-  return [...groups.values()].sort((a, b) => rank(a.key) - rank(b.key) || (order || g.by === "month" ? a.key.localeCompare(b.key) : a.label.localeCompare(b.label)));
+  if (end && at !== null) items.push({ kind: "subtotal", group: groupOf(at) });
+  return { items, last: at };
 }
 
 // The choices a cell's editor offers: a choice's options, the company's people, or the rows a link may point at.

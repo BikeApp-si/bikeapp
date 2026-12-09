@@ -48,6 +48,18 @@ export function guardSql(schema: string): string[] {
         if ${s}.fw_here() and ${s}.fw_person() is not null then execute format('select exists (select 1 from %I.%I where %I = $1)', ${lit(schema)}, tbl, col) into hit using ${s}.fw_person(); end if;
         return hit;
       end $$`,
+    // The rows of one of this company's tables whose text columns contain the words, up to most of them, as ids (G4).
+    // Row security lets Postgres read a search from its trigram index only past the policies (ilike isn't leakproof),
+    // which reads every row; this reads the index, and the kernel's own query then keeps only the rows the person may
+    // see, so nothing more is shown.
+    `create or replace function ${s}.fw_search(tbl text, cols text[], words text, most integer) returns uuid[] language plpgsql ${definer} as $$
+      declare hit uuid[]; cond text;
+      begin
+        if not ${s}.fw_here() or coalesce(array_length(cols, 1), 0) = 0 then return '{}'; end if;
+        select string_agg(format('%I ilike $1', c), ' or ') into cond from unnest(cols) c;
+        execute format('select array_agg(__id) from (select __id from %I.%I where %s limit $2) x', ${lit(schema)}, tbl, cond) into hit using words, most;
+        return coalesce(hit, '{}');
+      end $$`,
     // A person column one link away (a scope's via); only person columns, only in this company.
     `create or replace function ${s}.fw_hop(tbl text, col text, id uuid) returns uuid language plpgsql ${definer} as $$
       declare v uuid;
@@ -65,7 +77,7 @@ export function guardSql(schema: string): string[] {
 const ONLY_ADDED = ["change_sets", "changes", "rule_runs", "app_changes", "events", "notes", "app_versions", "ontology_versions", "ai_calls"];
 const NEVER_CHANGED = ["customize_suggestions"];
 const NEVER_REMOVED = ["chats", "messages", "plans"];
-const PRIVATE = ["chats", "messages", "plans"];
+const PRIVATE = ["chats", "messages", "plans", "dashboards", "dashboard_drafts", "dashboard_summaries"];
 
 // Every table of the schema locked as above, and the app's role given what it may do; safe to run again.
 export function lockSql(schema: string): string {
@@ -118,6 +130,21 @@ export function chatPolicySql(schema: string): string[] {
     `create policy fw_author on ${s}.chats using (${author}) with check (${author})`,
     `create policy fw_author on ${s}.messages using (${ofChat}) with check (${ofChat})`,
     `create policy fw_author on ${s}.plans using (${ofChat}) with check (${ofChat})`,
+  ];
+}
+
+// Dashboards (G3): a shared one for everyone, a kept one for its maker only; a draft (not yet saved) and a summary
+// (written from one person's own numbers) for their person alone; and the kernel's own work.
+export function dashboardPolicySql(schema: string): string[] {
+  const s = q(schema);
+  const system = once(s, "fw_system");
+  const me = once(s, "fw_person");
+  const seen = `${system} or shared or maker = ${me}`;
+  return [
+    ...["dashboards", "dashboard_drafts", "dashboard_summaries"].map((t) => `drop policy if exists fw_viewer on ${s}.${t}`),
+    `create policy fw_viewer on ${s}.dashboards using (${seen}) with check (${seen})`,
+    `create policy fw_viewer on ${s}.dashboard_drafts using (${system} or author = ${me}) with check (${system} or author = ${me})`,
+    `create policy fw_viewer on ${s}.dashboard_summaries using (${system} or person = ${me}) with check (${system} or person = ${me})`,
   ];
 }
 

@@ -22,7 +22,10 @@ const allowedSql = (schema: string, table: string, c: ColumnSpec, values: string
   `alter table ${t(schema, table)} add constraint ${q(checkName(table, c.name))} check (${q(c.name)} in (${values.map(lit).join(", ")}))`;
 const fkSql = (schema: string, table: string, c: ColumnSpec) =>
   `alter table ${t(schema, table)} add constraint ${q(fkName(table, c.name))} foreign key (${q(c.name)}) references ${t(schema, c.references!.table)} (${q(c.references!.table === PEOPLE ? "id" : "__id")}) on delete ${c.references!.onDelete}`;
-const indexSql = (schema: string, table: string, i: IndexSpec) => `create ${i.unique ? "unique " : ""}index ${q(i.name)} on ${t(schema, table)} (${onSql(i.on)})${i.unique ? ` where ${onSql(i.on).match(/"[^"]+"/)?.[0] ?? q(i.on)} is not null` : ""}`;
+const indexSql = (schema: string, table: string, i: IndexSpec) =>
+  i.search
+    ? `create index if not exists ${q(i.name)} on ${t(schema, table)} using gin (${i.on})`
+    : `create ${i.unique ? "unique " : ""}index if not exists ${q(i.name)} on ${t(schema, table)} (${onSql(i.on)})${i.unique ? ` where ${onSql(i.on).match(/"[^"]+"/)?.[0] ?? q(i.on)} is not null` : ""}`;
 const appendOnlySql = (schema: string, table: string) =>
   `create trigger ${q(`${table}_only_added`.slice(0, 63))} before update or delete on ${t(schema, table)} for each row execute function ${q(schema)}.only_added()`;
 

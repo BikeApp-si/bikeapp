@@ -70,6 +70,9 @@ export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...inboxR
 // F16 · reports asked in plain words: the Reports page, and a report's panel, Save and schedule, Run again, CSV and PDF.
 import { reportsRoutes } from "./web/pages/reports.tsx";
 openRoutes.push(...reportsRoutes);
+// G3 · dashboards from a prompt: the list, a dashboard, and for admins making and changing one.
+import { dashboardsRoutes } from "./web/pages/dashboards.tsx";
+openRoutes.push(...dashboardsRoutes);
 
 // F16 setup: the setup chat, 2b–2f, and the team CSV template (2g).
 import { setupRoutes } from "./setup/page.tsx";

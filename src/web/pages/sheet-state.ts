@@ -37,6 +37,11 @@ export function queryFrom(q: Query): SheetQuery {
   if (sort) out.sort = { column: sort, dir } satisfies Sort;
   if (group) out.group = { column: group, ...(one(q.by) === "month" ? { by: "month" as const } : {}) } satisfies GroupBy;
   if (one(q.view)) out.view = one(q.view)!;
+  // A later page, and how many rows the table had loaded (sent by table-pages.js).
+  if (one(q.at)) out.at = one(q.at)!;
+  if (one(q.after) !== undefined) out.after = one(q.after)!;
+  const upto = Number(one(q.upto));
+  if (Number.isSafeInteger(upto) && upto > 0) out.upto = upto;
   return out;
 }
 
