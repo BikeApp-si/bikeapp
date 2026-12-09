@@ -92,11 +92,14 @@ async function rowsOut(call: Call, app: LoadedApp, sheet: Sheet, list: Row[], ra
 const rowWords = (sheet: Sheet, n: number) => `${n} ${n === 1 ? (sheet.row?.one ?? "row") : (sheet.row?.many ?? "rows")}`;
 
 // What a write answers: the rows as they are now, or the change waiting on the agent's person.
-const waits = (a: { held: { on: string; what: string } }) =>
-  `Nothing has changed yet: this is a bigger change, so it waits on ${a.held.on} in Bike's Waiting on me (${a.held.what}). Once they approve it, it is made as it was asked.`;
+// With Auto-approve from AI agents on, an admin's own AI may say their yes to it here (approve with held_id).
+const waits = async (s: Session, a: { held: { id: string; on: string; what: string } }) =>
+  (await maySayYes(s))
+    ? `Nothing has changed yet: this is a bigger change (${a.held.what}), so it waits for ${a.held.on}'s yes. Show them exactly what it does and ask plainly whether to go ahead. Only after their clear yes in this chat, call approve with held_id "${a.held.id}"; they can also approve it in Bike's Waiting on me.`
+    : `Nothing has changed yet: this is a bigger change, so it waits on ${a.held.on} in Bike's Waiting on me (${a.held.what}). Once they approve it, it is made as it was asked.`;
 
 async function answered(s: Session, answer: Answer, rowIds: string[], lead: string): Promise<string> {
-  if (answer.held) return waits(answer);
+  if (answer.held) return waits(s, answer);
   return reading(s, async (call) => {
     const apps = await appsFor(call, s.agent.apps);
     const out = [];
@@ -257,7 +260,7 @@ export const TOOLS: Tool<z.ZodType>[] = [
         return out;
       });
       const answer = await agentWrite(s.sql, await agentCall(s, request_id), ops);
-      return answer.held ? waits(answer) : `Deleted ${answer.changes.filter((c) => c.op === "delete").length} rows.`;
+      return answer.held ? waits(s, answer) : `Deleted ${answer.changes.filter((c) => c.op === "delete").length} rows.`;
     },
   }),
   tool({
@@ -316,7 +319,7 @@ export const TOOLS: Tool<z.ZodType>[] = [
         return `Checked, nothing changed: ${what(r)} in ${a.file.name} › ${sh.name}, as they were.${wait} Show the person, and after their yes call import_rows again with the same rows and apply true.`;
       }
       const answer = await agentImport(s.sql, await agentCall(s, args.request_id), a.id, sh.id, input, opts);
-      if (answer.held) return waits(answer);
+      if (answer.held) return waits(s, answer);
       const done = answer as unknown as { added: number; updated: number };
       return `Done: ${what(done)} in ${a.file.name} › ${sh.name}, on record with this agent's name.`;
     },
@@ -332,9 +335,10 @@ export const TOOLS: Tool<z.ZodType>[] = [
         return list.filter((i) => !s.agent.apps || s.agent.apps.includes(i.app));
       });
       const held = await heldFor(s.sql, s.company, s.agent.person);
+      const yes = await maySayYes(s);
       return data({
         rows: items.map((i) => ({ app: i.appName, row_id: i.rowId, row: i.title, step: i.step, waiting: i.label ?? i.step, why: i.why, decision: i.decision, due: i.due })),
-        agentChanges: held.map((h) => ({ agent: h.agent, would: h.what })),
+        agentChanges: held.map((h) => ({ ...(yes ? { held_id: h.id } : {}), agent: h.agent, would: h.what })),
       });
     },
   }),
@@ -352,10 +356,10 @@ import { q } from "../tables/ddl.ts";
 import { workspaceUrl } from "../web/host.ts";
 
 export const MAKING_APPS =
-  "A company's apps are made all at once, not one at a time: from a write-up of how the company works (its teams, the work each does step by step, who approves what, and the rules it follows), with its policies and the exports from its old systems, so the questions and their choices come from the real values. Draft the write-up with the admin, ask them for their policies and exports, and send them all with plan_apps: Bike plans every app the company needs together, with the connections and rules between them, and the rows each export brings in. Nothing is made until the admin reads the plan and clicks Build all in Bike. One missing app later: plan_apps with a description of it. An app that exists: change it with customize.";
+  "A company's apps are made all at once, not one at a time: from a write-up of how the company works (its teams, the work each does step by step, who approves what, and the rules it follows), with its policies and the exports from its old systems, so the questions and their choices come from the real values. Draft the write-up with the admin, ask them for their policies and exports, and send them all with plan_apps: Bike plans every app the company needs together, with the connections and rules between them, and the rows each export brings in. Nothing is made until the admin reads the plan and clicks Build all in Bike, or, where the company has Auto-approve from AI agents on, says yes to you and you call approve. One missing app later: plan_apps with a description of it. An app that exists: change it with customize.";
 
 // Home's reply to plan_apps, as text: the plan's lead, its apps, what follows, and where to click Build all.
-function homeText(m: Message, link: string, plans: Record<string, PlanView> = {}): string {
+function homeText(m: Message, link: string, plans: Record<string, PlanView> = {}, yesIn: string | null = null): string {
   const out: string[] = m.text ? [m.text] : [];
   for (const p of m.parts) {
     if (p.kind === "text" || p.kind === "collapsed") out.push(p.text);
@@ -364,8 +368,17 @@ function homeText(m: Message, link: string, plans: Record<string, PlanView> = {}
     else if (p.kind === "plan") out.push(planText(plans[p.planId]));
   }
   if (m.status === "failed") return [...out, `Bike couldn't plan from that. ${link}`].join("\n\n");
-  const button = m.parts.flatMap((p) => (p.kind === "buttons" ? p.buttons : [])).find((b) => b.primary)?.label ?? (m.parts.some((p) => p.kind === "plan") ? "Create" : null);
-  out.push(button ? `Nothing is made yet. Show the admin this plan and send them to Bike to read it and click "${button}": ${link}` : `The admin can read it in Bike: ${link}`);
+  const buttons = m.parts.flatMap((p) => (p.kind === "buttons" ? p.buttons : []));
+  // The build's one question (4c): its answers, said in Bike, or here with approve and choice.
+  const answers = buttons.filter((b) => b.action.startsWith("answer:"));
+  if (answers.length && m.status !== "working") {
+    out.push(`Bike asks the admin to choose: ${answers.map((b) => `"${b.label}"`).join(" or ")}.`);
+    out.push(yesIn ? `Ask the admin which. Only after they choose in this chat, call approve with chat_id "${yesIn}" and choice set to the answer's words. They can also choose in Bike: ${link}` : `The admin chooses in Bike: ${link}`);
+    return out.join("\n\n");
+  }
+  const planned = m.parts.flatMap((p) => (p.kind === "plan" ? [plans[p.planId]] : []))[0];
+  const button = buttons.find((b) => b.primary)?.label ?? (planned ? (planned.restructures.length ? "Go ahead without it" : "Create") : m.parts.some((p) => p.kind === "plan") ? "Create" : null);
+  out.push(button ? (yesIn ? sayYesHere(button, link, yesIn) : `Nothing is made yet. Show the admin this plan and send them to Bike to read it and click "${button}": ${link}`) : `The admin can read it in Bike: ${link}`);
   out.push("To answer a question, or add a file or a correction, call plan_apps again with this chat_id.");
   return out.join("\n\n");
 }
@@ -376,8 +389,24 @@ export function planText(plan: PlanView | undefined): string {
   const out = [plan.lead, ...(plan.brief ? [plan.brief] : []), `${plan.name}: ${plan.summary}`];
   for (const sec of plan.sections) out.push([`${sec.heading}:`, ...sec.lines.map((l) => `- ${l}`)].join("\n"));
   if (plan.alsoChanges.length) out.push(["Also changes:", ...plan.alsoChanges.map((a) => `- ${a.capability}: ${a.change} (${a.reason})`)].join("\n"));
+  // What the card says Bike can't do yet or left out: without it, an AI reads the plan as having done those things.
+  if (plan.restructures?.length) out.push(["Not in this plan (Bike can't move that data yet):", ...plan.restructures.map((r) => `- ${r.capability}: ${r.change} (${r.reason})`)].join("\n"));
+  if (plan.leftOut) out.push(`Left out: ${plan.leftOut}`);
+  if (plan.import) out.push(`Create also imports ${plan.import.rows} ${plan.import.rows === 1 ? "row" : "rows"} from ${plan.import.fileName} into ${plan.import.sheet}.`);
+  else out.push("Create imports no rows. Each file's rows are brought in afterwards with import_rows, one sheet at a time.");
   return out.join("\n\n");
 }
+
+// Auto-approve from AI agents (Settings › MCP): when the company allows it, an admin's own AI may say the admin's yes
+// to Create, Build all or Apply, after showing the admin Bike's plan or preview in its chat. Off until an admin turns it
+// on; a read-only key never may.
+async function maySayYes(s: Session): Promise<boolean> {
+  if (s.agent.readOnly || !(await approvesInChat(s.sql, s.company))) return false;
+  const [me] = await s.sql.unsafe<{ admin: boolean }[]>(`select admin from ${q(schemaFor(s.company))}.people where id = $1`, [s.agent.person]);
+  return !!me?.admin;
+}
+const sayYesHere = (button: string, link: string, chatId: string) =>
+  `Nothing is made or changed yet. Show the admin all of this and ask them plainly whether to go ahead. Only after their clear yes in this chat, call approve with chat_id "${chatId}": it does what clicking "${button}" in Bike does, on record as their yes from you. They can also read it and click "${button}" in Bike: ${link}`;
 
 const homeLink = (s: Session, chatId: string) => workspaceUrl(s.company, `/home?chat=${chatId}`);
 // How long plan_apps waits for the plan, and how often it looks (tests look more often).
@@ -421,7 +450,7 @@ TOOLS.push(
       for (;;) {
         const view = await s.sql.begin((tx) => chatView(tx, w, sent.chatId));
         const reply = view.messages.at(-1)!;
-        if (reply.status !== "working") return `chat_id "${sent.chatId}"\n\n${homeText(reply, homeLink(s, sent.chatId), view.plans)}`;
+        if (reply.status !== "working") return `chat_id "${sent.chatId}"\n\n${homeText(reply, homeLink(s, sent.chatId), view.plans, (await maySayYes(s)) ? sent.chatId : null)}`;
         if (Date.now() > until) return `Bike is still planning (chat_id "${sent.chatId}"). Call plan_apps again in a minute with this chat_id and an empty write-up to read the plan, or the admin can watch it in Bike: ${homeLink(s, sent.chatId)}`;
         await new Promise((r) => setTimeout(r, PLAN_WAIT.every));
       }
@@ -436,7 +465,7 @@ import { sendCustomize } from "../chat/customize.ts";
 import { plansOf } from "../kernel/customize/propose.ts";
 
 // The preview, as text: what Bike will change and where, then where the admin clicks Apply.
-function previewText(m: Message, plans: Awaited<ReturnType<typeof plansOf>>, link: string): string {
+function previewText(m: Message, plans: Awaited<ReturnType<typeof plansOf>>, link: string, yesIn: string | null = null): string {
   const out: string[] = m.text ? [m.text] : [];
   for (const p of m.parts) {
     if (p.kind === "text" || p.kind === "collapsed") out.push(p.text);
@@ -446,7 +475,7 @@ function previewText(m: Message, plans: Awaited<ReturnType<typeof plansOf>>, lin
       if (!plan) continue;
       const d = plan.draft;
       out.push([d.reply, `${d.title}:`, ...d.words.map((x) => `- ${x.explain}${x.where ? ` (${x.where})` : ""}`)].filter(Boolean).join("\n"));
-      out.push(`Nothing has changed yet. Show the admin this preview and send them to Bike to read it and click "Apply": ${link}`);
+      out.push(yesIn ? sayYesHere("Apply", link, yesIn) : `Nothing has changed yet. Show the admin this preview and send them to Bike to read it and click "Apply": ${link}`);
     }
   }
   if (m.status === "failed") out.push(`Bike couldn't make that change. ${link}`);
@@ -457,7 +486,7 @@ TOOLS.push(
   tool({
     name: "customize",
     description:
-      "Asks Bike to change an app that exists, in plain words, as the admin would type it in the app's Customize chat: add a question or a step, change who sees or does what, add or change a rule (a reminder, a daily digest, an approval). Bike checks it against the app and answers with a preview of every change; it changes nothing. The admin reads the preview in Bike and clicks Apply. A change that would move or convert data is refused with the reason. Only admins can customize. Can take a minute.",
+      "Asks Bike to change an app that exists, in plain words, as the admin would type it in the app's Customize chat: add a question or a step, change who sees or does what, add or change a rule (a reminder, a daily digest, an approval). Bike checks it against the app and answers with a preview of every change; it changes nothing. The admin reads the preview in Bike and clicks Apply (or says yes to you, and you call approve, where Auto-approve from AI agents is on). A change that would move or convert data is refused with the reason. Only admins can customize. Can take a minute.",
     input: z.object({
       app: z.string().min(1).describe("The app's name, as list_apps gives it"),
       text: z.string().min(1).describe("The change, in plain words"),
@@ -475,10 +504,90 @@ TOOLS.push(
       const until = Date.now() + PLAN_WAIT.ms;
       for (;;) {
         const [reply, plans] = await s.sql.begin(async (tx) => [(await readChat(tx, w, sent.chatId)).messages.find((m) => m.id === sent.replyId)!, await plansOf(tx, w, sent.chatId)] as const);
-        if (reply.status !== "working") return previewText(reply, plans, link);
+        if (reply.status !== "working") return previewText(reply, plans, link, (await maySayYes(s)) ? sent.chatId : null);
         if (Date.now() > until) return `Bike is still working on it. The admin can watch it in Bike: ${link}`;
         await new Promise((r) => setTimeout(r, PLAN_WAIT.every));
       }
+    },
+  }),
+);
+
+// approve: the admin's yes, said in their own AI, to what Bike planned (Create, Build all) or previewed (Apply) in a
+// chat. Bike checks it again exactly as the click in Bike does; the Audit log says the yes came from this agent.
+import { create } from "../chat/send.ts";
+import { answerBuild, startBuild } from "../chat/build.ts";
+import { decideHeld } from "../kernel/agents.ts";
+import { logEvent } from "../kernel/events.ts";
+import { approvesInChat } from "../kernel/settings.ts";
+import { applyFromChat } from "../chat/customize.ts";
+
+async function yesTo(s: Session, w: { company: string; person: string; now: Date }, chatId: string, choice?: string): Promise<{ what: string; app: string | null; reply: () => Promise<string> }> {
+  const chat = (await s.sql.begin((tx) => readChat(tx, w, chatId))).chat;
+  if (chat.kind === "customize") {
+    const waiting = (await s.sql.begin((tx) => plansOf(tx, w, chatId))).filter((p) => p.status === "waiting").at(-1);
+    if (!waiting) throw new KernelError("Nothing in that chat waits for a yes.");
+    const out = await applyFromChat(s.sql, w, chatId, waiting.id);
+    const app = (waiting.draft as { app?: string }).app ?? null;
+    return {
+      what: "Apply",
+      app,
+      reply: async () => {
+        await out.work();
+        const last = (await s.sql.begin((tx) => readChat(tx, w, chatId))).messages.at(-1)!;
+        return [last.text, ...last.parts.flatMap((p) => (p.kind === "text" ? [p.text] : []))].filter(Boolean).join("\n\n");
+      },
+    };
+  }
+  if (chat.kind !== "build" && chat.kind !== "capability") throw new KernelError("That chat isn't a plan or a change from Bike.");
+  const what = await s.sql.begin(async (tx) => {
+    const view = await chatView(tx, w, chatId);
+    const last = view.messages.filter((m) => m.from === "bike").at(-1);
+    if (last?.status === "working") throw new KernelError("Bike is still working in that chat.");
+    const build = last?.parts.flatMap((p) => (p.kind === "buttons" ? p.buttons : [])).find((b) => b.primary && b.action === "build");
+    if (build) {
+      await startBuild(tx, w, chatId, build.label);
+      return build.label;
+    }
+    const answers = last?.parts.flatMap((p) => (p.kind === "buttons" ? p.buttons : [])).filter((b) => b.action.startsWith("answer:")) ?? [];
+    if (answers.length) {
+      const picked = answers.find((b) => norm(b.label) === norm(choice ?? ""));
+      if (!picked) throw new KernelError(`Bike asks the admin to choose: ${answers.map((b) => `"${b.label}"`).join(" or ")}. Give their answer as choice.`);
+      await answerBuild(tx, w, chatId, Number(picked.action.slice(7)));
+      return picked.label;
+    }
+    const plan = Object.values(view.plans).find((p) => p.status === "waiting");
+    if (!plan) throw new KernelError("Nothing in that chat waits for a yes.");
+    const label = plan.restructures.length ? "Go ahead without it" : plan.import ? `Create and import ${plan.import.rows} ${plan.import.rows === 1 ? plan.rows.one : plan.rows.many}` : `Create ${plan.name}`;
+    await create(tx, w, chatId, plan.id, label, { withImport: !!plan.import, withoutRestructure: plan.restructures.length > 0 });
+    return label;
+  });
+  const said = what;
+  return { what: said, app: null, reply: async () => `Done: "${said}" said, as the admin's yes from this AI. Bike is making it now and emails the admin when it's ready. Watch it in Bike: ${homeLink(s, chatId)}` };
+}
+
+TOOLS.push(
+  tool({
+    name: "approve",
+    description:
+      "Says the admin's yes, here, to what would otherwise wait for their click in Bike: Create, Build all or Go ahead without it for a plan from plan_apps, the answer to Bike's question during a build (choice), Apply for a change from customize, or this agent's bigger change waiting on them (held_id). Bike checks it again exactly as the click in Bike does, and the Audit log records the admin's yes from this AI. Only when the company has Auto-approve from AI agents on (Settings › MCP), and only after you showed the admin what it does and they said yes to it in this chat, in their own words; never on your own judgment.",
+    input: z.object({
+      chat_id: z.string().regex(CHAT_ID, "That isn't a chat id. plan_apps and customize give one.").optional().describe("The chat_id plan_apps or customize gave with the plan or preview"),
+      choice: z.string().optional().describe("With chat_id, when Bike asked a question during a build: the admin's answer, in its words"),
+      held_id: z.string().optional().describe("Instead of chat_id: a bigger change waiting on the admin, as a write or waiting_on_me gave it"),
+    }),
+    annotations: { title: "Say the admin's yes", readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    run: async ({ chat_id, choice, held_id }, s) => {
+      if (!(await maySayYes(s))) throw new KernelError("Auto-approve from AI agents is off for this company, so the admin says yes in Bike. An admin can turn it on in Settings › MCP.");
+      if (!chat_id === !held_id) throw new KernelError("Give chat_id or held_id, one of them.");
+      const w = { company: s.company, person: s.agent.person, now: nowOf(s) };
+      if (held_id) {
+        const done = await decideHeld(s.sql, { company: s.company, person: s.agent.person, way: "mcp", agent: s.agent.name, today: await today(s), now: w.now }, held_id, "approve");
+        await logEvent(s.sql, s.company, { at: w.now, who: s.agent.person, agent: s.agent.name, event: "agent.approved", details: { said: "Approve", changes: done?.changes.length ?? 0 } });
+        return "Done: approved as the admin's yes from this AI, and made as it was asked, on record with this agent's name.";
+      }
+      const yes = await yesTo(s, w, chat_id!, choice);
+      await logEvent(s.sql, s.company, { at: w.now, who: s.agent.person, agent: s.agent.name, app: yes.app, event: "agent.approved", details: { said: yes.what }, chat: chat_id });
+      return yes.reply();
     },
   }),
 );

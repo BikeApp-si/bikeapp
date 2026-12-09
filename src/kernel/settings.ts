@@ -6,6 +6,7 @@ import type postgres from "postgres";
 import { shortName } from "../lib/address.ts";
 import { formatDate, formatNumber, formatsOf, type Formats } from "../lib/format.ts";
 import { isCountry, isCurrency } from "../lib/places.ts";
+import { isTimeZone, timeZoneLabel } from "../lib/timezones.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { q } from "../tables/ddl.ts";
 import { KernelError } from "./company.ts";
@@ -25,6 +26,7 @@ type CompanyRow = {
   number_grouping: string | null;
   date_style: string | null;
   fiscal_year_start: number | null;
+  time_zone: string | null;
 };
 
 export type Settings = {
@@ -39,6 +41,7 @@ export type Settings = {
   numberGrouping: "standard" | "indian";
   dateStyle: "mdy" | "dmy";
   fiscalYearStart: number;
+  timeZone: string;
   admins: { id: string; name: string; owner: boolean }[];
 };
 
@@ -53,6 +56,7 @@ export type SettingsChange = {
   numberGrouping?: "standard" | "indian";
   dateStyle?: "mdy" | "dmy";
   fiscalYearStart?: number;
+  timeZone?: string;
 };
 
 // A web address as people write it, bare: "https://www.neem.in/" is "neem.in".
@@ -80,7 +84,7 @@ export async function mustBeAdmin(tx: Db, s: string, person: string) {
 
 async function companyRow(tx: Db, s: string, lock = false): Promise<CompanyRow> {
   const [c] = await tx.unsafe<CompanyRow[]>(
-    `select name, website, street, city, address_region, country, currency, number_grouping, date_style, fiscal_year_start from ${s}.company${lock ? " for update" : ""}`,
+    `select name, website, street, city, address_region, country, currency, number_grouping, date_style, fiscal_year_start, time_zone from ${s}.company${lock ? " for update" : ""}`,
   );
   if (!c) throw new KernelError("No workspace.");
   return c;
@@ -111,6 +115,7 @@ export async function getSettings(sql: postgres.Sql, company: string, by: string
       numberGrouping: f.grouping,
       dateStyle: f.dates,
       fiscalYearStart: f.yearStart,
+      timeZone: c.time_zone ?? "UTC",
       admins: ordered.map((a) => ({ id: a.id, name: a.name, owner: a.id === owner })),
     };
   });
@@ -168,6 +173,11 @@ export async function updateSettings(sql: postgres.Sql, company: string, by: str
       const m = change.fiscalYearStart;
       if (!Number.isInteger(m) || m < 1 || m > 12) throw new KernelError("Pick the month the year starts in.");
       put("fiscal_year_start", m, "yearStarts", (v) => MONTH_NAMES[((v as number | null) ?? 1) - 1]);
+    }
+    // The company's time zone: its days, date rules, reminders and the morning email follow it.
+    if (change.timeZone !== undefined) {
+      if (!change.timeZone || !isTimeZone(change.timeZone)) throw new KernelError("Pick a time zone from the list.");
+      put("time_zone", change.timeZone, "timeZone", (v) => timeZoneLabel((v as string | null) ?? "UTC"));
     }
     const keys = Object.keys(set);
     if (!keys.length) return { changed: false };
@@ -247,5 +257,22 @@ export async function removeAdmin(sql: postgres.Sql, company: string, by: string
     await tx.unsafe(`update ${s}.people set admin = false where id = $1`, [p.id]);
     await logEvent(tx, company, { at, who: by, event: "admin.removed", details: { person: p.email } });
     return { changed: true };
+  });
+}
+
+// Admins may say yes from their own AI (Settings › MCP): Create, Build all and Apply, said in Claude Code or claude.ai
+// after the admin read Bike's preview there. Off until an admin turns it on; each turn is an Audit log event.
+export async function approvesInChat(db: Db, company: string): Promise<boolean> {
+  const [c] = await db.unsafe<{ approve_in_chat: boolean }[]>(`select approve_in_chat from ${q(schemaFor(company))}.company`);
+  return !!c?.approve_in_chat;
+}
+
+export async function setApprovesInChat(sql: postgres.Sql, company: string, by: string, on: boolean, at = new Date()): Promise<void> {
+  const s = q(schemaFor(company));
+  await sql.begin(async (tx) => {
+    await mustBeAdmin(tx, s, by);
+    if ((await approvesInChat(tx, company)) === on) return;
+    await tx.unsafe(`update ${s}.company set approve_in_chat = $1`, [on]);
+    await logEvent(tx, company, { at, who: by, event: "settings.updated", details: { approveInChat: { from: on ? "off" : "on", to: on ? "on" : "off" } } });
   });
 }

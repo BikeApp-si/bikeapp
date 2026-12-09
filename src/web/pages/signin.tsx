@@ -9,6 +9,7 @@ import { AuthHeading, AuthPage, CodeBoxes, Document, ErrorText, Field, inputClas
 import { requestMeta, secureCookies } from "../request.ts";
 import { company, type Ctx, type Deps, type RouteDef } from "../routes.ts";
 import { Icon } from "../icons.tsx";
+import { AFTER_SIGN_IN } from "../../mcp/oauth.tsx";
 
 export const UNSENT = "We couldn’t send the code just now. Try again in a minute.";
 const LOGIN_COOKIE = "bike_login";
@@ -202,6 +203,9 @@ export const signInRoutes: RouteDef[] = [
           if (r.ok) {
             sessionCookie(c, d, r.sessionToken);
             deleteCookie(c, LOGIN_COOKIE, { path: "/" });
+            // Back to allowing an app, when that is what sent them here (mcp/oauth.tsx); nowhere else.
+            const after = getCookie(c, AFTER_SIGN_IN);
+            if (after?.startsWith("/oauth/authorize?")) return c.redirect(after, 303);
             return c.redirect("/home", 303);
           }
           if (r.newCodeSent) {

@@ -30,7 +30,8 @@ beforeAll(async () => {
   app = connect(urlOf(appUrl()), { idle_timeout: 1 });
   vi.stubEnv("BIKE_MODE", "single");
   vi.stubEnv("INSTANCE_URL", "https://bike.acme.example/");
-});
+}, 60_000); // making a database waits on Postgres's template lock, slow while the whole suite runs
+
 afterAll(async () => {
   vi.unstubAllEnvs();
   await app.end();

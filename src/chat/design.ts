@@ -55,6 +55,14 @@ export async function runDesign(sql: postgres.Sql, job: DesignJob): Promise<void
     const { messages } = await k.tx((tx) => readChat(tx, k.w, job.chatId));
     const waiting = await k.tx((tx) => waitingPlan(tx, k.w, job.chatId));
     const waitingDraft = waiting?.draft as PlanDraft | undefined;
+    // Exports with rows bring data, and only a build brings it in, every file at once with every row previewed (Dec 9,
+    // after Fernwood's Create left its Sales CRM empty): the chat becomes a build without asking the designer.
+    if (!waitingDraft && (job.tables ?? []).some((t) => t.rows > 0)) {
+      await k.tx((tx) => turnInto(tx, k.w, job.chatId, "build"));
+      if (!handoffs.build) throw new AiError(TRY_AGAIN);
+      await handoffs.build(sql, { ...job, text: job.text });
+      return;
+    }
     // The conversation before this message: what was said, and the plans Bike replied with.
     const before = messages.filter((m) => m.id !== job.replyId).slice(0, -1);
     const conversation = before

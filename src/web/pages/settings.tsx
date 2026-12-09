@@ -7,9 +7,11 @@ import { checkAnthropicKey } from "../../ai/key-check.ts";
 import { aiKey, aiKeyView, removeAiKey, setAiCap, setAiKey, type AiKeyView } from "../../ai/settings.ts";
 import { aiUse, type AiUse } from "../../ai/use.ts";
 import { listAgents, makeAgent, revokeAgent } from "../../kernel/agents.ts";
+import { originOf } from "../../mcp/oauth.tsx";
 import { KernelError } from "../../kernel/company.ts";
-import { addAdmin, companyLogo, getSettings, removeAdmin, setLogo, updateSettings, type Settings, type SettingsChange } from "../../kernel/settings.ts";
+import { addAdmin, approvesInChat, companyLogo, getSettings, removeAdmin, setApprovesInChat, setLogo, updateSettings, type Settings, type SettingsChange } from "../../kernel/settings.ts";
 import { countryChoices, currencyChoices } from "../../lib/places.ts";
+import { timeZoneChoices } from "../../lib/timezones.ts";
 import { schemaFor } from "../../tables/apply.ts";
 import { q } from "../../tables/ddl.ts";
 import { Icon, SystemIcon } from "../icons.tsx";
@@ -98,7 +100,8 @@ function CompanyTab({ s }: { s: Settings }) {
       <TextRow tab="company" name="street" label="Street" value={s.street} />
       <TextRow tab="company" name="city" label="City" value={s.city} />
       <TextRow tab="company" name="addressRegion" label="State or region" value={s.addressRegion} />
-      <PickRow tab="company" name="country" label="Country" value={s.country} options={countryChoices()} last />
+      <PickRow tab="company" name="country" label="Country" value={s.country} options={countryChoices()} />
+      <PickRow tab="company" name="timeZone" label="Time zone" value={s.timeZone} options={timeZoneChoices(s.timeZone)} last />
     </div>
   );
 }
@@ -158,10 +161,32 @@ function CopyRow({ label, text }: { label: string; text: string }) {
   );
 }
 
-function McpTab({ keys, made, address }: { keys: Key[]; made: { key: string; name: string } | null; address: string }) {
+// Auto-approve from AI agents: off until an admin turns it on, like a deploy rule. With it on, an admin's own AI shows
+// Bike's plan or preview in its chat and, after the admin's yes there, says it for them (approve in mcp/tools.ts).
+function AutoApproveRow({ on }: { on: boolean }) {
+  return (
+    <div class={ROW}>
+      <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span class="text-base font-medium">Auto-approve from AI agents</span>
+        <span class="text-[15px] leading-[1.5] text-muted">
+          {on
+            ? "On: an admin can say yes in Claude Code or claude.ai to Create, Build all, Apply and an agent’s bigger change, after reading Bike’s preview there. The Audit log says the yes came from their AI."
+            : "Off: Create, Build all, Apply and an agent’s bigger change wait for an admin’s click in Bike. Turn it on to let an admin say yes in their own AI, after reading Bike’s preview there."}
+        </span>
+      </div>
+      <button type="button" class={cn(OUTLINED, "text-ink")} hx-post={`/settings/mcp/auto-approve?on=${on ? "0" : "1"}`} hx-swap="none">
+        {on ? "Turn off" : "Turn on"}
+      </button>
+    </div>
+  );
+}
+
+function McpTab({ keys, made, address, autoApprove }: { keys: Key[]; made: { key: string; name: string } | null; address: string; autoApprove: boolean }) {
   const header = made ? `Authorization: Bearer ${made.key}` : "";
   return (
     <div class={COLUMN}>
+      <div class={LABEL}>Saying yes</div>
+      <AutoApproveRow on={autoApprove} />
       <div class={LABEL}>Keys for your own AI</div>
       {keys.map((k) => (
         <div class={ROW}>
@@ -184,6 +209,7 @@ function McpTab({ keys, made, address }: { keys: Key[]; made: { key: string; nam
           <CopyRow label="And this header" text={header} />
         </>
       ) : null}
+      {made ? null : <CopyRow label="Or connect claude.ai or Claude Desktop with no key: add a custom connector with this address, sign in here and click Allow." text={address} />}
       <form class={LAST_ROW} method="post" action="/settings/mcp/make">
         <span class="flex-1 text-base font-medium">Work in Bike from your own AI, as you</span>
         <input aria-label="Key name" name="name" value="Claude Code" maxlength={40} class={cn(INPUT, "w-[200px]")} />
@@ -410,8 +436,8 @@ export const settingsRoutes: RouteDef[] = [
     access: "admin",
     handle: async (c, d) => {
       const keys = await listAgents(d.sql, who(c).company, who(c).person);
-      const address = `${new URL(c.req.url).protocol}//${c.req.header("host")}/mcp`;
-      return page(c, d, "mcp", <McpTab keys={keys} made={null} address={address} />);
+      const address = `${originOf(c)}/mcp`;
+      return page(c, d, "mcp", <McpTab keys={keys} made={null} address={address} autoApprove={await approvesInChat(d.sql, who(c).company)} />);
     },
   },
   { method: "get", path: "/settings/ai", access: "admin", handle: aiPage },
@@ -477,6 +503,7 @@ export const settingsRoutes: RouteDef[] = [
     },
   },
   { method: "post", path: "/settings/admins/remove", access: "admin", partOf: "/settings/admins", handle: (c, d) => done(c, "/settings/admins", () => removeAdmin(d.sql, who(c).company, who(c).person, c.req.query("person") ?? "", d.now())) },
+  { method: "post", path: "/settings/mcp/auto-approve", access: "admin", partOf: "/settings/mcp", handle: (c, d) => done(c, "/settings/mcp", () => setApprovesInChat(d.sql, who(c).company, who(c).person, c.req.query("on") === "1", d.now())) },
   { method: "post", path: "/settings/mcp/revoke", access: "admin", partOf: "/settings/mcp", handle: (c, d) => done(c, "/settings/mcp", () => revokeAgent(d.sql, who(c).company, who(c).person, c.req.query("id") ?? "", d.now())) },
   {
     method: "post",
@@ -487,9 +514,9 @@ export const settingsRoutes: RouteDef[] = [
       const name = String((await c.req.parseBody()).name ?? "").trim() || "Claude Code";
       const made = await makeAgent(d.sql, who(c).company, who(c).person, { name }, d.now());
       const keys = await listAgents(d.sql, who(c).company, who(c).person);
-      const address = `${new URL(c.req.url).protocol}//${c.req.header("host")}/mcp`;
+      const address = `${originOf(c)}/mcp`;
       // The key is drawn once, in this answer; the page never shows it again.
-      return page(c, d, "mcp", <McpTab keys={keys} made={{ key: made.key, name }} address={address} />);
+      return page(c, d, "mcp", <McpTab keys={keys} made={{ key: made.key, name }} address={address} autoApprove={await approvesInChat(d.sql, who(c).company)} />);
     },
   },
 ];

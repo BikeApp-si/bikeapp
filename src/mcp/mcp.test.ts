@@ -125,7 +125,7 @@ describe("the address and the key", () => {
     expect(res.result).toMatchObject({ protocolVersion: "2025-06-18", serverInfo: { name: "bike" }, capabilities: { tools: {} } });
     expect(res.result.instructions).toContain("waits for the person's yes");
     const list = await (await post({ jsonrpc: "2.0", id: 2, method: "tools/list" })).json();
-    expect(list.result.tools.map((t: { name: string }) => t.name)).toEqual(["list_apps", "describe_app", "list_rows", "get_row", "add_row", "update_row", "move_to_step", "delete_rows", "decide", "import_rows", "waiting_on_me", "plan_apps", "customize"]);
+    expect(list.result.tools.map((t: { name: string }) => t.name)).toEqual(["list_apps", "describe_app", "list_rows", "get_row", "add_row", "update_row", "move_to_step", "delete_rows", "decide", "import_rows", "waiting_on_me", "plan_apps", "customize", "approve"]);
     for (const t of list.result.tools) expect(t.inputSchema.type).toBe("object");
     expect((await post({ jsonrpc: "2.0", method: "notifications/initialized" })).status).toBe(202);
     expect((await (await post({ jsonrpc: "2.0", id: 3, method: "resources/list" })).json()).error.code).toBe(-32601);

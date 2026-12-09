@@ -8,6 +8,7 @@ import { connect } from "../db.ts";
 import { register, runQueued } from "../jobs/run.ts";
 import { agentForKey, makeAgent } from "../kernel/agents.ts";
 import { setupCompany } from "../kernel/company.ts";
+import { setApprovesInChat } from "../kernel/settings.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { q } from "../tables/ddl.ts";
 import { workspaceUrl } from "../web/host.ts";
@@ -81,5 +82,18 @@ describe("plan_apps", () => {
   it("refuses a file given both ways, or nothing at all", async () => {
     expect((await call({ writeup: "", files: [{ name: "a.csv", text: "a", base64: "YQ==" }] })).content[0]!.text).toContain("as text or as base64, one of them");
     expect((await call({ writeup: "  " })).content[0]!.text).toContain("Send a write-up of how the company works");
+  });
+
+  // Auto-approve from AI agents on: the plan asks for the admin's yes in the chat, and approve says Build all for them.
+  it("with Auto-approve from AI agents on, says Build all as the admin's yes", async () => {
+    await setApprovesInChat(sql, C, WADE, true);
+    const text = (await call({ writeup: "", chat_id: chatId })).content[0]!.text;
+    expect(text).toContain(`Only after their clear yes in this chat, call approve with chat_id "${chatId}": it does what clicking "Build all" in Bike does`);
+    const yes = (await handle({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "approve", arguments: { chat_id: chatId } } }, session))!.result as { content: { text: string }[] };
+    expect(yes.content[0]!.text).toContain('Done: "Build all" said, as the admin\'s yes from this AI.');
+    const said = await sql.unsafe<{ text: string }[]>(`select text from ${S}.messages where chat = $1 and from_ = 'person' order by at desc limit 1`, [chatId]);
+    expect(said[0]!.text).toBe("Build all");
+    const [e] = await sql.unsafe<{ agent: string; details: unknown }[]>(`select agent, details from ${S}.events where event = 'agent.approved'`);
+    expect(e).toEqual({ agent: "Claude Code", details: { said: "Build all" } });
   });
 });

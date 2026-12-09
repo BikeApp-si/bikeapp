@@ -70,11 +70,8 @@ describe("a build from documents (4a–4b)", () => {
     chatId = (await as((tx, w) => send(tx, w, null, "This is how we run, our policies, and an export from our old ERP. Set Bike up from these.", ids))).chatId;
     await runQueued(sql, COMPANY);
 
-    // Prompt 2 saw the Word and PDF text and each table's header, not its rows.
-    const design = sent.find((r) => r.prompt === "capability-designer@11")!;
-    expect(design.message).toContain("Lena Ortiz owns our tools list");
-    expect(design.message).toContain('<table file="employees.csv" in="zoho-export.zip" rows="14">');
-    expect(design.message).not.toContain("priya@fernwood.dev,Engineering lead");
+    // An export with rows goes straight to a build (Dec 9): prompt 2 isn't asked, so the AI runs once.
+    expect(sent.some((r) => r.prompt === "capability-designer@11")).toBe(false);
 
     const planner = sent.filter((r) => r.prompt === "workspace-planner@2");
     expect(planner).toHaveLength(2);
@@ -112,5 +109,25 @@ describe("a build from documents (4a–4b)", () => {
     expect(reply.status).toBe("done");
     expect(tableOf(reply.parts).rows).toHaveLength(6);
     expect((await as((tx, w) => plansIn(tx, w, chatId))).map((p) => [p.version, p.status])).toEqual([[1, "replaced"], [2, "waiting"]]);
+  });
+
+  it("sends one app's plan with an export to a build too, so Build all brings its rows in (Fernwood, Dec 9)", async () => {
+    sent.length = 0;
+    plannerAnswers = [PACK_PLAN, PACK_PLAN];
+    const csv = await as((tx, w) => saveFile(tx, w, { name: "deals.csv", body: new TextEncoder().encode("Deal,Value\nParent app,31750\n") }));
+    const one = (await as((tx, w) => send(tx, w, null, "Plan a Sales CRM for us, with our deals from the old one.", [csv.id]))).chatId;
+    await runQueued(sql, COMPANY);
+    expect((await as((tx, w) => readChat(tx, w, one))).chat.kind).toBe("build");
+    // The build's planner reads it; the designer isn't asked. (This plan names the pack's files, so the kernel sends it back.)
+    expect(sent[0]?.prompt).toBe("workspace-planner@2");
+    expect(sent.some((r) => r.prompt === "capability-designer@11")).toBe(false);
+  });
+
+  it("still asks the designer when the files bring no rows", async () => {
+    sent.length = 0;
+    const empty = await as((tx, w) => saveFile(tx, w, { name: "deals.csv", body: new TextEncoder().encode("Deal,Value\n") }));
+    await as((tx, w) => send(tx, w, null, "Plan a Sales CRM for us.", [empty.id]));
+    await runQueued(sql, COMPANY);
+    expect(sent[0]?.prompt).toBe("capability-designer@11");
   });
 });
