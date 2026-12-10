@@ -64,8 +64,10 @@ export async function runQueued(sql: postgres.Sql, company: string): Promise<num
 }
 
 // Jobs a stopped worker left running can't be picked up halfway: they are marked failed (the worker does this when it
-// starts), and their replies read as stopped, with Try again.
+// starts), and their replies read as stopped, with Try again. A build is the exception: it keeps People and each app as
+// they are made, one change set each, so it is queued again and goes on from the first app not yet made.
 export async function failInterrupted(sql: postgres.Sql, company: string): Promise<void> {
   if (current()?.company !== company) return inCompany(company, SYSTEM, () => failInterrupted(sql, company));
+  await sql.unsafe(`update ${q(schemaFor(company))}.jobs set status = 'queued', started_at = null where status = 'running' and kind = 'build'`);
   await sql.unsafe(`update ${q(schemaFor(company))}.jobs set status = 'failed', error = 'The worker stopped while this ran.', finished_at = now() where status = 'running'`);
 }

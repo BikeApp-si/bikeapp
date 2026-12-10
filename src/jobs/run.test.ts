@@ -61,6 +61,18 @@ describe("jobs", () => {
     expect(j!.status).toBe("failed");
   });
 
+  // Freewheel's own (Dec 10): a deploy that stopped a build left it stopped for good; a build keeps each app as it is
+  // made, so it is queued again and goes on.
+  it("queues a build a stopped worker left running again, and fails the rest", async () => {
+    const [build, other] = await sql.begin(async (tx) => [await enqueue(tx, COMPANY, null, "build", {}), await enqueue(tx, COMPANY, null, "other", {})]);
+    await sql.unsafe(`update ${S}.jobs set status = 'running', started_at = now() where id in ($1, $2)`, [build, other]);
+    await failInterrupted(sql, COMPANY);
+    const rows = await sql.unsafe<{ id: string; status: string; started_at: Date | null }[]>(`select id, status, started_at from ${S}.jobs where id in ($1, $2)`, [build, other]);
+    expect(rows.find((r) => r.id === build)).toMatchObject({ status: "queued", started_at: null });
+    expect(rows.find((r) => r.id === other)!.status).toBe("failed");
+    await sql.unsafe(`delete from ${S}.jobs where id in ($1, $2)`, [build, other]).catch(() => sql.unsafe(`update ${S}.jobs set status = 'failed' where id = $1`, [build]));
+  });
+
   // Freewheel's own: a kind nobody registered fails with Bike 1's words, and two workers never run one job twice.
   it("fails a job no runner takes, and runs each job once when two workers look at once", async () => {
     await sql.begin((tx) => enqueue(tx, COMPANY, null, "unknown", {}));

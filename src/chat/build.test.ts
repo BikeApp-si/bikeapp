@@ -172,6 +172,10 @@ describe("Build all (4c–4d)", () => {
     expect(qn.context).not.toContain("maya@fernwood.dev");
   });
 
+  it("won't start again while its one question waits", async () => {
+    await expect(as((tx, w) => startBuild(tx, w, chatId, "Build the rest"))).rejects.toThrow("already being built");
+  });
+
   it("won't change the plan once it's being built", async () => {
     await expect(as((tx, w) => send(tx, w, chatId, "Add payroll too", []))).rejects.toThrow("being built");
   });

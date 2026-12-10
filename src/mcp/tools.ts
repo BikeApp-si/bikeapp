@@ -542,6 +542,11 @@ async function yesTo(s: Session, w: { company: string; person: string; now: Date
   const what = await s.sql.begin(async (tx) => {
     const view = await chatView(tx, w, chatId);
     const last = view.messages.filter((m) => m.from === "bike").at(-1);
+    // A build that stopped before it finished goes on from where it was.
+    if (last?.stale && chat.kind === "build" && last.parts.some((p) => p.kind === "status")) {
+      await startBuild(tx, w, chatId, "Build the rest");
+      return "Build the rest";
+    }
     if (last?.status === "working") throw new KernelError("Bike is still working in that chat.");
     const build = last?.parts.flatMap((p) => (p.kind === "buttons" ? p.buttons : [])).find((b) => b.primary && b.action === "build");
     if (build) {
