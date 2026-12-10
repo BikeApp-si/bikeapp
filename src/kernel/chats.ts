@@ -42,6 +42,9 @@ export type Part =
   // and its questions; applied once the person clicks Apply.
   | { kind: "updates"; lines: Omit<NoteLine, "op">[]; ops: NoteLine["op"][]; couldNot: CouldNot[]; questions: string[]; applied?: boolean };
 
+// A build saves its status under the code's word, "Capability"; people read "App".
+export const statusHead = (head: string): string => (head === "Capability" ? "App" : head);
+
 export type Message = { id: string; from: "person" | "bike"; text: string; parts: Part[]; status: "working" | "done" | "failed"; at: Date };
 
 // task: someone's own work, done with their access (anyone); update: an update from a note (anyone, H1); the rest are

@@ -6,7 +6,7 @@
 import type { CapabilityFile } from "../../appfile/file.ts";
 import { applyFromChat, sendCustomize, VIAS, type CustomizeDraft, type Via } from "../../chat/customize.ts";
 import { suggestionsFor } from "../../chat/customize-suggestions.ts";
-import { readChat, type Message, type Part } from "../../kernel/chats.ts";
+import { readChat, statusHead, type Message, type Part } from "../../kernel/chats.ts";
 import { companyRules } from "../../kernel/company-rules.ts";
 import { previewCustomize, type Preview } from "../../kernel/customize/apply.ts";
 import { impactText } from "../../kernel/customize/impact.ts";
@@ -181,7 +181,7 @@ function StatusPart({ part }: { part: Extract<Part, { kind: "status" }> }) {
   return (
     <div class="flex flex-col gap-1.5">
       <Table
-        head={[part.head, "Status"]}
+        head={[statusHead(part.head), "Status"]}
         rows={part.rows.map((r) => [
           r.label,
           <span class={cn("inline-flex items-center gap-1.5", r.state === "done" ? "text-[#18794E]" : r.state === "failed" ? "text-danger" : "text-muted")}>

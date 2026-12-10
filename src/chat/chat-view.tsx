@@ -2,7 +2,7 @@
 // Status list, the plan card with Create, a file checked for import, buttons that answer a question, links), drawn on
 // the server. While a reply is still working the list asks again every second and swaps itself in.
 import type { Child } from "hono/jsx";
-import type { Part } from "../kernel/chats.ts";
+import { statusHead, type Part } from "../kernel/chats.ts";
 import { Icon } from "../web/icons.tsx";
 import { cn } from "../web/kit.tsx";
 import type { ReportView } from "../kernel/report/view.ts";
@@ -19,7 +19,7 @@ export function Status({ part }: { part: Extract<Part, { kind: "status" }> }) {
   const mark = { done: "circle-check", doing: "loader-circle", next: "circle", failed: "circle-x", waiting: "circle-pause" } as const;
   return (
     <div class="rounded-[10px] border border-line bg-white">
-      <div class="border-b border-line px-3 py-2 text-[13.5px] text-muted">{part.head} · Status</div>
+      <div class="border-b border-line px-3 py-2 text-[13.5px] text-muted">{statusHead(part.head)} · Status</div>
       {part.rows.map((r) => (
         <div class="flex items-center gap-2.5 border-b border-line px-3 py-2 text-[14.5px] last:border-b-0">
           <Icon name={mark[r.state]} size={16} {...(r.state === "doing" ? { class: "animate-spin" } : {})} color={r.state === "done" ? "#16A34A" : r.state === "failed" ? "#DC2626" : "#90A1B9"} />
@@ -358,7 +358,7 @@ export function ChatMessages({ view }: { view: ChatView & { reports?: Record<str
             <div class="flex max-w-full flex-col gap-3 text-base">
               {m.text ? <div class="whitespace-pre-wrap">{bold(m.text)}</div> : null}
               <Parts parts={m.parts} view={view} messageId={m.id} />
-              {m.stale && view.kind === "build" && m.parts.some((p) => p.kind === "status") ? (
+              {(m.stale || m.status === "failed") && view.kind === "build" && m.parts.some((p) => p.kind === "status") ? (
                 <>
                   <div class="text-[14.5px] text-muted">This stopped before it finished. The apps made so far are kept.</div>
                   <Parts parts={[{ kind: "buttons", buttons: [{ action: "build", label: "Build the rest", primary: true }] }]} view={view} messageId={m.id} />

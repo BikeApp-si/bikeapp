@@ -68,6 +68,19 @@ describe("reading a file into a planned sheet", () => {
     expect(out.checks[0]).toEqual({ row: "Acme Health", issue: "ARR “lots” isn't an amount", action: "Leave this row out" });
   });
 
+  it("lists a value the kernel would refuse (a phone, an email) and leaves that column empty, rather than stopping", () => {
+    const withPhone = { ...sheet, columns: [...sheet.columns, { id: "phone", name: "Phone", type: "phone" as const }, { id: "email", name: "Email", type: "email" as const }] } as Sheet;
+    const rows = table.map((r, i) => [...r, i === 0 ? "Phone" : i === 1 ? "-" : "+91 98450 12345", i === 0 ? "Email" : i === 2 ? "not an email" : ""]);
+    const out = checkImport(withPhone, rows, [...mapping, m("Phone", "Phone"), m("Email", "Email")], people);
+    expect(out.rows).toHaveLength(12);
+    expect(out.rows[0]!.values).not.toHaveProperty("phone");
+    expect(out.rows[1]!.values.phone).toBe("+91 98450 12345");
+    expect(out.checks.filter((c) => c.action.startsWith("Leave"))).toEqual([
+      { row: "Northwind", issue: "Phone “-” isn't a phone number", action: "Leave Phone empty" },
+      { row: "Acme Health", issue: "Email “not an email” isn't an email address", action: "Leave Email empty" },
+    ]);
+  });
+
   it("reads dates and amounts as files write them; a person by name, unique first name or email", () => {
     expect(readDate("03/02/2024", "MM/DD/YYYY")).toBe("2024-03-02");
     expect(readDate("03/02/2024", "DD/MM/YYYY")).toBe("2024-02-03");
