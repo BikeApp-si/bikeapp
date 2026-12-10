@@ -69,8 +69,24 @@ describe("links from an export's ids", () => {
     expect(out.skipped[0]!.why).toBe("account_id and partner_id both look like company and don't agree");
   });
 
+  it("doesn't count a cell that stands for nothing (\"-\", n/a) as an id (Dec 10: 174 of 861 deal ids were \"-\")", () => {
+    const dashes = files.map((f) => (f.file === "activities.csv" ? { ...f, table: [...f.table.slice(0, 4), ["-", "C-3", "Met at event", "Event"]] } : f.file === "contacts.csv" ? { ...f, table: f.table.map((l, i) => (i === 3 ? [l[0]!, l[1]!, "-", l[3]!] : l)) } : f));
+    const out = findLinks(sheets, dashes);
+    expect(linkOf(out, activities, "deal")!.set).toHaveLength(3);
+    // Ravi's "-" is no company, not a company Bike can't find.
+    expect(linkOf(out, people, "company")!.unmatched).toEqual([]);
+    expect(linkOf(out, people, "company")!.set).toHaveLength(4);
+  });
+
+  it("says when a column nearly links, rather than passing over it", () => {
+    const half = files.map((f) => (f.file === "deals.csv" ? { ...f, table: f.table.map((l, i) => (i === 0 ? l : [l[0]!, i === 1 ? "A-1" : `X-${i}`, l[2]!, l[3]!])) } : f));
+    const half2 = half.map((f) => (f.file === "deals.csv" ? { ...f, table: [...f.table, ["D-4", "A-2", "", "Target"]] } : f));
+    const out = findLinks(sheets.map((s) => (s.sheet === deals ? { ...s, rows: [...s.rows, { id: "de4", data: { number: "D-4" } }] } : s)), half2);
+    expect(out.skipped).toContainEqual({ sheet: deals, column: expect.objectContaining({ id: "company" }), why: "only 2 of 4 account_id values are in Companies" });
+  });
+
   it("links nothing from a column that is mostly not ids", () => {
-    const few = files.map((f) => (f.file === "deals.csv" ? { ...f, table: f.table.map((l, i) => (i === 0 ? l : [l[0]!, i === 1 ? "A-1" : "n/a", l[2]!, l[3]!])) } : f));
+    const few = files.map((f) => (f.file === "deals.csv" ? { ...f, table: f.table.map((l, i) => (i === 0 ? l : [l[0]!, i === 1 ? "A-1" : "unknown", l[2]!, l[3]!])) } : f));
     expect(linkOf(findLinks(sheets, few), deals, "company")).toBeUndefined();
   });
 });
