@@ -10,6 +10,7 @@ import { saveFile } from "../../chat/files.ts";
 import { ReportPanelSlot, reportsForChat } from "../../chat/report-view.tsx";
 import { answerBuild, startBuild } from "../../chat/build.ts";
 import { addChoicesNow, create, importNow, send } from "../../chat/send.ts";
+import { applyUpdates } from "../../chat/update-note.ts";
 import { chatView, type ChatView as ChatViewData } from "../../chat/view.ts";
 import { KernelError } from "../../kernel/company.ts";
 import { doItYourself } from "../../kernel/do-it-yourself.ts";
@@ -46,7 +47,8 @@ const REMOVE_FILE = "const dt = new DataTransfer(); [...$refs.files.files].filte
 // The message box: Enter sends, Shift+Enter is a new line; it grows with what is typed.
 // typed: a request filled in and not sent (Customize's advice links to Home with ?ask=…, C3).
 // into: a spreadsheet for this app's sheet (the app's ⋯ menu, N2), sent with the message.
-function MessageBox({ chat, autofocus, placeholder = "Ask about your data, or describe what you need…", typed = "", into }: { chat?: string; autofocus?: boolean; placeholder?: string; typed?: string; into?: { app: string; sheet: string } | null }) {
+// note: Update from a note beside Send (H1), on Home's own box: what is typed or attached is read as the person's update.
+function MessageBox({ chat, autofocus, placeholder = "Ask about your data, or describe what you need…", typed = "", into, note }: { chat?: string; autofocus?: boolean; placeholder?: string; typed?: string; into?: { app: string; sheet: string } | null; note?: boolean }) {
   return (
     <form method="post" action="/home/chat" enctype="multipart/form-data" class="flex w-full flex-col gap-2 rounded-[12px] border border-line bg-white p-3 shadow-[0_2px_8px_rgba(15,23,43,.06)] focus-within:border-primary-border" x-data="{ files: [] }">
       <div x-show="files.length" x-cloak class="flex flex-wrap gap-1.5">
@@ -85,11 +87,19 @@ function MessageBox({ chat, autofocus, placeholder = "Ask about your data, or de
       <div class="flex items-center justify-between">
         <label class="inline-flex size-8 cursor-pointer items-center justify-center rounded-[8px] text-muted hover:bg-page" aria-label="Attach files">
           <Icon name="paperclip" size={16} />
-          <input type="file" name="files" multiple class="hidden" accept=".pdf,.docx,.md,.csv,.xlsx,.zip,.png,.jpg,.jpeg" x-ref="files" {...{ "@change": "files = [...$el.files].map((f) => f.name)" }} />
+          <input type="file" name="files" multiple class="hidden" accept=".pdf,.docx,.md,.txt,.csv,.xlsx,.zip,.png,.jpg,.jpeg" x-ref="files" {...{ "@change": "files = [...$el.files].map((f) => f.name)" }} />
         </label>
-        <button type="submit" aria-label="Send" class="inline-flex size-8 cursor-pointer items-center justify-center rounded-[8px] bg-primary text-white hover:bg-primary-hover">
-          <Icon name="arrow-right" size={16} />
-        </button>
+        <div class="flex items-center gap-2">
+          {note ? (
+            <button type="submit" name="as" value="update" class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[8px] border border-line bg-white px-2.5 text-[14.5px] text-nav hover:bg-page">
+              <Icon name="notebook-pen" size={15} />
+              Update from a note
+            </button>
+          ) : null}
+          <button type="submit" aria-label="Send" class="inline-flex size-8 cursor-pointer items-center justify-center rounded-[8px] bg-primary text-white hover:bg-primary-hover">
+            <Icon name="arrow-right" size={16} />
+          </button>
+        </div>
       </div>
     </form>
   );
@@ -258,7 +268,7 @@ export const homeRoutes: RouteDef[] = [
           <div class="min-h-0 flex-1 overflow-y-auto">
             <section class={cn("mx-auto flex w-[720px] max-w-full flex-col items-center gap-6 px-6 pb-10", chats.length || actions.length > 4 ? "mt-[8vh]" : "mt-[18vh]")}>
               <h2 class="m-0 text-center text-[28px] font-semibold tracking-[-0.02em]">{heading}</h2>
-              <MessageBox autofocus typed={c.req.query("ask") ?? ""} into={into} placeholder={into ? `Attach the spreadsheet to import into ${into.name}…` : undefined} />
+              <MessageBox autofocus typed={c.req.query("ask") ?? ""} into={into} note={!into} placeholder={into ? `Attach the spreadsheet to import into ${into.name}…` : undefined} />
               <DoItYourself actions={actions} />
               <RecentChats chats={chats} />
             </section>
@@ -286,11 +296,25 @@ export const homeRoutes: RouteDef[] = [
           for (const f of files.slice(0, 5)) ids.push((await saveFile(tx, who(c, d), { name: f.name, body: new Uint8Array(await f.arrayBuffer()) })).id);
           const into = !chat && typeof form.into === "string" && form.into ? form.into : undefined;
           const intoSheet = into && typeof form.intoSheet === "string" && form.intoSheet ? form.intoSheet : undefined;
-          return (await send(tx, who(c, d), chat || null, text, ids, into, intoSheet)).chatId;
+          return (await send(tx, who(c, d), chat || null, text, ids, into, intoSheet, { update: !chat && form.as === "update" })).chatId;
         })
         .catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
       if (!id) return c.notFound();
       return c.redirect(`/home?chat=${id}`, 303);
+    },
+  },
+  {
+    // Apply on an update note's preview (H1): the changes ticked, written as the person in one change set.
+    method: "post",
+    path: "/home/chat/update",
+    access: "person",
+    partOf: "/home",
+    handle: async (c, d) => {
+      const form = await c.req.parseBody({ all: true });
+      const chat = String(form.chat ?? "");
+      const keep = ([] as unknown[]).concat(form.keep ?? []).map(Number);
+      await applyUpdates(d.sql, who(c, d), chat, String(form.message ?? ""), keep).catch((e) => (e instanceof KernelError ? null : Promise.reject(e)));
+      return c.redirect(`/home?chat=${encodeURIComponent(chat)}`, 303);
     },
   },
   {

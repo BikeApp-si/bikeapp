@@ -1,7 +1,7 @@
 // Filter, sort, search and group a sheet's rows in Postgres, over its real table under the alias "r", from Bike 1's
 // server/kernel/query.ts. They run inside the person's access (accessSql), so they cover every matching row, not
 // only the ones loaded, and the totals and the export agree with the table. Values are always parameters.
-import { isSumOf, usesToday, walk } from "../appfile/expr.ts";
+import { columnsUsed, isSumOf, usesToday, walk } from "../appfile/expr.ts";
 import { datedOf, ledgerOf, type Column, type Permission, type Sheet } from "../appfile/file.ts";
 import { workedOut } from "../expr/worked-out.ts";
 import { q } from "../tables/ddl.ts";
@@ -65,13 +65,10 @@ export async function accessSql(call: Call, app: LoadedApp, sheet: Sheet, p: Par
   const decider = lines ? sheetOf(app, sheet.parentSheet!) : sheet;
   const d = lines ? "d" : alias;
   const parts: string[] = [];
-  for (const role of roles) {
-    if (!role.can.includes(perm) || (role.sheets && !role.sheets.includes(decider.id))) continue;
-    if (role.scope === "all") {
-      parts.length = 0;
-      parts.push("true");
-      break;
-    }
+  const applies = roles.filter((role) => role.can.includes(perm) && (!role.sheets || role.sheets.includes(decider.id)));
+  // A role over every row: no other role's people are asked for (a parameter left unused can't be typed).
+  if (applies.some((role) => role.scope === "all")) parts.push("true");
+  else for (const role of applies) {
     const sc = role.scopeColumns?.[decider.id];
     if (!sc) continue;
     const who = p.add(role.scope === "own" ? [call.ctx.person] : [...teamOf(call.setup, call.ctx.person)]);
@@ -258,6 +255,21 @@ export function summedColumns(sheet: Sheet): Column[] {
       !includesRowsUnder(sheet, c) &&
       c.id !== ledgerOf(sheet)?.balance,
   );
+}
+
+// The line columns a document's record panel totals under its lines: the ones the document itself adds up (its
+// Total's sumOf, an order's line Amount); when it adds none up, its lines' money columns, leaving out any that only
+// feed another money column on the line (a Rate, which times a Quantity makes the Amount), since a sum of rates means
+// nothing.
+export function lineTotals(parent: Sheet, lines: Sheet): Column[] {
+  const added = new Set(
+    parent.columns.flatMap((c) => (c.type === "computed" && c.expr ? [...walk(c.expr)] : [])).flatMap((n) => (isSumOf(n) && !n.sumOf.capability && !n.sumOf.by && n.sumOf.sheet === lines.id ? [n.sumOf.column] : [])),
+  );
+  const summed = summedColumns(lines);
+  const own = summed.filter((c) => added.has(c.id));
+  if (own.length) return own;
+  const feeds = new Set(summed.filter((c) => c.type === "computed" && c.expr).flatMap((c) => columnsUsed(c.expr!)));
+  return summed.filter((c) => !feeds.has(c.id));
 }
 
 // Grouping a sheet's rows: by a step, choice, person or linked row, by the month of a date, or by the team of a

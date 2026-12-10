@@ -6,7 +6,7 @@ import { allows, rolesOf } from "./access.ts";
 import { KernelError } from "./company.ts";
 import { fromColumns, tableOf, type LoadedApp, type Setup } from "./setup.ts";
 
-export type Way = "screen" | "mcp" | "email" | "import" | "rule";
+export type Way = "screen" | "mcp" | "email" | "import" | "rule" | "note";
 export type Ctx = { company: string; person: string; way: Way; agent?: string; today: string; now?: Date; newId?: () => string };
 export type Data = Record<string, unknown>;
 // Who acts for the daily job: nobody in People. Its writes are the rules' own.

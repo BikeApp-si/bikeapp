@@ -227,6 +227,15 @@ export async function companyFormats(sql: Db, company: string): Promise<Formats>
   return formatsOfRow(await companyRow(sql, q(schemaFor(company))));
 }
 
+// The same, read once for a kernel call: its words (History, Waiting on me, refusals) write money and dates as the
+// company does, not in dollars.
+const formatsByCall = new WeakMap<object, Promise<Formats>>();
+export function callFormats(call: { tx: Db; ctx: { company: string } }): Promise<Formats> {
+  let f = formatsByCall.get(call);
+  if (!f) formatsByCall.set(call, (f = companyFormats(call.tx, call.ctx.company)));
+  return f;
+}
+
 async function personIn(tx: Tx, s: string, person: string) {
   const [p] = await tx.unsafe<{ id: string; email: string; admin: boolean }[]>(`select id, email, admin from ${s}.people where id = $1`, [person]);
   if (!p) throw new KernelError("That person isn't in People.");

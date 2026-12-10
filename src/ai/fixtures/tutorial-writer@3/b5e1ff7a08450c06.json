@@ -1,0 +1,16 @@
+{
+  "message": "{\"access\":{\"capability\":\"Sales leads\",\"admin\":false,\"view\":null,\"sheets\":[{\"name\":\"Leads\",\"one\":\"lead\",\"many\":\"leads\",\"sees\":\"own\",\"add\":\"New lead\",\"edit\":true,\"delete\":false,\"steps\":[\"New\",\"Contacted\",\"Qualified\",\"Proposal\",\"Won\",\"Lost\"],\"movesFrom\":[\"New\",\"Contacted\",\"Qualified\",\"Proposal\"],\"movesTo\":[\"New\",\"Contacted\",\"Qualified\",\"Proposal\",\"Won\",\"Lost\"],\"stepRules\":[],\"columns\":[\"Company\",\"Contact\",\"Email\",\"Source\",\"Expected value a year\",\"Owner\",\"Next follow-up\",\"Notes\"]},{\"name\":\"Companies\",\"one\":\"company\",\"many\":\"companies\",\"sees\":\"own\",\"add\":\"New company\",\"edit\":true,\"delete\":false,\"steps\":[],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Name\",\"Website\",\"Industry\",\"Owner\",\"Notes\"]}],\"rules\":[]}}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"purpose\":\"Where you track the sales leads and companies you are working on, from first contact through to won or lost.\",\"steps\":[{\"title\":\"Add a lead\",\"text\":\"When someone new shows interest, add them as a lead. Fill in the company, contact, source and what it could be worth a year.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Leads\",\"step\":null}},{\"title\":\"Move a lead along\",\"text\":\"As you talk to a lead, move it on to the step that matches where it has got to. You can move it to New, Contacted, Qualified, Proposal, Won or Lost.\",\"does\":{\"kind\":\"move\",\"sheet\":\"Leads\",\"step\":\"Contacted\"}},{\"title\":\"Keep your companies up to date\",\"text\":\"Add each company you deal with so its details are in one place. Keep the website, industry and notes current as you learn more.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Companies\",\"step\":null}},{\"title\":\"Check your leads\",\"text\":\"Look over your leads to see what is next and when to follow up. You only see your own leads.\",\"does\":{\"kind\":\"read\",\"sheet\":\"Leads\",\"step\":null}}],\"waits\":[],\"cannot\":[\"You can't delete leads or companies.\",\"You see only your own leads and companies.\"]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 327,
+      "tokensOut": 396,
+      "cacheRead": 1620,
+      "cacheWrite": 0
+    },
+    "ms": 3429
+  }
+}

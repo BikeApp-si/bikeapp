@@ -1,5 +1,5 @@
 // Whether a file's first bytes are the kind its name says: a PDF starts %PDF-, a PNG and a JPG with their
-// signatures, docx, xlsx and zip are zip archives, and a CSV and a Markdown file are text. A file named for one kind and holding
+// signatures, docx, xlsx and zip are zip archives, and a CSV, a Markdown and a text file are text. A file named for one kind and holding
 // another is refused before it is kept or read.
 
 const starts = (body: Uint8Array, sig: number[]) => sig.every((b, i) => body[i] === b);
@@ -41,6 +41,7 @@ export function looksLike(ext: string, body: Uint8Array): boolean {
       return starts(body, ZIP);
     case "csv":
     case "md":
+    case "txt":
       return isText(body);
     default:
       return false;

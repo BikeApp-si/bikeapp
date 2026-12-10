@@ -17,7 +17,7 @@ export function csvSize(body: Uint8Array): { rows: number; columns: number } {
 // The line under a file's name in the chat: "CSV · 12 rows · 9 columns" (5g), "38 pages" for a PDF or Word file
 // (4a, 5j), "Markdown" for a .md file, and "6 files · 3,214 rows" for an export.
 export async function fileDetail(name: string, body: Uint8Array): Promise<string> {
-  if (/\.(docx|md|xlsx|zip)$/i.test(name)) {
+  if (/\.(docx|md|txt|xlsx|zip)$/i.test(name)) {
     const { readForBuild } = await import("./documents.ts");
     return (await readForBuild(name, body).catch(() => null))?.detail ?? name.split(".").pop()!.toUpperCase();
   }

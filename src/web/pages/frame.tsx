@@ -3,6 +3,7 @@
 import { streamSSE } from "hono/streaming";
 import { inBooks } from "../../books/access.ts";
 import { draftsToPost } from "../../books/drafts.ts";
+import { emailProposalsFor } from "../../kernel/email-in.ts";
 import { appsFor, asPerson } from "../../kernel/reads.ts";
 import { waitingCounts } from "../../kernel/waiting.ts";
 import { appColours } from "../../kernel/app-colours.ts";
@@ -25,12 +26,14 @@ export async function shellFor(c: Ctx, d: Deps, path = new URL(c.req.url).pathna
   const [books] = await d.sql.unsafe<{ books_role: string | null; title: string | null }[]>(`select books_role, title from ${q(schemaFor(co.address))}.people where id = $1`, [me.id]);
   // A6: drafts rules raised wait on everyone who may post them.
   const drafts = me.admin || books?.books_role === "accountant" ? (await inBooks(d.sql, { company: co.address, person: me.id }, draftsToPost)).length : 0;
+  // H2: rows proposed from their emails wait on them too.
+  const emailed = (await emailProposalsFor(d.sql, { company: co.address, person: me.id, now: d.now() })).length;
   return {
     company: co.name,
     peopleCount: n?.n ?? 0,
     person: { name: me.name, email: me.email, admin: me.admin, title: books?.title ?? null },
     apps: apps.map((a) => ({ id: a.key, name: a.file.name, icon: a.file.icon, color: CAP_COLORS[colours.get(a.id) ?? "violet"], waiting: counts[a.id] ?? counts[a.key] ?? 0 })),
-    toDo: Object.values(counts).reduce((s, x) => s + x, drafts),
+    toDo: Object.values(counts).reduce((s, x) => s + x, drafts + emailed),
     path,
     books: me.admin || books?.books_role === "accountant" || books?.books_role === "viewer",
     credits: me.admin && creditsCount() ? await creditsCount()!(d.sql, co.address, d.now()) : null,

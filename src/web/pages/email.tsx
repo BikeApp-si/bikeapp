@@ -11,6 +11,7 @@ import { asPerson } from "../../kernel/reads.ts";
 import { fromColumns, appOf, sheetOf, tableOf } from "../../kernel/setup.ts";
 import { companyLogo } from "../../kernel/settings.ts";
 import { fromPostmark, NO_READER, takeReply, type Reader } from "../../kernel/replies.ts";
+import { NO_EMAIL_READER, readEmailInAddress, takeEmailIn, type EmailInReader } from "../../kernel/email-in.ts";
 import { undo } from "../../kernel/write.ts";
 import { dayIn } from "../../lib/format.ts";
 import { q } from "../../tables/ddl.ts";
@@ -50,10 +51,12 @@ export const emailRoutes: RouteDef[] = [
       const co = company(c);
       const me = person(c);
       const said = c.req.query("done") ? "Undone." : (c.req.query("problem") ?? "");
+      let way: string | null = null;
       const lines = await asPerson(d.sql, co.address, me.id, d.now(), async (call) => {
         if (!/^[0-9a-f-]{36}$/.test(set)) return null;
         const s = q(call.setup.schema);
-        const [cs] = await call.tx.unsafe<{ who: string | null }[]>(`select who from ${s}.change_sets where id = $1`, [set]);
+        const [cs] = await call.tx.unsafe<{ who: string | null; way: string }[]>(`select who, way from ${s}.change_sets where id = $1`, [set]);
+        way = cs?.way ?? null;
         if (!cs || (cs.who !== me.id && !me.admin)) return null;
         const out: string[] = [];
         for (const ch of await call.tx.unsafe<{ app: string; sheet: string; row_id: string; op: string; before: never; after: never }[]>(`select app, sheet, row_id, op, before, after from ${s}.changes where change_set = $1 order by n`, [set])) {
@@ -74,7 +77,7 @@ export const emailRoutes: RouteDef[] = [
               <p class="m-0 text-[15px] text-muted">That change isn't yours to undo, or it isn't in the record.</p>
             ) : (
               <>
-                <p class="m-0 text-base">Undo this change you made by email?</p>
+                <p class="m-0 text-base">{way === "note" ? "Undo this change you made from an update note?" : "Undo this change you made by email?"}</p>
                 <ul class="m-0 flex flex-col gap-1 pl-5 text-[15px]">
                   {lines.map((l) => (
                     <li>{l}</li>
@@ -116,8 +119,9 @@ export const emailRoutes: RouteDef[] = [
 ];
 
 // Postmark's inbound webhook: its address carries the secret as basic auth (POSTMARK_INBOUND_SECRET). Answers 200 to
-// anything it may give up on, so a reply left unread isn't posted again.
-export function mountInbound(app: Hono<Env>, sql: postgres.Sql, read: Reader = NO_READER, now: () => Date = () => new Date()) {
+// anything it may give up on, so a reply left unread isn't posted again. An email to an app's own address (email in,
+// H2) is taken as a proposed row; anything else as a reply.
+export function mountInbound(app: Hono<Env>, sql: postgres.Sql, read: Reader = NO_READER, now: () => Date = () => new Date(), readIn: EmailInReader = NO_EMAIL_READER) {
   app.post("/email/inbound", async (c) => {
     const secret = process.env.POSTMARK_INBOUND_SECRET;
     if (!secret) return c.body(null, 404);
@@ -126,7 +130,8 @@ export function mountInbound(app: Hono<Env>, sql: postgres.Sql, read: Reader = N
     if (given !== secret) return c.body(null, 401);
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body) return c.body(null, 400);
-    const taken = await takeReply(sql, fromPostmark(body), read, now());
+    const m = fromPostmark(body);
+    const taken = m.to.some((a) => readEmailInAddress(a)) ? await takeEmailIn(sql, m, readIn, now()) : await takeReply(sql, m, read, now());
     return c.json({ taken: taken.taken });
   });
 }

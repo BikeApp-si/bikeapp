@@ -135,8 +135,8 @@ function Bike({ m, live, view, busy }: { m: Shown; live: boolean; view: CompanyR
   const failed = m.status === "failed" || m.stale;
   if (m.status === "working" && !m.parts.length && !m.stale)
     return (
-      <span role="status" aria-label="Working" class="inline-flex animate-spin text-primary-text">
-        <Icon name="loader" size={16} strokeWidth={2} />
+      <span role="status" aria-label="Working" class="inline-flex size-4 self-start text-primary-text">
+        <Icon name="loader" size={16} strokeWidth={2} class="animate-spin" />
       </span>
     );
   return (

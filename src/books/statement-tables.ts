@@ -10,6 +10,7 @@ import type { Pack } from "./packs/format.ts";
 import { trialBalance } from "./reads.ts";
 import { booksSetup, regionName } from "./setup.ts";
 import { balanceSheet, profitAndLoss, salesDetail, taxParts, taxReturn, withholdingSummary, type Span, type StatementSection } from "./statements.ts";
+import type { SetOffResult } from "./setoff.ts";
 import { withholdingSection } from "./tax.ts";
 
 export type Cell = string | number | null;
@@ -90,6 +91,17 @@ export function taxTables(pack: Pack, ret: Awaited<ReturnType<typeof taxReturn>>
   const placeCell = (code: string): Cell[] => (regions ? [place(code)] : []);
   const party = pack.numbers.party?.name ?? "Tax number";
   const pre = pack.id === "india" ? "GSTR-1 · " : "";
+  // Each tax less its own credit (as the ledger has it, before set-off); then, as GSTR-3B's table 6.1, each credit
+  // and the taxes it paid ("IGST credit used": ₹10,000 of IGST and ₹4,896 of CGST), and what is left to pay in cash.
+  const setOffRows = (net: Record<string, number>, paid: SetOffResult): Row[] => [
+    { cells: ["Output tax less input tax credit, before set-off", ...figures(net, false)] },
+    // In the order the credit is used: IGST's first.
+    ...Object.entries(paid.used)
+      .filter(([, to]) => Object.keys(to).length)
+      .map(([from, to]) => ({ cells: [`${parts.find((p) => p.tag === from)?.name ?? from} credit used`, ...figures(to, false)] })),
+    { cells: ["Tax payable after set-off", ...figures(paid.cash, false)], strong: true },
+    ...(Object.values(paid.carried).some((n) => n) ? [{ cells: ["Input tax credit carried forward", ...figures(paid.carried, false)] }] : []),
+  ];
   const tables: Table[] = [
     {
       title: ret.name,
@@ -97,7 +109,7 @@ export function taxTables(pack: Pack, ret: Awaited<ReturnType<typeof taxReturn>>
       rows: [
         { cells: [boxWords("sale", `${pack.tax.name} on sales`), ...figures(ret.outward)] },
         { cells: [boxWords("purchase", `${pack.tax.name} on purchases`), ...figures(ret.itc, false)] },
-        { cells: [pack.tax.pattern === "credit" ? "Output tax less input tax credit" : "Tax to pay", ...figures(ret.net, false)], strong: true },
+        ...(ret.paid ? setOffRows(ret.net, ret.paid) : [{ cells: [pack.tax.pattern === "credit" ? "Output tax less input tax credit" : "Tax to pay", ...figures(ret.net, false)], strong: true }]),
       ],
     },
     {

@@ -9,6 +9,8 @@ import { handBuildsTo, handReportsTo, runDesign, type DesignJob } from "./design
 import { runImport, type ImportJob } from "./import.ts";
 import { runImportInto, type ImportIntoJob } from "./import-into.ts";
 import { answerReport, reportJob, type ReportJob } from "./report.ts";
+import { runUpdateNote } from "./update-note.ts";
+import type { ChatJob } from "./work.ts";
 
 export function registerChatJobs(sql: postgres.Sql): void {
   register<DesignJob>("design", (p) => runDesign(sql, p));
@@ -19,6 +21,8 @@ export function registerChatJobs(sql: postgres.Sql): void {
   register<BuildReadJob>("build-read", (p) => runBuildRead(sql, p));
   register<BuildJob>("build", (p) => runBuild(sql, p));
   handBuildsTo(runBuildRead);
+  // An update from a note, read into its preview (H1).
+  register<ChatJob>("update-note", (p) => runUpdateNote(sql, p));
   // A report chat's next question, and Run again.
   register<ReportJob>("report", reportJob(sql));
   // A new chat the designer reads as a question about data is answered as a report, in the same reply (11a–11c).

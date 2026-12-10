@@ -22,11 +22,13 @@ import { replyReader, type ReplyChange, type ReplyReaderInput, type ReplyRow, ty
 // At most this many rows of one email are shown to the model.
 const MAX_ROWS = 50;
 // Columns a reply can fill (not computed, links, files or the step, which moves).
-const EDITABLE = new Set(["text", "long_text", "number", "money", "percent", "date", "datetime", "days", "person", "email", "phone", "url", "choice"]);
+export const EDITABLE = new Set(["text", "long_text", "number", "money", "percent", "date", "datetime", "days", "person", "email", "phone", "url", "choice"]);
 
 export const COULD_NOT_READ = "Bike couldn't read it this time. Open Bike to do it there, or reply again in other words.";
 
 type Ref = { app: string; sheet: string; row: string };
+// What turning a value in words into a stored one needs: People by name and email, and the company's formats.
+export type Values = { keys: ReturnType<typeof peopleKeys>; formats: Formats };
 type Known = { rows: Map<string, { app: LoadedApp; sheet: Sheet; id: string; title: string }>; sheets: Map<string, { app: LoadedApp; sheet: Sheet }>; keys: ReturnType<typeof peopleKeys>; formats: Formats };
 
 // The rows an email names, wherever its payload keeps them: { app | appId, sheet | sheetId, row | rowId }, a digest's
@@ -107,7 +109,7 @@ async function contextFor(sql: postgres.Sql, input: ReaderInput, now: Date): Pro
 }
 
 // One value as the kernel stores it: a person by name, a choice by name, the rest as the form reads it.
-function valueOf(c: Column, text: string, known: Known): { value: unknown } | { problem: string } {
+function valueOf(c: Column, text: string, known: Values): { value: unknown } | { problem: string } {
   if (c.type === "person") {
     const id = known.keys.byKey.get(norm(text));
     return id ? { value: id } : { problem: `${c.name}: “${text}” isn't anyone in People.` };
@@ -120,7 +122,8 @@ function valueOf(c: Column, text: string, known: Known): { value: unknown } | { 
   return p.ok ? { value: p.value } : { problem: p.error };
 }
 
-function valuesOf(sheet: Sheet, given: { column: string; value: string }[], known: Known): { values: Record<string, unknown> } | { problem: string } {
+// Also the update-note reader's (status-reader.ts).
+export function valuesOf(sheet: Sheet, given: { column: string; value: string }[], known: Values): { values: Record<string, unknown> } | { problem: string } {
   const values: Record<string, unknown> = {};
   for (const g of given) {
     const c = byName(sheet.columns, g.column);

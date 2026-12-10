@@ -15,11 +15,12 @@ import { createHandoff } from "../auth/session.ts";
 import type { CodeRequested, RequestMeta } from "../auth/signin.ts";
 import { hashToken, newToken } from "../auth/tokens.ts";
 import { inCompany, SYSTEM } from "../tenancy.ts";
+import { isSource } from "./source.ts";
 
 type Db = postgres.Sql | postgres.TransactionSql;
 
-export type SignupInput = { name: string; email: string; company: string; timeZone: string; invite?: string | null };
-export type Signup = { id: string; name: string; email: string; company: string; invite: string | null; verifiedAt: Date | null; completedAt: Date | null };
+export type SignupInput = { name: string; email: string; company: string; timeZone: string; invite?: string | null; source?: string | null };
+export type Signup = { id: string; name: string; email: string; company: string; invite: string | null; source: string | null; verifiedAt: Date | null; completedAt: Date | null };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -50,7 +51,7 @@ async function issue(tx: Db, signup: Signup, meta: RequestMeta, now: Date) {
 const mail = (signup: Signup, code: string, meta: RequestMeta, now: Date, timeZone: string) =>
   send(codeEmail({ to: signup.email, firstName: firstName(signup.name), company: signup.company, code, ...describeDevice(meta.userAgent), city: meta.city, at: now, timeZone }));
 
-const SIGNUP_COLUMNS = `id, name, email, company, invite, verified_at as "verifiedAt", completed_at as "completedAt"`;
+const SIGNUP_COLUMNS = `id, name, email, company, invite, source, verified_at as "verifiedAt", completed_at as "completedAt"`;
 
 // 1b Create company: keeps the sign-up and emails a code. Returns the token for the root address's cookie.
 export async function startSignup(sql: postgres.Sql, input: SignupInput, meta: RequestMeta, now = new Date()): Promise<{ ok: true; token: string } | { ok: false; retryInMinutes: number }> {
@@ -60,8 +61,8 @@ export async function startSignup(sql: postgres.Sql, input: SignupInput, meta: R
   const token = newToken();
   const result = await sql.begin(async (tx) => {
     const [signup] = await tx.unsafe<Signup[]>(
-      `insert into bike.signups (token_hash, name, email, company, invite, created_at) values ($1, $2, $3, $4, $5, $6) returning ${SIGNUP_COLUMNS}`,
-      [hashToken(token), input.name.trim(), input.email.trim().toLowerCase(), input.company.trim(), trialCode(input.invite), now.toISOString()],
+      `insert into bike.signups (token_hash, name, email, company, invite, source, created_at) values ($1, $2, $3, $4, $5, $6, $7) returning ${SIGNUP_COLUMNS}`,
+      [hashToken(token), input.name.trim(), input.email.trim().toLowerCase(), input.company.trim(), trialCode(input.invite), isSource(input.source) ? input.source : null, now.toISOString()],
     );
     return { signup: signup!, ...(await issue(tx, signup!, meta, now)) };
   });
@@ -131,7 +132,7 @@ export async function finishSignup(sql: postgres.Sql, token: string, choice: { a
   if (!claimed.length) throw new Error("This sign up isn't waiting for an address.");
   let created: { address: string; personId: string };
   try {
-    created = await createCompany(sql, { address: choice.address, name: signup.company, timeZone: choice.timeZone, admin: { name: signup.name, email: signup.email }, trial: trial ? trialLabel(trial) : null, at: now });
+    created = await createCompany(sql, { address: choice.address, name: signup.company, timeZone: choice.timeZone, admin: { name: signup.name, email: signup.email }, trial: trial ? trialLabel(trial) : null, source: signup.source, at: now });
   } catch (e) {
     await sql.unsafe(`update bike.signups set completed_at = null where id = $1`, [signup.id]);
     throw e;

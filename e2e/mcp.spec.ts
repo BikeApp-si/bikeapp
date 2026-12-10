@@ -40,6 +40,11 @@ test("Wade makes a key, adds an expense through it, and revokes it", async ({ pa
   await expect(page.getByText("Give Cursor this address. The key is shown only now.")).toBeVisible();
   await expect(page.locator("code").filter({ hasText: "/mcp" })).toContainText(`${SUB}.`);
   await expect(page.locator("code").filter({ hasText: "Authorization: Bearer bike_" })).toBeVisible();
+  // Each line has its own Copy, which copies it exactly.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const header = (await page.locator("code").filter({ hasText: "Authorization: Bearer bike_" }).innerText()).trim();
+  await page.locator("div").filter({ has: page.locator("code", { hasText: "Authorization: Bearer bike_" }) }).last().getByRole("button", { name: "Copy" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(header);
   await expect(page.locator("code").filter({ hasText: "claude mcp add" })).toHaveCount(0);
   await expect(page.getByText(/Cursor · Wade/)).toBeVisible();
 });

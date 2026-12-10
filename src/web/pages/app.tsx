@@ -320,7 +320,7 @@ function AddRowButton({ v, base, state, open }: { v: SheetView; base: string; st
 // An input for one value: a list for choices, people and links, text for the rest (typed as the table reads it).
 // typed: what was typed before a refusal, shown as it was (a stored value is read as the table reads it).
 // form: a new row's question (pills for a few choices, a calendar beside a date), not a cell's editor.
-function ValueInput({ column, value, choices, attrs, typed, f = US, form }: { column: Column; value: unknown; choices: { id: string; name: string }[] | null; attrs?: Record<string, unknown>; typed?: string; f?: Formats; form?: boolean }) {
+export function ValueInput({ column, value, choices, attrs, typed, f = US, form }: { column: Column; value: unknown; choices: { id: string; name: string }[] | null; attrs?: Record<string, unknown>; typed?: string; f?: Formats; form?: boolean }) {
   if (form && choices && asPills(column, choices)) {
     const { autofocus, ...rest } = attrs ?? {};
     return <Pills column={column} value={value} choices={choices} autofocus={!!autofocus} extra={rest} />;
@@ -498,7 +498,7 @@ async function written(c: Ctx, d: Deps, ops: (v: SheetView) => Op[] | Promise<Op
 }
 
 // The typed values of a form, by column, read as the table reads them; the first problem, if any.
-function valuesFrom(form: Record<string, unknown>, columns: Column[], f: Formats = US): { values: Record<string, unknown> } | { problem: string } {
+export function valuesFrom(form: Record<string, unknown>, columns: Column[], f: Formats = US): { values: Record<string, unknown> } | { problem: string } {
   const values: Record<string, unknown> = {};
   for (const col of columns) {
     const raw = form[`v.${col.id}`];
@@ -1207,7 +1207,7 @@ const panelRoutes: RouteDef[] = [
         const cell = cellOf(rec, c.req.query("col"));
         return { rec, cell, choices: await choicesFor(call, rec.app, cell.column) };
       });
-      return c.html(<FieldEditor cell={out.cell} choices={out.choices} base={`/a/${c.req.param("app")}`} state={stateQ(c)} rowId={out.rec.row.id} />);
+      return c.html(<FieldEditor cell={out.cell} choices={out.choices} base={`/a/${c.req.param("app")}`} state={stateQ(c)} rowId={out.rec.row.id} f={out.rec.formats} />);
     },
   },
   {
@@ -1224,7 +1224,7 @@ const panelRoutes: RouteDef[] = [
         d,
         (rec) => {
           const cell = cellOf(rec, col);
-          const got = valuesFrom(form, [cell.column]);
+          const got = valuesFrom(form, [cell.column], rec.formats);
           if ("problem" in got) throw new KernelError((problem = got.problem));
           return [{ kind: "change", app: rec.app.key, sheet: rec.sheet.id, row: rec.row.id, values: got.values }];
         },
@@ -1235,7 +1235,7 @@ const panelRoutes: RouteDef[] = [
           const typed = form[`v.${col}`];
           c.header("HX-Retarget", `#field-${col}`);
           c.header("HX-Reswap", "outerHTML");
-          return c.html(<FieldEditor cell={cell} choices={choices} base={`/a/${c.req.param("app")}`} state={stateQ(c)} rowId={rec.row.id} typed={typeof typed === "string" && !choices ? typed : undefined} problem={problem ?? text} />);
+          return c.html(<FieldEditor cell={cell} choices={choices} base={`/a/${c.req.param("app")}`} state={stateQ(c)} rowId={rec.row.id} typed={typeof typed === "string" && !choices ? typed : undefined} problem={problem ?? text} f={rec.formats} />);
         },
       );
     },

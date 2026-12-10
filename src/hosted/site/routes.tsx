@@ -23,6 +23,7 @@ import { videosRoutes } from "./videos.tsx";
 import { blogRoutes } from "./blog.tsx";
 import { requestMeta } from "../../web/request.ts";
 import { countVisit } from "../visits.ts";
+import { rememberSource } from "../source.ts";
 
 const TYPES: Record<string, string> = { woff2: "font/woff2", png: "image/png", jpg: "image/jpeg", svg: "image/svg+xml", ico: "image/x-icon", mp4: "video/mp4", vtt: "text/vtt; charset=utf-8" };
 const cache = new Map<string, Uint8Array | null>();
@@ -85,13 +86,15 @@ const pages: RouteDef[] = [
 ];
 
 // Every page of the site counts its visits (visits.ts), after it is drawn and without waiting: files and small text
-// files don't count, and a count that fails never stops the page.
+// files don't count, and a count that fails never stops the page. Each page also remembers where a visitor first came
+// from (source.ts).
 export const siteRoutes: RouteDef[] = pages.map((r) =>
   r.method !== "get" || r.path.includes(".") || r.path.startsWith("/site/")
     ? r
     : {
         ...r,
         handle: async (c, d) => {
+          rememberSource(c, d);
           const res = await r.handle(c, d);
           if (res.status === 200 && (res.headers.get("content-type") ?? "").startsWith("text/html")) {
             const m = requestMeta(c);

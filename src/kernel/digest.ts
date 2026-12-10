@@ -1,6 +1,7 @@
 import type { Action, Rule, Sheet } from "../appfile/file.ts";
 import { evaluate } from "../expr/evaluate.ts";
-import { displayValue, US } from "../lib/format.ts";
+import { displayValue } from "../lib/format.ts";
+import { callFormats } from "./settings.ts";
 import { q } from "../tables/ddl.ts";
 import { allows, rolesOf } from "./access.ts";
 import { linkTarget, titleOf, tryLoad, type Call, type Data } from "./call.ts";
@@ -65,5 +66,5 @@ async function cellOf(call: Call, app: LoadedApp, sheet: Sheet, c: Sheet["column
     const linked = t ? await tryLoad(call, t.app, t.sheet, v) : null;
     row = linked && t ? await titleOf(call, t.app, t.sheet, linked.data) : "";
   }
-  return displayValue(c, v, { person: (id) => call.setup.people.get(id)?.name ?? "", row: () => row, file: () => "" }, US);
+  return displayValue(c, v, { person: (id) => call.setup.people.get(id)?.name ?? "", row: () => row, file: () => "" }, await callFormats(call));
 }

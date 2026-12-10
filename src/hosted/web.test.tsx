@@ -87,6 +87,33 @@ describe("sign up on the root address", () => {
     expect((await b.go(url.host, "/people")).html).toContain("Nia Founder");
   });
 
+  it("remembers where a visitor first came from, and keeps it with the company they create", async () => {
+    const b = new Browser("10.20.1.2");
+    await b.go(ROOT, "/pricing?ref=LinkedIn");
+    expect(b.jar.get(ROOT)?.get("bike_source")).toBe("linkedin");
+    // The first source stays; a later ref changes nothing.
+    await b.go(ROOT, "/?ref=newsletter");
+    await b.go(ROOT, "/?utm_source=x");
+    expect(b.jar.get(ROOT)?.get("bike_source")).toBe("linkedin");
+    const email = "rafa@newco.dev";
+    await b.go(ROOT, "/signup", { name: "Rafa Founder", email, company: "Tweb Newco Ref", timeZone: "UTC" });
+    await b.go(ROOT, "/signup/code", { intent: "verify", code: lastCode(email) });
+    await b.go(ROOT, "/signup/address", { address: "twebnewcoref", timeZone: "UTC" });
+    const [co] = await sql.unsafe<{ source: string | null }[]>(`select source from bike.companies where address = 'twebnewcoref'`);
+    expect(co?.source).toBe("linkedin");
+
+    // No ref: the linking site's host only; Bike's own addresses and words that aren't short and plain don't count.
+    const c = new Browser("10.20.1.3");
+    await c.go(ROOT, `/?ref=${"x".repeat(41)}`, undefined, { referer: `http://${hostOf("fernwood")}/home` });
+    expect(c.jar.get(ROOT)?.get("bike_source")).toBeUndefined();
+    await c.go(ROOT, "/contact?ref=bad%20word", undefined, { referer: "https://News.YCombinator.com/item?id=1" });
+    expect(c.jar.get(ROOT)?.get("bike_source")).toBe("news.ycombinator.com");
+    // utm_source when there is no ref, on the sign-up page too.
+    const u = new Browser("10.20.1.4");
+    await u.go(ROOT, "/signup?utm_source=Partner_1");
+    expect(u.jar.get(ROOT)?.get("bike_source")).toBe("partner_1");
+  });
+
   it("the live check and the address step belong to a sign-up waiting for its address", async () => {
     const r = await new Browser().go(ROOT, "/signup/address/check?address=abc", undefined, { "hx-request": "true" });
     expect(r.status).toBe(401);

@@ -13,7 +13,7 @@ test("Terms and Privacy, from the landing page and from a workspace's sign in", 
   await page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }).click();
   await page.waitForURL(`${ROOT}/privacy`);
   await expect(page.getByRole("heading", { level: 1, name: "Privacy" })).toBeVisible();
-  await expect(page.getByText("Last updated December 8, 2026")).toBeVisible();
+  await expect(page.getByText("Last updated December 10, 2026")).toBeVisible();
   await expect(page.getByRole("heading", { name: "AI" })).toBeVisible();
   await page.screenshot({ path: shot("privacy.png"), fullPage: true });
 

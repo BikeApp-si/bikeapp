@@ -1,0 +1,16 @@
+{
+  "message": "How it reads now:\nLeads sheet\nCompany (text, required), Contact (text), Email (email), Source (Referral, Inbound, Outbound or Event), Expected value a year (money), Owner (person, whoever adds it), Next follow-up (date), Notes (long text).\n\nSteps\nNew → Contacted → Qualified → Proposal → Won or Lost\n\nWho can see and do what\nWade Wilson and Dev Kumar see every lead, add, edit and move them, and change how it works.\nLead owners see their own leads and can add, edit and move them.\nEveryone else sees nothing.\n\nConnections\nPeople fills Owner.\n\nLater\nA Contacts sheet for several people at one company\nA reminder to the owner when a follow-up date arrives\n\nComing soon\nConnections to other software\n\nThe chat so far:\nAdmin: How can I add a company sheet? Tell me the steps.\nAdmin: Add a Companies sheet with just a name and a website. No owner.\n\nLatest message:\nCan Bike send a Slack message when a lead is won?",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"answer\":\"Not yet. Slack is one of the connections Bike doesn't have yet, so a lead being won can't post to a Slack channel. The nearest thing Bike does is a rule that emails people in the company when a lead reaches Won. I can set that up for Wade and Dev so they hear about every win.\",\"table\":null,\"section\":\"Coming soon\",\"suggestions\":[{\"label\":\"Email the sales managers when a lead is won\",\"changes\":[{\"kind\":\"rule\",\"sheet\":null,\"new_sheet\":null,\"column\":null,\"step\":null,\"after\":null,\"rename\":null,\"movers\":null,\"role\":null,\"person\":null,\"rule\":{\"sentence\":\"When a lead reaches Won, email Wade Wilson and Dev Kumar that it was won, with its company and expected value.\",\"replaces\":null},\"view\":null,\"labels\":null,\"hint\":null,\"sort\":null,\"check\":null,\"form\":null,\"show_when\":null,\"access\":null,\"link\":null,\"formula\":null,\"choices\":null,\"required\":null,\"unique\":null,\"remove\":null,\"retype\":null,\"rule_on_off\":null,\"explain\":\"Sends the sales managers an email each time a lead is won.\",\"part\":\"Leads\"}]}],\"cant\":true}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 341,
+      "tokensOut": 835,
+      "cacheRead": 18759,
+      "cacheWrite": 0
+    },
+    "ms": 4674
+  }
+}

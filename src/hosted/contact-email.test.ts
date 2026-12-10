@@ -9,6 +9,12 @@ describe("the contact email", () => {
     for (const line of ["Name: Rosa Park", "Email: rosa@parkside.test", "Company: Parkside", "Message: Line one\nLine two"]) expect(email.text).toContain(line);
   });
 
+  it("says Setup call when it came from Book a 30-minute setup", () => {
+    const email = contactEmail({ name: "Rosa Park", email: "rosa@parkside.test", company: "", message: "A call, please.", topic: "setup" }, "hello@bikeapp.si");
+    expect(email.subject).toBe("Setup call: Rosa Park");
+    expect(email.text).toMatch(/^A setup call request/);
+  });
+
   it("leaves out a company not given, and shows what was typed as text, never as markup", () => {
     const email = contactEmail({ name: "Mallory", email: "m@evil.test", company: "", message: '<script>alert("x")</script>' }, "hello@bikeapp.si");
     expect(email.subject).toBe("Contact: Mallory");

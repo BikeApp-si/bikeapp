@@ -18,6 +18,8 @@ export const E2E_ADMIN_URL = `${SERVER}/postgres`;
 // kept (start Playwright with the key loaded, e.g. node --env-file=.env). Otherwise recorded answers only.
 const RECORD = process.env.E2E_AI === "record";
 
+export const E2E_INBOUND_SECRET = "e2e-inbound-secret";
+
 // What the service runs with: recorded AI answers only, so a flow never calls the real model; email kept in memory
 // and read through the outbox port; the jobs run in the same process.
 export const E2E_SERVER_ENV: Record<string, string> = {
@@ -38,4 +40,6 @@ export const E2E_SERVER_ENV: Record<string, string> = {
   GALLERY_DIR: "test/gallery",
   // Uploaded files on disk, in a folder of the run's own.
   FILES_DIR: path.join(os.tmpdir(), `freewheel-e2e-files-${SLOT}`),
+  // Postmark's inbound webhook password, for the flows that post an email in (email-in.spec.ts).
+  POSTMARK_INBOUND_SECRET: E2E_INBOUND_SECRET,
 };

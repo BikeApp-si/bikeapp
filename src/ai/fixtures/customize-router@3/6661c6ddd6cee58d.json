@@ -1,0 +1,16 @@
+{
+  "message": "The chat so far:\nAdmin: How can I add a company sheet? Tell me the steps.\nBike: 1. Open Sales leads from Home and click Customize.\n\n2. Ask here: \"Add a Companies sheet with a name, a website, notes and an Owner who is whoever adds the company.\"\n\n3. Check the plan in the chat. A new sheet has no rows yet, so nothing in Leads changes today.\n\n4. Click Apply.\n\nSales managers will see the new sheet at once. Lead owners will see only the companies they own. Leads still types Company as text, so linking each lead to a company is a separate change, which you can ask for once the sheet is in place.\nAdmin: Add a Companies sheet with just a name and a website. No owner.\nAdmin: Can Bike send a Slack message when a lead is won?\n\nLatest message:\nCompanies?",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"way\":\"unsure\"}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 276,
+      "tokensOut": 12,
+      "cacheRead": 630,
+      "cacheWrite": 0
+    },
+    "ms": 1328
+  }
+}

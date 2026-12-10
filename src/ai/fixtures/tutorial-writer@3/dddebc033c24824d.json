@@ -1,0 +1,16 @@
+{
+  "message": "{\"access\":{\"capability\":\"Income and expenses\",\"admin\":true,\"view\":null,\"sheets\":[{\"name\":\"Entries\",\"one\":\"entry\",\"many\":\"entries\",\"sees\":\"all\",\"add\":\"Add entry\",\"edit\":true,\"delete\":false,\"steps\":[],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Description\",\"Type\",\"Category\",\"Amount\",\"Date\",\"Paid to or received from\",\"Recorded by\",\"Receipt\",\"Notes\"]}],\"rules\":[]}}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"purpose\":\"Where you record the money coming in and going out of Fernwood Labs.\",\"steps\":[{\"title\":\"Add entry\",\"text\":\"Record a new income or expense in Entries. Fill in the description, type, category, amount, date and who it was paid to or received from.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Entries\",\"step\":null}},{\"title\":\"Correct an entry\",\"text\":\"Open an entry in Entries and change any detail that is wrong, such as the amount, date or category. Add a note if the change needs explaining.\",\"does\":{\"kind\":\"edit\",\"sheet\":\"Entries\",\"step\":null}}],\"waits\":[],\"cannot\":[\"Entries can't be deleted here.\"]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 169,
+      "tokensOut": 612,
+      "cacheRead": 1620,
+      "cacheWrite": 0
+    },
+    "ms": 4637
+  }
+}

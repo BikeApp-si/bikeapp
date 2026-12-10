@@ -13,6 +13,9 @@ import { DIM, LINK, PageIntro, PANEL, SECOND, SitePage, TEXT } from "./chrome.ts
 export type ContactState = { error: string | null; values: ContactMessage; sent?: { firstName: string; email: string } };
 
 const EMPTY: ContactState = { error: null, values: { name: "", email: "", company: "", message: "" } };
+// "Book a 30-minute setup" leads here with ?topic=setup: the message says so, ready to send.
+export const SETUP_LINE = "I’d like a 30-minute setup call for my company.";
+const SETUP: ContactState = { error: null, values: { name: "", email: "", company: "", message: SETUP_LINE, topic: "setup" } };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const text = (form: FormData, name: string, max: number) => String(form.get(name) ?? "").trim().slice(0, max);
 
@@ -22,6 +25,7 @@ export async function sendContact(c: Ctx, d: Deps, form: FormData): Promise<Cont
     email: text(form, "email", 200).toLowerCase(),
     company: text(form, "company", 120),
     message: text(form, "message", 4000),
+    ...(form.get("topic") === "setup" ? { topic: "setup" as const } : {}),
   };
   const sent = { firstName: values.name.split(/\s+/)[0] ?? values.name, email: values.email };
   // A field people can't see: only a bot fills it in. It gets the same thank-you, and nothing is sent.
@@ -82,6 +86,7 @@ export function ContactForm({ state }: { state: ContactState }) {
           {v.message}
         </textarea>
       </Field>
+      {v.topic ? <input type="hidden" name="topic" value={v.topic} /> : null}
       {/* Only bots fill this in. */}
       <input name="website" tabindex={-1} autocomplete="off" aria-hidden="true" style="display:none" />
       {state.error ? <p style="margin:0;text-align:center;font-size:15px;color:#FF8A9B">{state.error}</p> : null}
@@ -114,7 +119,7 @@ export function ContactPage({ state }: { state: ContactState }) {
 }
 
 export const contactRoutes: RouteDef[] = [
-  { method: "get", path: "/contact", access: "root", handle: (c) => c.html(<ContactPage state={EMPTY} />) },
+  { method: "get", path: "/contact", access: "root", handle: (c) => c.html(<ContactPage state={c.req.query("topic") === "setup" ? SETUP : EMPTY} />) },
   {
     method: "post",
     path: "/contact",

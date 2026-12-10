@@ -1,0 +1,16 @@
+{
+  "message": "The chat so far:\nAdmin: How can I add a company sheet? Tell me the steps.\nAdmin: Add a Companies sheet with just a name and a website. No owner.\n\nLatest message:\nCan Bike send a Slack message when a lead is won?",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"way\":\"explain\"}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 85,
+      "tokensOut": 11,
+      "cacheRead": 630,
+      "cacheWrite": 0
+    },
+    "ms": 1729
+  }
+}

@@ -42,6 +42,19 @@ describe("the contact form", () => {
     for (const line of ["Name: Rosa Park", "Company: Parkside", "Message: We run three clinics. Can Bike handle shifts?"]) expect(mail.text).toContain(line);
   });
 
+  it("from Book a 30-minute setup: the message is filled in, and the email says Setup call", async () => {
+    const page = await (await app.request("/contact?topic=setup", { headers: { host: ROOT } })).text();
+    expect(page).toContain("I’d like a 30-minute setup call for my company.</textarea>");
+    expect(page).toContain('name="topic" value="setup"');
+    expect(await (await app.request("/contact?topic=other", { headers: { host: ROOT } })).text()).not.toContain('name="topic"');
+
+    const res = await post({ name: "Rosa Park", email: "rosa@gmail.com", company: "Parkside", message: "I’d like a 30-minute setup call for my company.", topic: "setup", website: "" });
+    expect(res.status).toBe(200);
+    expect(visibleText(await res.text())).toContain("Thanks, Rosa.");
+    expect(outbox()[0]!.subject).toBe("Setup call: Rosa Park, Parkside");
+    expect(outbox()[0]!.text).toContain("A setup call request");
+  });
+
   it("asks for a missing message, keeping what was typed, and sends nothing", async () => {
     const res = await post({ name: "Rosa Park", email: "rosa@gmail.com", company: "", message: " " });
     expect(res.status).toBe(400);

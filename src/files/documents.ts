@@ -33,6 +33,10 @@ export async function readForBuild(name: string, body: Uint8Array): Promise<Read
       const text = new TextDecoder().decode(body);
       return { name, detail: "Markdown", docs: [{ kind: "text", name, pages: null, text }] };
     }
+    case "txt": {
+      const text = new TextDecoder().decode(body);
+      return { name, detail: "Text", docs: [{ kind: "text", name, pages: null, text }] };
+    }
     case "csv":
     case "xlsx": {
       const table = await readSpreadsheet(name, body);

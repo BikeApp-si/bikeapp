@@ -8,7 +8,7 @@ import { hostedRoutes } from "../web.tsx";
 
 // The home page goes live with the chosen page's exact words: the F home page (Dec 8), reworked in site round S1b and
 // chosen on Dec 9. Its visible text equals home-words.txt, so a change to its words is a change to that file too. Its header and footer are the site's own (the home page's menu and links must lead to every page),
-// so they are left out of the comparison on both sides, as are the first fold's buttons (Start free, Watch videos).
+// so they are left out of the comparison on both sides, as are the first fold's buttons (Start free, Watch videos, Book a 30-minute setup).
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 afterAll(() => sql.end());
 const ROOT = "localhost:3200";
@@ -50,7 +50,8 @@ describe("the home page", () => {
   it("leads to pages that exist: the first fold's two buttons, log in, pricing, security, docs, videos", async () => {
     const html = await (await app.request("/", { headers: { host: ROOT } })).text();
     const cta = html.match(/<div data-cta[\s\S]*?<\/div>/)![0];
-    expect(cta.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toBe("Start free → ▶ Watch videos");
+    expect(cta.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toBe("Start free → ▶ Watch videos Book a 30-minute setup");
+    expect(cta).toContain('href="/contact?topic=setup"');
     expect(cta).toContain('href="/signup"');
     expect(cta).toContain('href="/videos"');
     expect(html).not.toContain('name="email"');

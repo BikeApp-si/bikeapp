@@ -3,13 +3,14 @@
 // The rows on both sides are locked first, so two allocations made at once can't go over together. Messages as
 // Bike 1 words them.
 import type { Column, Sheet } from "../appfile/file.ts";
-import { formatMoney, formatNumber } from "../lib/format.ts";
+import { formatMoney, formatNumber, type Formats } from "../lib/format.ts";
+import { callFormats } from "./settings.ts";
 import { q } from "../tables/ddl.ts";
 import { linkTarget, type Call, type Data } from "./call.ts";
 import { KernelError } from "./company.ts";
 import { fromColumns, tableOf, type LoadedApp } from "./setup.ts";
 
-const amountText = (column: Column | undefined, v: number) => (column?.type === "money" ? formatMoney(v) : formatNumber(v));
+const amountText = (column: Column | undefined, v: number, f: Formats) => (column?.type === "money" ? formatMoney(v, f) : formatNumber(v, f));
 
 type Into = { app: LoadedApp; sheet: Sheet; side: string; limit: string };
 
@@ -45,7 +46,8 @@ export async function checkLimits(call: Call, app: LoadedApp, sheet: Sheet, rowI
     const used = await allocated(call, into, rowId, null);
     if (used > limit) {
       const col = sheet.columns.find((c) => c.id === into.limit);
-      throw new KernelError(`${amountText(col, used)} is already allocated against ${col?.name ?? "this amount"}, more than its ${amountText(col, limit)}.`);
+      const f = await callFormats(call);
+      throw new KernelError(`${amountText(col, used, f)} is already allocated against ${col?.name ?? "this amount"}, more than its ${amountText(col, limit, f)}.`);
     }
   }
 }
@@ -67,6 +69,9 @@ export async function checkAllocation(call: Call, app: LoadedApp, sheet: Sheet, 
     if (!target) continue;
     const limit = Number(fromColumns(t.sheet, target)[limitCol] ?? 0);
     const total = (await allocated(call, { app, sheet, side }, targetId, rowId)) + amount;
-    if (total > limit) throw new KernelError(`That allocates ${amountText(amountCol, total)} against this ${col.name.toLowerCase()}, more than its ${amountText(amountCol, limit)}.`);
+    if (total > limit) {
+      const f = await callFormats(call);
+      throw new KernelError(`That allocates ${amountText(amountCol, total, f)} against this ${col.name.toLowerCase()}, more than its ${amountText(amountCol, limit, f)}.`);
+    }
   }
 }

@@ -21,6 +21,9 @@ export const directorySql = [
   `create table if not exists bike.rate_limit_events (key text not null, at timestamptz not null)`,
   `create index if not exists rate_limit_events_key on bike.rate_limit_events (key, at)`,
   `create table if not exists bike.signups (id uuid primary key default gen_random_uuid(), token_hash text not null unique, name text not null, email text not null, company text not null, invite text, created_at timestamptz not null, verified_at timestamptz, completed_at timestamptz)`,
+  // Where a hosted sign-up first heard of Bike (a ?ref= word or the linking site's host), kept with the company it made.
+  `alter table bike.signups add column if not exists source text`,
+  `alter table bike.companies add column if not exists source text`,
   `create table if not exists bike.signup_codes (id uuid primary key default gen_random_uuid(), signup uuid not null references bike.signups (id), email text not null, code_hash text not null, expires_at timestamptz not null, tries_left integer not null, used_at timestamptz, created_at timestamptz not null, ip text)`,
 ];
 
@@ -67,7 +70,7 @@ export async function addressAvailable(sql: postgres.Sql, address: string): Prom
   return { ok: true };
 }
 
-export type NewCompany = { address: string; name: string; timeZone: string; admin: { name: string; email: string }; trial?: string | null; at?: Date };
+export type NewCompany = { address: string; name: string; timeZone: string; admin: { name: string; email: string }; trial?: string | null; source?: string | null; at?: Date };
 
 // 2a Continue: the address checked again, then the company with its first admin; the address is claimed first, so
 // two people picking it at once can't both have it.
@@ -77,7 +80,7 @@ export async function createCompany(app: postgres.Sql, input: NewCompany): Promi
   const available = await addressAvailable(sql, input.address);
   if (!available.ok) throw new AddressError(available.reason);
   const at = input.at ?? new Date();
-  const claimed = await sql.unsafe(`insert into bike.companies (address, created_at) values ($1, $2) on conflict do nothing returning address`, [input.address, at.toISOString()]);
+  const claimed = await sql.unsafe(`insert into bike.companies (address, created_at, source) values ($1, $2, $3) on conflict do nothing returning address`, [input.address, at.toISOString(), input.source ?? null]);
   if (!claimed.length) throw new AddressError("That address is taken.");
   const personId = randomUUID();
   const email = input.admin.email.trim().toLowerCase();

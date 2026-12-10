@@ -1,0 +1,16 @@
+{
+  "message": "{\"access\":{\"capability\":\"Sales leads\",\"admin\":true,\"view\":null,\"sheets\":[{\"name\":\"Leads\",\"one\":\"lead\",\"many\":\"leads\",\"sees\":\"all\",\"add\":\"New lead\",\"edit\":true,\"delete\":true,\"steps\":[\"New\",\"Contacted\",\"Qualified\",\"Proposal\",\"Won\",\"Lost\"],\"movesFrom\":[\"New\",\"Contacted\",\"Qualified\",\"Proposal\"],\"movesTo\":[\"New\",\"Contacted\",\"Qualified\",\"Proposal\",\"Won\",\"Lost\"],\"stepRules\":[],\"columns\":[\"Company\",\"Contact\",\"Email\",\"Source\",\"Expected value a year\",\"Owner\",\"Next follow-up\",\"Notes\"]}],\"rules\":[]}}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"purpose\":\"Where you track sales leads from first contact through to a won or lost deal.\",\"steps\":[{\"title\":\"New lead\",\"text\":\"Add each new prospect as a lead with its company, contact, source and expected value a year. Start every lead at New.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Leads\",\"step\":null}},{\"title\":\"Keep details up to date\",\"text\":\"Update a lead's contact, owner, next follow-up date and notes as you learn more about it.\",\"does\":{\"kind\":\"edit\",\"sheet\":\"Leads\",\"step\":null}},{\"title\":\"Move a lead along\",\"text\":\"As a lead progresses, move it to the next step: Contacted, Qualified or Proposal.\",\"does\":{\"kind\":\"move\",\"sheet\":\"Leads\",\"step\":\"Qualified\"}},{\"title\":\"Close a deal\",\"text\":\"When a lead says yes, move it to Won. When it says no, move it to Lost.\",\"does\":{\"kind\":\"move\",\"sheet\":\"Leads\",\"step\":\"Won\"}},{\"title\":\"Find a lead\",\"text\":\"Look up a company or contact to see where its lead stands and when the next follow-up is due.\",\"does\":{\"kind\":\"read\",\"sheet\":\"Leads\",\"step\":null}}],\"waits\":[],\"cannot\":[]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 228,
+      "tokensOut": 1000,
+      "cacheRead": 1620,
+      "cacheWrite": 0
+    },
+    "ms": 5742
+  }
+}

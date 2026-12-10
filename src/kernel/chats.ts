@@ -7,6 +7,7 @@ import { q } from "../tables/ddl.ts";
 import { KernelError } from "./company.ts";
 import { logEvent } from "./events.ts";
 import type { CheckedFile } from "./plans/import-check.ts";
+import type { CouldNot, NoteLine } from "./update-notes.ts";
 
 type Db = postgres.TransactionSql | postgres.Sql;
 export type Who = { company: string; person: string; now?: Date };
@@ -36,12 +37,16 @@ export type Part =
   // an app that exists, with its Import button (5i, S3); and the reply that says its rows came in.
   | { kind: "import"; planId: string }
   | { kind: "import_rows"; capabilityId: string; sheetId?: string; capability: string; rows: { one: string; many: string }; draft: CheckedFile }
-  | { kind: "imported"; messageId: string };
+  | { kind: "imported"; messageId: string }
+  // H1 · Update from a note: what the note changes, each with a tick (lines[i] is ops[i]), what Bike couldn't place
+  // and its questions; applied once the person clicks Apply.
+  | { kind: "updates"; lines: Omit<NoteLine, "op">[]; ops: NoteLine["op"][]; couldNot: CouldNot[]; questions: string[]; applied?: boolean };
 
 export type Message = { id: string; from: "person" | "bike"; text: string; parts: Part[]; status: "working" | "done" | "failed"; at: Date };
 
-// task: someone's own work, done with their access (anyone); the rest are admins' (a new chat starts as capability).
-export type ChatKind = "task" | "capability" | "customize" | "report" | "build" | "company";
+// task: someone's own work, done with their access (anyone); update: an update from a note (anyone, H1); the rest are
+// admins' (a new chat starts as capability).
+export type ChatKind = "task" | "update" | "capability" | "customize" | "report" | "build" | "company";
 const ADMIN_KINDS = new Set<ChatKind>(["capability", "customize", "report", "build", "company"]);
 
 export type Chat = { id: string; author: string; kind: ChatKind; title: string | null; apps: string[]; createdAt: Date; updatedAt: Date };

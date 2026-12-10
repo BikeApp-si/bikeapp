@@ -4,7 +4,7 @@
 import type { Column, Sheet } from "../../appfile/file.ts";
 import type { SavedView } from "../../kernel/saved-views.ts";
 import type { Filter } from "../../kernel/query.ts";
-import { formatDate, formatMoney, formatNumber, US } from "../../lib/format.ts";
+import { formatDate, formatMoney, formatNumber, US, type Formats } from "../../lib/format.ts";
 import { Icon } from "../icons.tsx";
 import { cn } from "../kit.tsx";
 import { QUIET } from "../table/grid.tsx";
@@ -183,7 +183,7 @@ function FilterWords({ v, base, said, model }: { v: SheetView; base: string; sai
 }
 
 // A filter as words: "Status: Draft, Signed", "Customer contains north", "Value a year from $10,000".
-export function filterWords(sheet: Sheet, f: Filter, people: { id: string; name: string }[]): string {
+export function filterWords(sheet: Sheet, f: Filter, people: { id: string; name: string }[], fmt: Formats = US): string {
   const c = sheet.columns.find((x) => x.id === f.column);
   if (!c) return "";
   if (f.op === "in") {
@@ -192,7 +192,7 @@ export function filterWords(sheet: Sheet, f: Filter, people: { id: string; name:
   }
   if (f.op === "contains") return `${c.name} contains ${f.text}`;
   const show = (x: number | string | null | undefined) =>
-    x === null || x === undefined ? "" : typeof x === "string" ? formatDate(x, US) : c.type === "money" ? formatMoney(x, US) : formatNumber(x, US);
+    x === null || x === undefined ? "" : typeof x === "string" ? formatDate(x, fmt) : c.type === "money" ? formatMoney(x, fmt) : formatNumber(x, fmt);
   const from = show(f.from);
   const to = show(f.to);
   return from && to ? `${c.name} ${from} – ${to}` : from ? `${c.name} from ${from}` : `${c.name} up to ${to}`;
@@ -205,8 +205,8 @@ export function Chips({ v, base, people }: { v: SheetView; base: string; people:
     <div class="flex min-h-11 flex-wrap items-center gap-1.5 border-b border-line py-1.5 pr-4 pl-10">
       {v.filters.map((f) => (
         <span class="inline-flex h-7 items-center gap-1 rounded-[6px] bg-primary-light pr-1 pl-2.5 text-[14px] text-primary-deep">
-          {filterWords(v.sheet, f, people)}
-          <a href={`${base}?${queryString({ ...v, filters: v.filters.filter((x) => x !== f) })}`} aria-label={`Remove ${filterWords(v.sheet, f, people)}`} class="inline-flex size-5 items-center justify-center rounded-[4px] hover:bg-primary-border/50">
+          {filterWords(v.sheet, f, people, v.formats)}
+          <a href={`${base}?${queryString({ ...v, filters: v.filters.filter((x) => x !== f) })}`} aria-label={`Remove ${filterWords(v.sheet, f, people, v.formats)}`} class="inline-flex size-5 items-center justify-center rounded-[4px] hover:bg-primary-border/50">
             <Icon name="x" size={13} />
           </a>
         </span>

@@ -1,0 +1,16 @@
+{
+  "message": "{\"access\":{\"capability\":\"Hiring\",\"admin\":false,\"view\":null,\"sheets\":[{\"name\":\"Openings\",\"one\":\"role\",\"many\":\"roles\",\"sees\":\"all\",\"add\":null,\"edit\":false,\"delete\":false,\"steps\":[\"Draft\",\"Open\",\"Filled\",\"Closed\"],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Role\",\"Team\",\"Hiring manager\",\"Salary band\",\"Opens on\"]},{\"name\":\"Candidates\",\"one\":\"candidate\",\"many\":\"candidates\",\"sees\":\"own\",\"add\":\"Add candidate\",\"edit\":false,\"delete\":false,\"steps\":[\"Applied\",\"Screen\",\"Interview\",\"Offer\",\"Offer accepted\",\"Rejected\"],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Name\",\"Opening\",\"Source\",\"Referred by\",\"CV\",\"Offer\",\"Offer approval\",\"Start date\"]},{\"name\":\"Interviews\",\"one\":\"interview\",\"many\":\"interviews\",\"sees\":\"own\",\"add\":null,\"edit\":true,\"delete\":false,\"steps\":[],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Candidate\",\"Interviewer\",\"When\",\"Score\",\"Notes\"]}],\"rules\":[\"An offer within the band waits on the hiring manager to send it.\",\"Once Wade approves an offer, it waits on the hiring manager to send it.\",\"On the day of an interview, if it has no score yet, it waits on the interviewer for their scorecard.\"]}}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"purpose\":\"Where you track the candidates you are interviewing and the interviews you run for Fernwood Labs.\",\"steps\":[{\"title\":\"Add a candidate\",\"text\":\"Use Add candidate on the Candidates sheet to record someone who has applied. You see only the candidates you add.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Candidates\",\"step\":null}},{\"title\":\"Record your interview scores\",\"text\":\"Open the Interviews sheet and fill in the score and notes for each interview you ran. You see only your own interviews.\",\"does\":{\"kind\":\"edit\",\"sheet\":\"Interviews\",\"step\":null}}],\"waits\":[\"On the day of an interview, if it has no score yet, it waits on the interviewer for their scorecard.\",\"An offer within the band waits on the hiring manager to send it.\",\"Once Wade approves an offer, it waits on the hiring manager to send it.\"],\"cannot\":[\"You can't move candidates on to the next step.\",\"You can't delete candidates or interviews.\",\"You can't see roles or candidates that aren't your own.\"]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 491,
+      "tokensOut": 338,
+      "cacheRead": 1620,
+      "cacheWrite": 0
+    },
+    "ms": 3053
+  }
+}

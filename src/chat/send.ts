@@ -16,6 +16,8 @@ import { openFile } from "./files.ts";
 import type { ImportJob } from "./import.ts";
 import { addFoundChoices, importChecked, type ImportIntoJob } from "./import-into.ts";
 import type { ChatJob } from "./work.ts";
+import { MAX_NOTE_CHARS } from "../kernel/update-notes.ts";
+import { TOO_LONG } from "./update-note.ts";
 
 type Tx = postgres.TransactionSql;
 
@@ -27,7 +29,8 @@ async function isAdmin(tx: Tx, w: Who): Promise<boolean> {
 // fileIds: files the person attached to this message (chat/files.ts). Each is opened here, which also checks they may.
 // into: an app to import the attached CSV into (5i's Import a spreadsheet), for a new chat; intoSheet: which of its
 // sheets, from the app's ⋯ menu (N2), when it isn't the first one the person can add to.
-export async function send(tx: Tx, w: Who, chatId: string | null, text: string, fileIds: string[], into?: string, intoSheet?: string): Promise<{ chatId: string; replyId: string | null }> {
+// update: a new chat that is an update from a note (H1, update-note.ts), for anyone.
+export async function send(tx: Tx, w: Who, chatId: string | null, text: string, fileIds: string[], into?: string, intoSheet?: string, opts: { update?: boolean } = {}): Promise<{ chatId: string; replyId: string | null }> {
   if (!text.trim() && !fileIds.length) throw new KernelError("Type a message first.");
   const files = [];
   for (const id of fileIds.slice(0, 5)) {
@@ -36,15 +39,21 @@ export async function send(tx: Tx, w: Who, chatId: string | null, text: string, 
   }
   const parts: Part[] = files.map((f) => ({ kind: "file", uploadId: f.uploadId, name: f.name, detail: f.detail }));
   const admin = await isAdmin(tx, w);
-  const chat = chatId ?? (await startChat(tx, w, admin ? "capability" : "task", { text: text.trim(), parts })).chatId;
+  const chat = chatId ?? (await startChat(tx, w, opts.update ? "update" : admin ? "capability" : "task", { text: text.trim(), parts })).chatId;
   if (chatId) await addMessage(tx, w, chat, { from: "person", text: text.trim(), parts });
   const kind = (await readChat(tx, w, chat)).chat.kind;
+  if (kind === "update" && text.length > MAX_NOTE_CHARS) throw new KernelError(TOO_LONG);
   // A task chat (someone's own work): Bike doesn't answer one yet; the day runs by point and click.
   if (kind === "task") return { chatId: chat, replyId: null };
   const replyId = await addMessage(tx, w, chat, { from: "bike", text: "", status: "working" });
   const job: ChatJob = { company: w.company, person: w.person, chatId: chat, replyId, ...(w.now ? { now: w.now.toISOString() } : {}) };
   const queue = (jobKind: string, payload: object) => enqueue(tx, w.company, w.person, jobKind, payload, { message: replyId, ...(w.now ? { at: w.now } : {}) });
 
+  // ── An update from a note, or an answer to Bike's questions about it: the note read (again) (H1). ──
+  if (kind === "update") {
+    await queue("update-note", job);
+    return { chatId: chat, replyId };
+  }
   // ── A reply in a report chat changes the report (11e): the report part's "report" job (src/chat/report.ts). ──
   if (kind === "report") {
     await queue("report", { chatId: chat, replyId, text: text.trim(), again: null });

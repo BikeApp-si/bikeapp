@@ -6,6 +6,7 @@
 import { datedOf, type Sheet } from "../appfile/file.ts";
 import { addToDate } from "../expr/evaluate.ts";
 import { formatDate } from "../lib/format.ts";
+import { callFormats } from "./settings.ts";
 import { q } from "../tables/ddl.ts";
 import { nameOf, type Call, type Data } from "./call.ts";
 import { KernelError } from "./company.ts";
@@ -72,7 +73,7 @@ export async function checkFrom(call: Call, app: LoadedApp, sheet: Sheet, data: 
   const [match, keyArgs] = sameKey(sheet, key, args.length + 1);
   const [twin] = await call.tx.unsafe(`select 1 from ${tableOf(call.setup, app, sheet)} where ${q(d.from)} = $1${notSelf}${match} limit 1`, [...args, ...keyArgs] as never[]);
   if (!twin) return;
-  const when = formatDate(from);
+  const when = formatDate(from, await callFormats(call));
   throw new KernelError(d.key && key !== null ? `${await nameOf(call, app, sheet, d.key, key)} already has a ${words(sheet).one} from ${when}.` : `There is already a ${words(sheet).one} from ${when}.`);
 }
 

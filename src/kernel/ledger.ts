@@ -4,7 +4,8 @@
 // refuses an entry that would take an account below it, whoever or whatever adds it. Messages as Bike 1 words them.
 import { isBalanceOf, walk } from "../appfile/expr.ts";
 import { ledgerOf, type Column, type Sheet } from "../appfile/file.ts";
-import { formatMoney, formatNumber } from "../lib/format.ts";
+import { formatMoney, formatNumber, type Formats } from "../lib/format.ts";
+import { callFormats } from "./settings.ts";
 import { isStored } from "../tables/compile.ts";
 import { q } from "../tables/ddl.ts";
 import { nameOf, type Call, type Data } from "./call.ts";
@@ -32,10 +33,10 @@ async function lockAccount(call: Call, app: LoadedApp, sheet: Sheet, account: st
   await call.tx.unsafe(`select pg_advisory_xact_lock(hashtext($1))`, [`ledger:${call.setup.schema}:${app.id}:${sheet.id}:${account}`]);
 }
 
-function amountText(column: Column | undefined, v: number) {
-  if (column?.type === "money") return formatMoney(v);
-  if (column?.type === "days") return `${formatNumber(v)} ${Math.abs(v) === 1 ? "day" : "days"}`;
-  return formatNumber(v);
+function amountText(column: Column | undefined, v: number, f: Formats) {
+  if (column?.type === "money") return formatMoney(v, f);
+  if (column?.type === "days") return `${formatNumber(v, f)} ${Math.abs(v) === 1 ? "day" : "days"}`;
+  return formatNumber(v, f);
 }
 
 // Before a new entry is written: its account locked, the balance after it worked out, and refused if that goes below
@@ -51,8 +52,9 @@ export async function post(call: Call, app: LoadedApp, sheet: Sheet, data: Data)
   const after = before + amount;
   if (l.min !== undefined && amount < 0 && after < l.min) {
     const col = sheet.columns.find((c) => c.id === l.amount);
-    const [name, has, takes] = [await nameOf(call, app, sheet, l.account, account), amountText(col, before), amountText(col, -amount)];
-    throw new KernelError(l.min === 0 ? `${name} has ${has}, so ${takes} can't be taken.` : `${name} has ${has} and can't go below ${amountText(col, l.min)}, so ${takes} can't be taken.`);
+    const f = await callFormats(call);
+    const [name, has, takes] = [await nameOf(call, app, sheet, l.account, account), amountText(col, before, f), amountText(col, -amount, f)];
+    throw new KernelError(l.min === 0 ? `${name} has ${has}, so ${takes} can't be taken.` : `${name} has ${has} and can't go below ${amountText(col, l.min, f)}, so ${takes} can't be taken.`);
   }
   return { ...data, [l.balance]: after };
 }
