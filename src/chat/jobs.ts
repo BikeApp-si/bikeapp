@@ -3,6 +3,7 @@
 import type postgres from "postgres";
 import { register } from "../jobs/run.ts";
 import { runBuild, type BuildJob } from "./build.ts";
+import { runLinks, type LinkJob } from "./build-links.ts";
 import { runBuildRead, type BuildReadJob } from "./build-read.ts";
 import { runCreate, type CreateJob } from "./create.ts";
 import { handBuildsTo, handReportsTo, runDesign, type DesignJob } from "./design.ts";
@@ -20,6 +21,8 @@ export function registerChatJobs(sql: postgres.Sql): void {
   // Several apps from documents (4a–4d): the plan, then Build all and its one question.
   register<BuildReadJob>("build-read", (p) => runBuildRead(sql, p));
   register<BuildJob>("build", (p) => runBuild(sql, p));
+  // Link the rows, for a build made before links came in (Dec 10).
+  register<LinkJob>("build-link", (p) => runLinks(sql, p));
   handBuildsTo(runBuildRead);
   // An update from a note, read into its preview (H1).
   register<ChatJob>("update-note", (p) => runUpdateNote(sql, p));

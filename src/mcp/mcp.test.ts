@@ -191,6 +191,16 @@ describe("the tools, as the agent's person", () => {
     expect(json((await call("get_row", { row_id: rowId, raw: true })).text).values).toMatchObject({ "Value a year": 45500, Start: "2026-11-01" });
   });
 
+  it("writes money in the company's currency, not dollars (Dec 10: rupees read as $0)", async () => {
+    await sql.unsafe(`update ${S}.company set currency = 'INR', number_grouping = 'indian'`);
+    try {
+      expect(json((await call("get_row", { row_id: rowId })).text).values["Value a year"]).toBe("₹45,500");
+      expect(json((await call("list_rows", { app: "Customer contracts" })).text).rows[0].values["Value a year"]).toMatch(/^₹/);
+    } finally {
+      await sql.unsafe(`update ${S}.company set currency = null, number_grouping = null`);
+    }
+  });
+
   it("gives the first answer again for a retry with the same request id, and writes nothing", async () => {
     const add = { app: "Customer contracts", values: { Customer: "Kova", "Value a year": 1000 }, request_id: "kova-1" };
     const first = await call("add_row", add);

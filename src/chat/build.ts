@@ -33,6 +33,7 @@ import { checkImport, foundChoices, type ImportCheck, type Mapping } from "../ke
 import { capabilityId } from "../kernel/plans/names.ts";
 import { checkPlan, type PlanInput } from "../kernel/plans/plan.ts";
 import { checkTeamFile } from "../setup/team-file.ts";
+import { linkBuilt } from "./build-links.ts";
 import { readFiles, type BuildDraft } from "./build-read.ts";
 import { designProblems, writeRules } from "./design.ts";
 import { peopleOf } from "./import.ts";
@@ -188,6 +189,13 @@ export async function runBuild(sql: postgres.Sql, job: BuildJob): Promise<void> 
       await save({ ...state, built: [...state.built, built.b], pending: null, outcomes: [...state.outcomes, ...(ready.added ?? []), ...(answered ? [answered.outcome] : []), ...out.leftOut], lastChangeSet: built.changeSet });
       await show(INTRO_PARTS(draft, state, totals));
     }
+
+    // The rows linked to each other from the files' own ids (a deal's account and contact), once every app is made.
+    const linked = await linkBuilt(k, state.built, tables, job.chatId).catch((e: unknown) => {
+      if (!(e instanceof KernelError)) console.error(e);
+      return [{ item: "Links", why: `Bike couldn't link the rows from your files${e instanceof KernelError ? `: ${e.message}` : ""}. Say Link the rows to try again.` }];
+    });
+    if (linked.length) await save({ ...state, outcomes: [...state.outcomes, ...linked] });
 
     // Done (4d): the holidays the policies list are kept, text a document tried to direct Bike with is recorded, and
     // the plan is marked built.
