@@ -2,10 +2,10 @@
 // sections, the footer, and the parts inner pages are made of, in the look chosen on Dec 8 (the F home page,
 // marketing/bike-home-g/index.html): a black fold with the logo's red-to-blue glows at the top of each page, white
 // bands with dark text under it, Bike's blue, and a black horizon with the footer at the foot.
-// Every page, the home page too, has the same header (the site's map as menus) and footer (every page by group).
+// Every page, the home page too, has the same header (a few plain links) and footer (every page by group).
 import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
-import { NAV } from "./nav.ts";
+import { NAV, TOP } from "./nav.ts";
 import { MEASURED } from "./measured.ts";
 import { THEME_CSS } from "./theme-css.ts";
 import { LOGO_PATH } from "./logo-path.ts";
@@ -28,7 +28,7 @@ export const SKY = "#8FD0FF";
 // The closing line beside Start free, on every page: the sign-up page's own line.
 export const START_LINE = "Set up in a few minutes. No credit card needed.";
 
-// The site's rules the inline styles can't carry: the fonts, links, the mono face, the header's menus, and the F
+// The site's rules the inline styles can't carry: the fonts, links, the mono face, the header, and the F
 // page's own classes (theme-css.ts).
 const CSS = `@font-face{font-family:Geist;src:url(/site/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:'Geist Mono';src:url(/site/GeistMono-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
@@ -41,11 +41,6 @@ input::placeholder{color:${DIM}}
 .fold,.horizon,.agents{color:#FFFFFF}
 .site-head{position:fixed;left:0;right:0;top:0;z-index:30;border-bottom:1px solid rgba(255,255,255,.1);background:rgba(5,7,13,.92);-webkit-backdrop-filter:saturate(160%) blur(14px);backdrop-filter:saturate(160%) blur(14px)}
 .site-head a{color:rgba(255,255,255,.9)}
-.nav-group{position:relative}
-.nav-menu{display:none;position:absolute;left:-16px;top:100%;z-index:20;padding-top:12px}
-.nav-group:hover .nav-menu,.nav-group:focus-within .nav-menu{display:block}
-.nav-menu-in{min-width:300px;padding:10px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:#0B1020;box-shadow:0 24px 60px rgba(0,0,0,.5)}
-.nav-menu a{display:block;padding:8px 10px;border-radius:8px}.nav-menu a:hover{background:rgba(255,255,255,.06)}
 .nav-phone{display:none}
 .nav-phone summary{list-style:none;cursor:pointer}.nav-phone summary::-webkit-details-marker{display:none}
 @media (max-width:1020px){.nav-wide{display:none!important}.nav-phone{display:block}}
@@ -112,17 +107,9 @@ export function Logo({ size }: { size: number; defs?: boolean }) {
   );
 }
 
-// The header, over the top of the page's black fold: the logo, the site's map as menus (nav.ts) that open on hover
-// or focus, Videos, Open source, Pricing and Contact as plain links (Contact last), Log in and Start free; on a phone
-// one Menu that opens to every page.
+// The header, over the top of the page's black fold: the logo, a few plain links to the most important pages
+// (nav.ts TOP), GitHub, Log in and Start free; on a phone one Menu with the same links. Every page is in the footer.
 export function SiteHeader(_: { home: boolean }) {
-  const plain: [string, string][] = [
-    ["Videos", "/videos"],
-    ["Open source", "/open-source"],
-    ["Pricing", "/pricing"],
-    ["Contact", "/contact"],
-  ];
-  const menus = NAV.filter((g) => g.label !== "Company");
   return (
     <header class="site-head">
       <div style="max-width:1200px;margin:0 auto;padding:16px 24px;display:flex;align-items:center;gap:28px">
@@ -130,29 +117,9 @@ export function SiteHeader(_: { home: boolean }) {
           <Logo size={32} />
           Bike
         </a>
-        <nav aria-label="Main" class="nav-wide" style="display:flex;gap:24px;align-items:center;font-size:15px;font-weight:450;flex:1;justify-content:center">
-          {menus.map((g) => (
-            <div class="nav-group">
-              <a href={g.href} style="display:inline-flex;align-items:center;gap:4px">
-                {g.label}
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="m6 9 6 6 6-6"></path>
-                </svg>
-              </a>
-              <div class="nav-menu">
-                <div class="nav-menu-in" style={g.links.length > 7 ? "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:640px" : ""}>
-                  {g.links.map((l) => (
-                    <a href={l.href}>
-                      <span style="display:block;color:#FFFFFF;font-size:15px">{l.label}</span>
-                      {l.text ? <span style="display:block;margin-top:2px;color:#8A94A6;font-size:13.5px">{l.text}</span> : null}
-                    </a>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ))}
-          {plain.map(([label, href]) => (
-            <a href={href}>{label}</a>
+        <nav aria-label="Main" class="nav-wide" style="display:flex;gap:28px;align-items:center;font-size:15px;font-weight:450;flex:1;justify-content:center">
+          {TOP.map((l) => (
+            <a href={l.href}>{l.label}</a>
           ))}
         </nav>
         <div class="nav-wide" style="display:flex;gap:12px;align-items:center">
@@ -166,20 +133,14 @@ export function SiteHeader(_: { home: boolean }) {
         </div>
         <details class="nav-phone" style="margin-left:auto">
           <summary style="padding:8px 14px;border:1px solid rgba(255,255,255,.25);border-radius:8px;color:#FFFFFF;font-size:15px;font-weight:500">Menu</summary>
-          <nav aria-label="Menu" style={`position:absolute;left:0;right:0;top:100%;z-index:20;max-height:80vh;overflow-y:auto;padding:16px 24px 24px;border-bottom:1px solid rgba(255,255,255,.12);background:${GROUND}`}>
-            {NAV.map((g) => (
-              <div style="margin-bottom:18px">
-                <div style="font-size:14px;font-weight:600;color:#FFFFFF">{g.label}</div>
-                <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px">
-                  {g.links.map((l) => (
-                    <a href={l.href}>{l.label}</a>
-                  ))}
-                </div>
-              </div>
+          <nav aria-label="Menu" style={`position:absolute;left:0;right:0;top:100%;z-index:20;padding:12px 24px 24px;border-bottom:1px solid rgba(255,255,255,.12);background:${GROUND}`}>
+            {TOP.map((l) => (
+              <a href={l.href} style="display:block;padding:10px 0;font-size:17px;border-bottom:1px solid rgba(255,255,255,.08)">
+                {l.label}
+              </a>
             ))}
-            <div style="display:flex;gap:16px;align-items:center;font-size:15px">
+            <div style="display:flex;gap:16px;align-items:center;margin-top:18px;font-size:15px">
               <GitHubBadge />
-              <a href="/videos">Videos</a>
               <a href="/login" style="color:#FFFFFF">
                 Log in
               </a>
@@ -195,28 +156,39 @@ export function SiteHeader(_: { home: boolean }) {
 }
 
 const footerColumn = (title: string, links: [string, string][]) => (
-  <div style="display:flex;flex-direction:column;gap:10px">
-    <div style="color:#FFFFFF;font-weight:600">{title}</div>
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <div style="color:#FFFFFF;font-weight:600;font-size:16px;margin-bottom:4px">{title}</div>
     {links.map(([label, href]) => (
-      <a href={href} style="color:#7C8AA5">
+      <a href={href} style="color:#8A97B0">
         {label}
       </a>
     ))}
   </div>
 );
 
-// The footer, on black: every page of the site's map by group, then the small line.
+// The footer, on black and large: the logo with Start free, then every page of the site's map by group (nav.ts), so
+// the header can stay short; then the small line.
 export function SiteFooter(_: { home: boolean }) {
   return (
-    <footer class="site-foot" style={`background:${GROUND};color:#7C8AA5`}>
-      <div style="max-width:1200px;margin:0 auto;padding:56px 24px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:32px;font-size:14px">
+    <footer class="site-foot" style={`background:${GROUND};color:#8A97B0;border-top:1px solid rgba(255,255,255,.08)`}>
+      <div style="max-width:1200px;margin:0 auto;padding:72px 24px 0;display:flex;flex-wrap:wrap;gap:24px 48px;align-items:center;justify-content:space-between">
         <div>
-          <div style="display:flex;align-items:center;gap:10px;color:#FFFFFF;font-weight:600;font-size:18px">
-            <Logo size={26} />
+          <div style="display:flex;align-items:center;gap:12px;color:#FFFFFF;font-weight:600;font-size:26px">
+            <Logo size={36} />
             Bike
           </div>
-          <p style="margin:12px 0 0;line-height:1.6">The ERP built for AI to run, and for you to control.</p>
+          <p style="margin:14px 0 0;font-size:17px;line-height:1.6">The ERP built for AI to run, and for you to control.</p>
         </div>
+        <div style="display:flex;gap:12px;align-items:center">
+          <a href="/signup" style={`background:${BLUE};color:#FFFFFF;font-size:15px;font-weight:500;padding:12px 20px;border-radius:8px`}>
+            Start free
+          </a>
+          <a href="/contact" style="color:#FFFFFF;font-size:15px;font-weight:500;padding:11px 19px;border-radius:8px;border:1px solid rgba(255,255,255,.2)">
+            Contact us
+          </a>
+        </div>
+      </div>
+      <nav aria-label="Every page" style="max-width:1200px;margin:0 auto;padding:56px 24px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:40px 32px;font-size:15px">
         {NAV.map((g) => footerColumn(g.label, g.links.map((l): [string, string] => [l.label === "Overview" ? `${g.label} overview` : l.label, l.href])))}
         {footerColumn("Build with", [
           ["Bike on GitHub", "https://github.com/BikeApp-si/bikeapp"],
@@ -224,8 +196,8 @@ export function SiteFooter(_: { home: boolean }) {
           ["Log in", "/login"],
           ["Start free", "/signup"],
         ])}
-      </div>
-      <div style="max-width:1200px;margin:48px auto 0;padding:24px;border-top:1px solid rgba(255,255,255,.1);font-size:14px">© 2026 Bike · bikeapp.si</div>
+      </nav>
+      <div style="max-width:1200px;margin:56px auto 0;padding:24px;border-top:1px solid rgba(255,255,255,.1);font-size:14px">© 2026 Bike · bikeapp.si</div>
     </footer>
   );
 }

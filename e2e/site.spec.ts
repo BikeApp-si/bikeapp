@@ -4,8 +4,8 @@ import { ROOT, host } from "./helpers.ts";
 // bikeapp.si's pages: Why Bike, How it works and Features, reached from every page's menu and
 // footer, each with its heading and its images loaded through the host routing. Not on a company's address.
 //
-// The header's "Main" menu has Product, Solutions and Resources, each opening its pages on hover, then Videos, Open
-// source, Pricing and Contact; every page, the home page too, has the same footer with every page by group (nav.ts).
+// The header's "Main" menu is a few plain links, no menus (nav.ts TOP); every page, the home page too, has the same large
+// footer with every page by group (nav.ts), so a page not in the header is reached from the footer.
 
 const PAGES = [
   { path: "/why-bike", group: "Resources", menu: "Why Bike", h1: "One system for how your company works", shot: "why-bike" },
@@ -25,12 +25,10 @@ async function imagesLoaded(page: Page) {
   }
 }
 
-// A page in the header's menu: straight there, or by hovering its group to open the group's pages (each
-// group's link reads its label, then a line on the page).
+// A page in the header's few links, or else in the footer's "Every page", by its group.
 async function fromMenu(page: Page, menu: string, group?: string) {
-  const main = page.getByRole("navigation", { name: "Main" });
-  if (group) await main.getByRole("link", { name: group, exact: true }).hover();
-  await main.getByRole("link", { name: group ? new RegExp(`^${menu} `) : menu, exact: !group }).click();
+  const where = group ? page.getByRole("navigation", { name: "Every page" }) : page.getByRole("navigation", { name: "Main" });
+  await where.getByRole("link", { name: menu, exact: true }).click();
 }
 
 for (const p of PAGES) {
@@ -53,7 +51,8 @@ test("every site page has the menu and footer, and the footer reaches every page
     const footer = page.getByRole("contentinfo");
     for (const label of LABELS) await expect(footer.getByRole("link", { name: label, exact: true }).first(), `${from} footer: ${label}`).toBeVisible();
     const main = page.getByRole("navigation", { name: "Main" });
-    for (const label of ["Product", "Solutions", "Resources", "Pricing", "Contact"]) await expect(main.getByRole("link", { name: label, exact: true })).toBeVisible();
+    await expect(main.getByRole("link")).toHaveText(["Product", "Solutions", "Videos", "Docs", "Blog", "Pricing", "Contact"]);
+    await expect(page.locator(".nav-menu")).toHaveCount(0);
   }
   // The header's Product opens the product overview.
   await page.goto(ROOT);
@@ -244,16 +243,37 @@ test("the open Bike: GitHub in the header and footer, the first fold's pill, Pri
   await expect(page.getByText(`git clone --branch v2.0.0 ${REPO}.git`)).toBeVisible();
 });
 
-// On a phone the header's links fold into Menu: every group's pages, Videos, GitHub and Log in.
-test("on a phone, Menu shows the site's pages and Log in, and takes you there", async ({ page }) => {
+// On a phone the header's links fold into Menu: the same few links, GitHub, Log in and Start free.
+test("on a phone, Menu shows the header's links and Log in, and takes you there", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${ROOT}/`);
   await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
   const menu = page.getByRole("navigation", { name: "Menu", exact: true });
   await expect(menu).toBeHidden();
   await page.getByText("Menu", { exact: true }).click();
-  for (const name of ["Why Bike", "App sets", "How it works", "Every feature", "Docs", "Minimum AI", "Pricing", "Contact", "Videos", "Log in"]) await expect(menu.getByRole("link", { name, exact: true }).first(), name).toBeVisible();
-  await menu.getByRole("link", { name: "Every feature", exact: true }).click();
-  await expect(page).toHaveURL(/\/features$/);
+  for (const name of ["Product", "Solutions", "Videos", "Docs", "Blog", "Pricing", "Contact", "Log in", "Start free"]) await expect(menu.getByRole("link", { name, exact: true }).first(), name).toBeVisible();
+  await menu.getByRole("link", { name: "Videos", exact: true }).click();
+  await expect(page).toHaveURL(/\/videos$/);
   await expect(page.getByRole("navigation", { name: "Menu", exact: true })).toBeHidden();
+});
+
+test("Videos: every video in the list plays, with its poster and captions, at 1440 and on a phone", async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width > 800 ? 900 : 844 });
+    await page.goto(`${ROOT}/videos`);
+    const picks = page.getByRole("complementary", { name: "Videos" }).getByRole("link");
+    const count = await picks.count();
+    expect(count).toBe(7);
+    for (let i = 0; i < count; i++) {
+      await picks.nth(i).click();
+      const video = page.locator(".v-panel:not([hidden]) video");
+      await expect(video).toBeVisible();
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => { v.preload = "metadata"; v.load(); return new Promise<number>((r) => { v.onloadedmetadata = () => r(v.duration); setTimeout(() => r(0), 5000); }); })).toBeGreaterThan(20);
+      const poster = await video.getAttribute("poster");
+      expect((await page.request.get(`${ROOT}${poster}`)).ok()).toBe(true);
+      const vtt = await video.locator("track").getAttribute("src");
+      expect(await (await page.request.get(`${ROOT}${vtt}`)).text()).toMatch(/^WEBVTT/);
+    }
+    await page.screenshot({ path: shot(`videos-${width}.png`), fullPage: true });
+  }
 });
