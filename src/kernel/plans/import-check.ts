@@ -1,6 +1,7 @@
 import type { Column, Sheet } from "../../appfile/file.ts";
 import { renderExpr } from "../../expr/render.ts";
 import { formatDate, formatMoney, MONTHS as NAMED, type Formats } from "../../lib/format.ts";
+import { checkValue } from "../values.ts";
 import { byName, norm } from "./names.ts";
 
 // An uploaded file read into a sheet (5g). The AI only says which file column goes to which sheet column (and
@@ -12,6 +13,7 @@ export type NewRow = { values: Record<string, unknown> };
 
 // Columns a file's text can't fill.
 const UNFILLABLE = new Set(["computed", "link", "file"]);
+const KIND_WORDS: Partial<Record<Column["type"], string>> = { email: "an email address", phone: "a phone number", url: "a web address" };
 
 export type Mapping = { from: string; to: string; format: string | null; values: { file: string; means: string }[] };
 
@@ -143,6 +145,18 @@ export function checkImport(sheet: Sheet, table: string[][], mapping: Mapping[],
         return { value: v };
     }
   }
+  // A cell read, then checked as the kernel will check it when the rows are made (a phone, an email, a web address, a
+  // number's limits), so a value the kernel would refuse is listed here instead of stopping the import.
+  function readChecked(c: Column, m: Mapping, raw: string): { value: unknown } | { issue: string } {
+    const got = read(c, m, raw);
+    // People, choices and steps are found by name above; the rest are checked for what the kernel takes.
+    if (!("value" in got) || c.type === "person" || c.type === "choice" || c.type === "step") return got;
+    const checked = checkValue(c, got.value, sheet);
+    if (checked.ok) return { value: checked.value };
+    const v = raw.trim();
+    const kind = KIND_WORDS[c.type];
+    return { issue: kind ? `${m.from} “${v}” isn't ${kind}` : checked.error.replace(/\.$/, "") };
+  }
 
   const rows: NewRow[] = [];
   const gaps: ImportCheck["gaps"] = [];
@@ -154,7 +168,7 @@ export function checkImport(sheet: Sheet, table: string[][], mapping: Mapping[],
     for (const { m, target, at } of used) {
       const raw = (line[at] ?? "").trim();
       if (!raw) continue;
-      const got = read(target, m, raw);
+      const got = readChecked(target, m, raw);
       if ("value" in got) {
         values[target.id] = got.value;
         continue;

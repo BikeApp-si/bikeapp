@@ -367,6 +367,8 @@ function homeText(m: Message, link: string, plans: Record<string, PlanView> = {}
     else if (p.kind === "note") out.push(`${p.title}: ${p.text}`);
     else if (p.kind === "plan") out.push(planText(plans[p.planId]));
   }
+  // A build that stopped says so, with the apps made so far kept; a plan that failed says Bike couldn't plan.
+  if (m.status === "failed" && m.parts.some((p) => p.kind === "status")) return [...out, `The build stopped there. The apps made before it are kept; after the admin's yes, approve with this chat_id builds the rest. ${link}`].join("\n\n");
   if (m.status === "failed") return [...out, `Bike couldn't plan from that. ${link}`].join("\n\n");
   const buttons = m.parts.flatMap((p) => (p.kind === "buttons" ? p.buttons : []));
   // The build's one question (4c): its answers, said in Bike, or here with approve and choice.
@@ -543,7 +545,7 @@ async function yesTo(s: Session, w: { company: string; person: string; now: Date
     const view = await chatView(tx, w, chatId);
     const last = view.messages.filter((m) => m.from === "bike").at(-1);
     // A build that stopped before it finished goes on from where it was.
-    if (last?.stale && chat.kind === "build" && last.parts.some((p) => p.kind === "status")) {
+    if ((last?.stale || last?.status === "failed") && chat.kind === "build" && last.parts.some((p) => p.kind === "status")) {
       await startBuild(tx, w, chatId, "Build the rest");
       return "Build the rest";
     }
