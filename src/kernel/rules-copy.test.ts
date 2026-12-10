@@ -8,6 +8,7 @@ import { connect } from "../db.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { installApp, setupCompany } from "./company.ts";
 import { write, type Ctx } from "./write.ts";
+import { asPerson, listRows } from "./reads.ts";
 
 const sql = connect(process.env.FREEWHEEL_TEST_DATABASE_URL!);
 const C = "t-rules-copy";
@@ -32,11 +33,15 @@ const file: CapabilityFile = {
         { id: "found_email", name: "Found email", type: "email" },
         { id: "found_phone", name: "Found phone", type: "phone" },
         { id: "found_linkedin", name: "Found LinkedIn", type: "url" },
+        { id: "kind", name: "Kind", type: "choice", options: [{ id: "job_post", name: "Job post" }, { id: "site_visit", name: "Site visit" }] },
         { id: "status", name: "Status", type: "step" },
       ],
       steps: [{ id: "new", name: "New", start: true }, { id: "found", name: "Found" }, { id: "done", name: "Done", end: "final", button: "Done" }],
     },
-    { id: "deals", name: "Deals", kind: "list", titleColumn: "name", columns: [{ id: "name", name: "Deal", type: "text", required: true }, { id: "stage", name: "Stage", type: "step" }], steps: [{ id: "lead", name: "Lead", start: true }, { id: "target", name: "Target" }, { id: "won", name: "Won", end: "final", button: "Won" }] },
+    { id: "deals", name: "Deals", kind: "list", titleColumn: "name", columns: [{ id: "name", name: "Deal", type: "text", required: true }, { id: "source", name: "Source", type: "text" }, { id: "company", name: "Company", type: "link", link: { sheet: "companies" } }, { id: "stage", name: "Stage", type: "step" }], steps: [{ id: "lead", name: "Lead", start: true }, { id: "target", name: "Target" }, { id: "won", name: "Won", end: "final", button: "Won" }] },
+    { id: "companies", name: "Companies", kind: "list", titleColumn: "name", columns: [{ id: "name", name: "Company", type: "text", required: true }] },
+    { id: "goals", name: "Goals", kind: "list", titleColumn: "name", columns: [{ id: "name", name: "Goal", type: "text", required: true }, { id: "deadline", name: "Deadline", type: "date" }, { id: "days_left", name: "Days left", type: "computed", result: "days", expr: { op: "days_until", args: [{ col: "deadline" }] } }] },
+    { id: "weeks", name: "Weeks", kind: "list", titleColumn: "name", columns: [{ id: "name", name: "Week", type: "text", required: true }, { id: "goal", name: "Goal", type: "link", link: { sheet: "goals" } }, { id: "days_left", name: "Days left", type: "computed", result: "days", expr: { col: "days_left", via: "goal" } }] },
   ],
   roles: [{ id: "all", name: "Everyone", members: { kind: "people", people: [ADA] }, can: ["see", "add", "edit", "delete", "move_steps", "customize"], scope: "all" }],
   rules: [
@@ -44,7 +49,7 @@ const file: CapabilityFile = {
       trigger: { kind: "enters_step", sheet: "fixes", step: "found" },
       actions: [{ kind: "update_row_in", target: { sheet: "people" }, via: "person", map: { email: { col: "found_email" }, phone: { col: "found_phone" }, linkedin: { col: "found_linkedin" }, note: null } }],
     }),
-    rule("start_deal", { trigger: { kind: "enters_step", sheet: "fixes", step: "done" }, actions: [{ kind: "create_row_in", target: { sheet: "deals" }, map: { name: { col: "summary" }, stage: "target" } }] }),
+    rule("start_deal", { trigger: { kind: "enters_step", sheet: "fixes", step: "done" }, actions: [{ kind: "create_row_in", target: { sheet: "companies" }, map: { name: { col: "summary" } } }, { kind: "create_row_in", target: { sheet: "deals" }, map: { name: { col: "summary" }, source: { col: "kind" }, stage: "target" } }] }),
   ],
   later: [],
 } as unknown as CapabilityFile;
@@ -68,10 +73,23 @@ describe("rules that copy values into another row", () => {
   });
 
   it("a rule that starts a row at a step starts it there, and the move that set it off goes through", async () => {
-    const f = await write(sql, as, [{ kind: "add", app: "leads", sheet: "fixes", values: { summary: "Signal Co" } }]);
+    const f = await write(sql, as, [{ kind: "add", app: "leads", sheet: "fixes", values: { summary: "Signal Co", kind: "job_post" } }]);
     await write(sql, as, [{ kind: "move", app: "leads", sheet: "fixes", row: f.rows[0]!, step: "found" }]);
     await write(sql, as, [{ kind: "move", app: "leads", sheet: "fixes", row: f.rows[0]!, step: "done" }]);
     expect((await row("fixes", f.rows[0]!)).status).toBe("done");
-    expect(await sql.unsafe(`select name, stage from ${S}.leads__deals`)).toEqual([{ name: "Signal Co", stage: "target" }]);
+    // A choice copied into a text question is written as its name.
+    expect(await sql.unsafe(`select name, source, stage from ${S}.leads__deals`)).toEqual([{ name: "Signal Co", source: "Job post", stage: "target" }]);
+    // "Start a company, then a deal for that company": the deal links to the company the rule just started.
+    const [co] = await sql.unsafe(`select __id from ${S}.leads__companies where name = 'Signal Co'`);
+    expect((await sql.unsafe(`select company from ${S}.leads__deals`))[0]!.company).toBe(co!.__id);
+  });
+});
+
+describe("a column read through a link from one worked out when read", () => {
+  it("a week's Days left reads its goal's, which uses today (Dec 10: it was empty)", async () => {
+    const g = await write(sql, as, [{ kind: "add", app: "leads", sheet: "goals", values: { name: "Q1", deadline: "2027-02-16" } }]);
+    await write(sql, as, [{ kind: "add", app: "leads", sheet: "weeks", values: { name: "Week of Dec 7", goal: g.rows[0]! } }]);
+    const weeks = await asPerson(sql, C, ADA, new Date("2026-12-10T06:00:00Z"), (call) => listRows(call, "leads", "weeks"));
+    expect(weeks[0]!.data.days_left).toBe(68);
   });
 });

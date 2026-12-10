@@ -27,7 +27,8 @@ export async function envFor(call: Call, app: LoadedApp, sheet: Sheet, rowId: st
         const c = sheet.columns.find((col) => col.id === n.via);
         const t = c && linkTarget(call, app, c);
         const v = data[n.via];
-        linked.set(n.via, t && typeof v === "string" ? ((await tryLoad(call, t.app, t.sheet, v))?.data ?? null) : null);
+        const row = t && typeof v === "string" ? ((await tryLoad(call, t.app, t.sheet, v))?.data ?? null) : null;
+        linked.set(n.via, row && t ? await linkedInFull(call, t.app, t.sheet, v as string, row) : row);
       }
     }
   }
@@ -45,6 +46,21 @@ export async function envFor(call: Call, app: LoadedApp, sheet: Sheet, rowId: st
 
 export async function evaluateOn(call: Call, app: LoadedApp, sheet: Sheet, rowId: string | null, data: Data, e: Expr): Promise<unknown> {
   return evaluate(e, await envFor(call, app, sheet, rowId, data, [e]));
+}
+
+// A linked row as read, with its columns worked out when read (Dec 10: a week's Days left read through its goal's, which
+// uses today, was empty). Links lead on to other rows only so far: a link back is read as stored.
+const depth = new WeakMap<Call, number>();
+async function linkedInFull(call: Call, app: LoadedApp, sheet: Sheet, rowId: string, data: Data): Promise<Data> {
+  const when = workedOut(sheet);
+  const d = depth.get(call) ?? 0;
+  if (d >= 2 || !sheet.columns.some((c) => c.type === "computed" && c.expr && when.get(c.id) !== "stored")) return data;
+  depth.set(call, d + 1);
+  try {
+    return await withOtherRows(call, app, sheet, rowId, data);
+  } finally {
+    depth.set(call, d);
+  }
 }
 
 // A row as read, in full: stored values, the computed columns that use today, and those that read other rows.
