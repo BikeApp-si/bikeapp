@@ -96,4 +96,15 @@ describe("plan_apps", () => {
     const [e] = await sql.unsafe<{ agent: string; details: unknown }[]>(`select agent, details from ${S}.events where event = 'agent.approved'`);
     expect(e).toEqual({ agent: "Claude Code", details: { said: "Build all" } });
   });
+  it("(last, as it leaves the chat working) reads a plan being built at once, with each app's progress, not waiting for the build (Dec 10: the read timed out)", async () => {
+    const status = { kind: "status", head: "Capability", rows: [{ label: "People", state: "done", count: "—" }, { label: "Sales pipeline", state: "done", count: "2,082" }, { label: "Hiring", state: "doing" }, { label: "Content", state: "next" }] };
+    await sql.unsafe(`insert into ${S}.messages (chat, from_, text, parts, status, at) values ($1, 'bike', '', $2, 'working', now())`, [chatId, sql.json([status] as never)]);
+    const started = Date.now();
+    const text = (await call({ writeup: "", chat_id: chatId })).content[0]!.text;
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(text).toContain("- Sales pipeline: made (2,082 rows)");
+    expect(text).toContain("- Hiring: being made now");
+    expect(text).toContain("- Content: to come");
+    expect(text).toContain("Bike is still working on this.");
+  });
 });

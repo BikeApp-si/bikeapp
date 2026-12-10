@@ -138,7 +138,7 @@ async function importGaps(call: Call, id: string): Promise<string[]> {
   return gaps.map((g) => g.until_column);
 }
 
-async function change(call: Call, app: LoadedApp, sheet: Sheet, id: string, before: Stored, values: Record<string, unknown>, allowStep = false) {
+async function change(call: Call, app: LoadedApp, sheet: Sheet, id: string, before: Stored, values: Record<string, unknown>, allowStep = false, history = false) {
   if (ledgerOf(sheet) || datedOf(sheet)) {
     await must(call, app, sheet, "see", before.data, before.parent);
     refuseChange(sheet);
@@ -156,7 +156,7 @@ async function change(call: Call, app: LoadedApp, sheet: Sheet, id: string, befo
   await checkFrom(call, app, sheet, checked.data, id);
   // The row must still be theirs after the change.
   await must(call, app, sheet, "edit", checked.data, before.parent, undefined, true);
-  await save(call, app, sheet, id, before, checked.data, "change", true);
+  await save(call, app, sheet, id, before, checked.data, "change", true, history);
 }
 
 // As Bike 1 moves a row: forward to the next step, back one, or to an exit from anywhere (allowedMoves), with the
@@ -194,7 +194,7 @@ async function move(call: Call, app: LoadedApp, sheet: Sheet, id: string, before
 }
 
 // own: the person's own change of this row, which the database checks as theirs too (not a link emptied by a delete).
-async function save(call: Call, app: LoadedApp, sheet: Sheet, id: string, before: Stored, data: Record<string, unknown>, op: "change" | "move", own = false) {
+async function save(call: Call, app: LoadedApp, sheet: Sheet, id: string, before: Stored, data: Record<string, unknown>, op: "change" | "move", own = false, history = false) {
   const cleared = Object.fromEntries(sheet.columns.filter((c) => c.id in before.data && !(c.id in data)).map((c) => [c.id, null]));
   const put = () => update(call, app, sheet, id, { ...toColumns(sheet, { ...cleared, ...data }), __version: app.version, __updated_at: (call.ctx.now ?? new Date()).toISOString() });
   await (own ? asThePerson(call, put) : put());
@@ -205,7 +205,7 @@ async function save(call: Call, app: LoadedApp, sheet: Sheet, id: string, before
   await checkLimits(call, app, sheet, id, after);
   call.changes.push({ app: app.key, sheet: sheet.id, row: id, op, before: before.data, after, ...(call.asRule ? { byRule: true } : {}) });
   await recountTotals(call, app, sheet, { data: before.data, parent: before.parent }, { data: after, parent: before.parent });
-  if (call.restoring) return;
+  if (call.restoring || history) return;
   await endWaits(call, sheet, id, before.data, after);
   const col = stepColumn(sheet);
   const changed = sheet.columns.filter((c) => c.type !== "computed" && JSON.stringify(before.data[c.id] ?? null) !== JSON.stringify(after[c.id] ?? null)).map((c) => c.id);
@@ -331,6 +331,20 @@ export async function importIn(tx: postgres.TransactionSql, ctx: Ctx, app: strin
     const changeSet = await record(call, null);
     return { changeSet, rows, changes: call.changes, added: rows.length - updated, updated };
   }
+}
+
+// Links a build's rows to each other after they came in (links from an export's ids): each row's empty link questions
+// filled, checked and recorded as one change set, starting no rules, as the rows themselves came in (history).
+export async function linkIn(tx: postgres.TransactionSql, ctx: Ctx, updates: { app: string; sheet: string; row: string; values: Record<string, unknown> }[]): Promise<{ changeSet: string; rows: number }> {
+  const call: Call = { tx, setup: await loadSetup(tx, ctx.company, ctx.today), ctx: { ...ctx, way: "import" }, changes: [], roles: new Map(), deleting: new Set(), going: new Set(), ...notRunning() };
+  for (const u of updates) {
+    const a = appOf(call.setup, u.app);
+    const sheet = sheetOf(a, u.sheet);
+    const before = await load(call, a, sheet, u.row, true);
+    const empty = Object.fromEntries(Object.entries(u.values).filter(([c]) => isEmptyValue(before.data[c])));
+    if (Object.keys(empty).length) await change(call, a, sheet, u.row, before, empty, true, true);
+  }
+  return { changeSet: await record(call, null), rows: updates.length };
 }
 
 // A ledger's entry reversed: an equal and opposite entry pointing back to it, once. Whoever may add an entry may
