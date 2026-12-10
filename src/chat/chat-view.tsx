@@ -358,7 +358,14 @@ export function ChatMessages({ view }: { view: ChatView & { reports?: Record<str
             <div class="flex max-w-full flex-col gap-3 text-base">
               {m.text ? <div class="whitespace-pre-wrap">{bold(m.text)}</div> : null}
               <Parts parts={m.parts} view={view} messageId={m.id} />
-              {m.stale ? <div class="text-[14.5px] text-muted">This stopped before it finished. Send your message again to try again.</div> : null}
+              {m.stale && view.kind === "build" && m.parts.some((p) => p.kind === "status") ? (
+                <>
+                  <div class="text-[14.5px] text-muted">This stopped before it finished. The apps made so far are kept.</div>
+                  <Parts parts={[{ kind: "buttons", buttons: [{ action: "build", label: "Build the rest", primary: true }] }]} view={view} messageId={m.id} />
+                </>
+              ) : m.stale ? (
+                <div class="text-[14.5px] text-muted">This stopped before it finished. Send your message again to try again.</div>
+              ) : null}
             </div>
           )}
         </>

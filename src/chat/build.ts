@@ -22,6 +22,8 @@ import { ontologyInput } from "../kernel/ontology.ts";
 import { writeOntology, writtenOf } from "../kernel/ontology-write.ts";
 import { importPeople } from "../kernel/people.ts";
 import { applyPlan } from "../kernel/plans/apply.ts";
+import { schemaFor } from "../tables/apply.ts";
+import { q } from "../tables/ddl.ts";
 import type { ReadTable, ReadText } from "../kernel/plans/build.ts";
 import { applyAnswer, bestSheet, buildingParts, checkQuestion, collapsedLead, doneParts, editorsOf, importTargets, pagesOf, stepsLabel, type Built } from "../kernel/plans/build-run.ts";
 import { waitOnGaps } from "../kernel/plans/build-waits.ts";
@@ -78,10 +80,15 @@ const queueBuild = (tx: Tx, w: Who, chatId: string, replyId: string, planId: str
   });
 
 // Build all (4b): the click is the admin's message; the plan's reply shrinks to its first line.
+// A build that stopped before it finished (its worker stopped, or it failed) goes on from where it was: People and each
+// app are kept as they were made, one change set each, so Build the rest starts at the first app not yet made.
 export async function startBuild(tx: Tx, w: Who, chatId: string, label: string) {
   const { plan, draft } = await buildPlanOf(tx, w, chatId);
-  if (draft.build) throw new KernelError("This plan is already being built.");
-  const state: BuildState = { people: null, built: [], pending: null, outcomes: [], lastChangeSet: null };
+  if (draft.build) {
+    const [active] = await tx.unsafe(`select 1 from ${q(schemaFor(w.company))}.jobs where kind = 'build' and payload->>'planId' = $1 and status in ('queued', 'running')`, [plan.id]);
+    if (active || (draft.build.pending?.question && draft.build.pending.answer === null)) throw new KernelError("This plan is already being built.");
+  }
+  const state: BuildState = draft.build ?? { people: null, built: [], pending: null, outcomes: [], lastChangeSet: null };
   await updateWaitingPlan(tx, w, plan.id, { ...draft, build: state });
   await shrink(tx, w, chatId, plan.messageId, collapsedLead(draft.plan.lead));
   await addMessage(tx, w, chatId, { from: "person", text: label });
