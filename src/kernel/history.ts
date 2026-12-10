@@ -2,7 +2,7 @@
 // who may see the row. Each change is a sentence written from that change set's own before and after of this row;
 // what a rule did is said as "A rule" with the rule's own words to admins, and only its changes of this row to others.
 import type { Sheet } from "../appfile/file.ts";
-import { formatDate, formatDay, formatMoney, dayIn, US, type Formats } from "../lib/format.ts";
+import { displayValue, formatDate, formatDay, formatMoney, dayIn, US, type Formats } from "../lib/format.ts";
 import { appsFor, findRow } from "./reads.ts";
 import type { Call } from "./call.ts";
 
@@ -15,7 +15,7 @@ function shown(sheet: Sheet, columnId: string, v: unknown, names: (col: string, 
   if (v === null || v === undefined || v === "") return "—";
   const c = sheet.columns.find((x) => x.id === columnId);
   if (c?.type === "money" && typeof v === "number") return formatMoney(v, fmt);
-  if ((c?.type === "date" || c?.type === "datetime") && typeof v === "string") return formatDate(v.slice(0, 10), fmt);
+  if ((c?.type === "date" || c?.type === "datetime") && typeof v === "string") return c.type === "datetime" ? displayValue(c, v, {}, fmt) : formatDate(v.slice(0, 10), fmt);
   if (c?.type === "choice") return c.options?.find((o) => o.id === v)?.name ?? String(v);
   if (c?.type === "person" || c?.type === "link") return names(columnId, String(v));
   if (c?.type === "days" && typeof v === "number") return `${v} ${v === 1 ? "day" : "days"}`;

@@ -72,7 +72,7 @@ describe("settings", () => {
       website: "neem.in", street: "12 MG Road", city: "Bengaluru", addressRegion: "KA", country: "IN",
       currency: "INR", numberGrouping: "indian", dateStyle: "dmy", fiscalYearStart: 4,
     });
-    expect(await companyFormats(sql, COMPANY)).toEqual({ currency: "INR", grouping: "indian", dates: "dmy", yearStart: 4 });
+    expect(await companyFormats(sql, COMPANY)).toMatchObject({ currency: "INR", grouping: "indian", dates: "dmy", yearStart: 4 });
     expect((await lastEvent("settings.updated"))?.details).toMatchObject({
       currency: { from: "USD", to: "INR" },
       numbers: { from: "1,234,567", to: "12,34,567" },

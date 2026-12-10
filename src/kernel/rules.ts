@@ -5,6 +5,7 @@ import { evaluate } from "../expr/evaluate.ts";
 import { enqueue } from "../jobs/queue.ts";
 import { q } from "../tables/ddl.ts";
 import { titleOf, tryLoad, type Call, type Data } from "./call.ts";
+import { isEmptyValue } from "./values.ts";
 import { envFor, withOtherRows } from "./env.ts";
 import { asRun, rulesOn } from "./rule-set.ts";
 import { sheetOf, type LoadedApp } from "./setup.ts";
@@ -120,7 +121,12 @@ async function act(call: Call, app: LoadedApp, sheet: Sheet, rule: Rule, a: Acti
       // A step in the field map is a move along the flow; the rest is an edit.
       const step = stepColumn(targetSheet);
       const { [step?.id ?? ""]: to, ...rest } = values;
-      const edits = Object.fromEntries(Object.entries(rest).filter(([col, v]) => JSON.stringify(linked.data[col] ?? null) !== JSON.stringify(v ?? null)));
+      // A value the rule reads from a row that is empty there never blanks one the linked row has (Dec 10: finding a
+      // LinkedIn wiped a person's email and phone); a rule that says "empty" in so many words still clears it.
+      const saysEmpty = (e: unknown) => e === null || e === "";
+      const edits = Object.fromEntries(
+        Object.entries(rest).filter(([col, v]) => JSON.stringify(linked.data[col] ?? null) !== JSON.stringify(v ?? null) && !(isEmptyValue(v) && !saysEmpty(a.map[col]))),
+      );
       const moves = !!step && typeof to === "string" && linked.data[step.id] !== to;
       if (!Object.keys(edits).length && !moves) return null;
       if (Object.keys(edits).length) await writers.change(call, target, targetSheet, targetId as string, edits);

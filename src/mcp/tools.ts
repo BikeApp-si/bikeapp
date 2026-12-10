@@ -8,7 +8,10 @@ import type { Sheet } from "../appfile/file.ts";
 import { agentCheckImport, agentImport, agentWrite, heldFor, type Agent, type Answer } from "../kernel/agents.ts";
 import { canAtAll, titleOf, type Call } from "../kernel/call.ts";
 import { KernelError } from "../kernel/company.ts";
-import { appsFor, findRow, listRows, movesFor, rowsOf, type Row } from "../kernel/reads.ts";
+import { appsFor, findRow, finished, listRows, movesFor, rowsOf, type Row } from "../kernel/reads.ts";
+
+// Rows listRows read in full, so they aren't worked out twice.
+const FINISHED = new WeakSet<Row>();
 import type { LoadedApp } from "../kernel/setup.ts";
 import { itemsFor, readCall, todayOf } from "../kernel/waiting.ts";
 import type { Op } from "../kernel/write.ts";
@@ -73,7 +76,10 @@ function linkFinder(call: Call, app: LoadedApp): FindLinked {
 
 const people = (call: Call) => [...call.setup.people].map(([id, p]) => ({ id, name: p.name, email: p.email }));
 
-async function rowsOut(call: Call, app: LoadedApp, sheet: Sheet, list: Row[], raw = false) {
+async function rowsOut(call: Call, app: LoadedApp, sheet: Sheet, given: Row[], raw = false) {
+  // Rows in full: the columns worked out when read (from a linked row, or today's date) as Bike shows them (Dec 10:
+  // get_row had no Event date or Days left). list_rows' rows come finished already.
+  const list = given.every((r) => FINISHED.has(r)) ? given : await finished(call, app, sheet, given);
   const titles = new Map<string, string>();
   for (const r of list)
     for (const c of sheet.columns) {
@@ -183,6 +189,7 @@ export const TOOLS: Tool<z.ZodType>[] = [
         const a = await appNamed(call, s, args.app);
         const sh = await sheetNamed(call, a, args.sheet);
         const list = await listRows(call, a.id, sh.id, { search: args.search?.trim() || undefined, limit: args.limit ?? 50, offset: args.offset ?? 0 });
+        list.forEach((r) => FINISHED.add(r));
         return data({ app: a.file.name, sheet: sh.name, rows: await rowsOut(call, a, sh, list, args.raw) });
       }),
   }),

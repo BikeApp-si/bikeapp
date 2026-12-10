@@ -195,6 +195,13 @@ describe("the tools, as the agent's person", () => {
     expect(json((await call("get_row", { row_id: rowId, raw: true })).text).values).toMatchObject({ "Value a year": 45500, Start: "2026-11-01" });
   });
 
+  it("get_row gives the columns worked out when read, as list_rows does (Dec 10: no Event date or Days left)", async () => {
+    const one = json((await call("get_row", { row_id: rowId })).text).values;
+    const listed = json((await call("list_rows", { app: "Customer contracts" })).text).rows.find((r: { id: string }) => r.id === rowId).values;
+    expect(one).toHaveProperty("Days left");
+    expect(one["Days left"]).toBe(listed["Days left"]);
+  });
+
   it("writes money in the company's currency, not dollars (Dec 10: rupees read as $0)", async () => {
     await sql.unsafe(`update ${S}.company set currency = 'INR', number_grouping = 'indian'`);
     try {

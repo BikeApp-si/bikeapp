@@ -22,12 +22,14 @@ export type Formats = {
   grouping: "standard" | "indian"; // 1,234,567 or 12,34,567
   dates: "mdy" | "dmy"; // "Nov 14, 2026" or "14 Nov 2026"
   yearStart: number; // the financial year's first month, 1 = January
+  timeZone?: string; // the company's, for a date and time (stored as a moment in UTC); UTC when not given
 };
 export const US: Formats = { currency: "USD", grouping: "standard", dates: "mdy", yearStart: 1 };
 
 // A workspace's stored fields as Formats; empty fields take the default.
-export function formatsOf(ws: { currency?: string | null; numberGrouping?: string | null; dateStyle?: string | null; fiscalYearStart?: number | null }): Formats {
+export function formatsOf(ws: { currency?: string | null; numberGrouping?: string | null; dateStyle?: string | null; fiscalYearStart?: number | null; timeZone?: string | null }): Formats {
   return {
+    ...(ws.timeZone ? { timeZone: ws.timeZone } : {}),
     currency: ws.currency || US.currency,
     grouping: ws.numberGrouping === "indian" ? "indian" : "standard",
     dates: ws.dateStyle === "dmy" ? "dmy" : "mdy",
@@ -74,6 +76,31 @@ export function formatDay(iso: string, f: Formats = US): string {
 // The day (YYYY-MM-DD) a moment falls on in a time zone, to write with formatDay or formatDate.
 export function dayIn(at: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+}
+
+// A moment (ISO, UTC) as the day and time it is in a time zone: "2026-12-12" and "11:00" (Dec 10: an interview at 11:00
+// in India read "05:30").
+export function zoned(iso: string, timeZone = "UTC"): { day: string; time: string } {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return { day: iso.slice(0, 10), time: iso.slice(11, 16) };
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(at)
+      .map((p) => [p.type, p.value]),
+  );
+  return { day: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
+
+// A day and time as a time zone's clock shows them, as the moment it is (ISO, UTC).
+export function fromZoned(day: string, time: string, timeZone = "UTC"): string {
+  const guess = Date.parse(`${day}T${time}:00.000Z`);
+  // The zone's offset at that moment, found by reading the guess back in the zone (twice, for a change of clocks).
+  let at = guess;
+  for (let i = 0; i < 2; i++) {
+    const shown = zoned(new Date(at).toISOString(), timeZone);
+    at -= Date.parse(`${shown.day}T${shown.time}:00.000Z`) - guess;
+  }
+  return new Date(at).toISOString();
 }
 
 // "Oct 2026": a month and its year.
@@ -144,7 +171,11 @@ export function displayValue(column: ColumnLike, v: unknown, names: Names = {}, 
     case "date":
       return typeof v === "string" ? formatDate(v, f) : String(v);
     case "datetime":
-      return typeof v === "string" ? `${formatDate(v, f)}, ${v.slice(11, 16)}` : String(v);
+      if (typeof v !== "string") return String(v);
+      {
+        const z = zoned(v, f.timeZone);
+        return `${formatDate(z.day, f)}, ${z.time}`;
+      }
     case "choice":
       return column.options?.find((o) => o.id === v)?.name ?? "";
     case "step":

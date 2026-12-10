@@ -215,7 +215,8 @@ async function save(call: Call, app: LoadedApp, sheet: Sheet, id: string, before
 
 // The writes rules make, through the same steps.
 export const WRITERS: Writers = {
-  add: (call, app, sheet, values) => add(call, app, sheet, values, null),
+  // A rule that starts a row at a step (a deal "at Target") starts it there, as an import does.
+  add: (call, app, sheet, values) => add(call, app, sheet, values, null, { allowStep: true }),
   change: async (call, app, sheet, id, values) => change(call, app, sheet, id, await load(call, app, sheet, id, true), values),
   move: async (call, app, sheet, id, to) => move(call, app, sheet, id, await load(call, app, sheet, id, true), to),
 };
