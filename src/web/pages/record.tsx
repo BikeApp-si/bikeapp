@@ -9,10 +9,11 @@ import { keptInForce } from "../../kernel/dated.ts";
 import { reversedAmong } from "../../kernel/ledger.ts";
 import { rowHistory } from "../../kernel/history.ts";
 import { appsFor, findRow, listRows, type Row } from "../../kernel/reads.ts";
+import { lineTotals } from "../../kernel/query.ts";
 import { shown } from "../../kernel/values.ts";
 import type { LoadedApp } from "../../kernel/setup.ts";
 import { companyFormats } from "../../kernel/settings.ts";
-import { displayValue, formatMoney, US, type Formats } from "../../lib/format.ts";
+import { displayValue, formatMoney, type Formats } from "../../lib/format.ts";
 import { asPills, DateInput, GrowingNote, moneyAttrs, PersonPicker, Pills, type Choice } from "../record/inputs.tsx";
 import { inputText } from "../../lib/parse.ts";
 import { Icon } from "../icons.tsx";
@@ -38,7 +39,7 @@ export type RowRecord = {
   kept: string | null; // why a dated row in force has no Edit or Delete (M30)
   sections: { name: string | null; cells: ViewRow["cells"] }[];
   hints: Record<string, string>;
-  lines: { sheet: Sheet; columns: Column[]; rows: ViewRow[]; sums: Record<string, number> } | null;
+  lines: { sheet: Sheet; columns: Column[]; rows: ViewRow[]; sums: Record<string, number>; formats: Formats } | null;
   related: Related[];
   formats: Formats; // the company's own, as the table reads values
 };
@@ -103,8 +104,8 @@ export async function readRecord(call: Call, appKey: string, rowId: string): Pro
     const rows: ViewRow[] = [];
     for (const r of got) rows.push(await viewRow(call, app, lineSheet, r, ln.names, f));
     const sums: Record<string, number> = {};
-    for (const c of lineSheet.columns.filter((x) => x.type === "money")) sums[c.id] = got.reduce((s, r) => s + (typeof r.data[c.id] === "number" ? (r.data[c.id] as number) : 0), 0);
-    lines = { sheet: lineSheet, columns: tableColumns(lineSheet), rows, sums };
+    for (const c of lineTotals(sheet, lineSheet)) sums[c.id] = got.reduce((s, r) => s + (typeof r.data[c.id] === "number" ? (r.data[c.id] as number) : 0), 0);
+    lines = { sheet: lineSheet, columns: tableColumns(lineSheet), rows, sums, formats: f };
   }
   return {
     app,
@@ -202,7 +203,7 @@ function QuestionRow({ cell, hint, base, state, rowId }: { cell: ViewRow["cells"
   );
 }
 
-export function FieldEditor({ cell, choices, base, state, rowId, typed, problem }: { cell: ViewRow["cells"][number]; choices: { id: string; name: string }[] | null; base: string; state: string; rowId: string; typed?: string; problem?: string }) {
+export function FieldEditor({ cell, choices, base, state, rowId, typed, problem, f }: { cell: ViewRow["cells"][number]; choices: { id: string; name: string }[] | null; base: string; state: string; rowId: string; typed?: string; problem?: string; f: Formats }) {
   const c = cell.column;
   const save = { "hx-post": `${base}/field?${state}&row=${rowId}&col=${c.id}`, "hx-target": "#panel", "hx-swap": "outerHTML" };
   const input = "h-8 min-w-0 flex-1 rounded-[6px] border border-primary bg-white px-2 text-[15px] outline-none shadow-[0_0_0_3px_#DCEEFF]";
@@ -221,7 +222,7 @@ export function FieldEditor({ cell, choices, base, state, rowId, typed, problem 
             ))}
           </select>
         ) : (
-          <input name={`v.${c.id}`} aria-label={c.name} autofocus autocomplete="off" value={typed ?? inputText(c.type, cell.value, US)} class={input} {...save} hx-trigger="keydown[key=='Enter']" />
+          <input name={`v.${c.id}`} aria-label={c.name} autofocus autocomplete="off" value={typed ?? inputText(c.type, cell.value, f)} class={input} {...save} hx-trigger="keydown[key=='Enter']" />
         )}
       </div>
       {problem ? (
@@ -255,7 +256,7 @@ function Lines({ lines }: { lines: NonNullable<RowRecord["lines"]> }) {
           ))}
           <tr class="text-muted">
             {lines.columns.map((c, i) => (
-              <td class={cn(numeric(c) && "text-right")}>{i === 0 ? `${lines.rows.length} ${lines.rows.length === 1 ? (lines.sheet.row?.one ?? "line") : (lines.sheet.row?.many ?? "lines")}` : c.id in lines.sums ? formatMoney(lines.sums[c.id]!, US) : ""}</td>
+              <td class={cn(numeric(c) && "text-right")}>{i === 0 ? `${lines.rows.length} ${lines.rows.length === 1 ? (lines.sheet.row?.one ?? "line") : (lines.sheet.row?.many ?? "lines")}` : c.id in lines.sums ? formatMoney(lines.sums[c.id]!, lines.formats) : ""}</td>
             ))}
           </tr>
         </tbody>
@@ -407,7 +408,7 @@ export function RecordPanel({ rec, base, state, edit, problem, typed }: { rec: R
       <div class="flex h-20 shrink-0 flex-col justify-center gap-1.5 border-b border-line px-5">
         <div class="flex h-7 items-center gap-3">
           <h2 class="m-0 min-w-0 flex-1 truncate text-[20px] font-semibold">{rec.row.title || "—"}</h2>
-          <RowTag sheet={rec.sheet} row={rec.row} f={US} large />
+          <RowTag sheet={rec.sheet} row={rec.row} f={rec.formats} large />
           {rec.row.step ? <StepMenu steps={rec.sheet.steps ?? []} at={rec.row.step} moves={rec.row.moves} title={rec.row.title} action={(step) => `${base}/move?${q}&step=${step}&panel=1`} target="#panel" large /> : null}
         </div>
         {!edit ? <MoveButtons steps={rec.sheet.steps ?? []} moves={rec.row.moves} at={rec.row.step} base={base} rowId={rec.row.id} state={state} /> : null}

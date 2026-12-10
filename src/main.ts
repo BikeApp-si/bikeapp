@@ -12,6 +12,7 @@ import { instanceUrl, singleMode } from "./web/host.ts";
 import { registerAiSteps } from "./ai-step/run.ts";
 // F16 · reply reader
 import { replyReaderFor } from "./ai/reply-reader.ts";
+import { emailInReaderFor } from "./ai-step/read-email-in.ts";
 // F16 · company rules and the Ontology
 import { registerCompanyRules } from "./chat/company-rules.ts";
 import { registerChatJobs } from "./chat/jobs.ts";
@@ -57,6 +58,8 @@ export async function start(extra: Pick<Parameters<typeof createApp>[0] & object
     ...(live ? { live } : {}),
     // F16 · reply reader: email replies read by the AI (NO_READER without a database).
     ...(sql ? { reader: replyReaderFor(sql) } : {}),
+    // H2 · email in: an email to an app's address read into a proposed row by the AI.
+    ...(sql ? { emailReader: emailInReaderFor(sql) } : {}),
     ...extra,
     // On a company's own server (BIKE_MODE=single), INSTANCE_URL's address; there are no subdomains.
     rootHost: singleMode() ? new URL(instanceUrl()).host : (process.env.ROOT_HOST ?? `localhost:${port}`),

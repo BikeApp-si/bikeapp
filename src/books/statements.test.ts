@@ -105,6 +105,13 @@ describe("GST figures", () => {
     expect(Object.fromEntries(r.boxes.map((b) => [b.id, b.amount]))).toEqual({ "3.1a_cgst": 2025_00, "3.1a_sgst": 2025_00, "3.1a_igst": 1800_00, "4a5_cgst": 6300_00, "4a5_sgst": 6300_00, "4a5_igst": 0 });
   });
 
+  it("gives the tax payable once input tax credit is set off: April's IGST is paid from CGST credit, nothing is left to pay", async () => {
+    const r = await as("rita", (tx, w) => taxReturn(tx, w, APRIL));
+    expect(r.paid!.used.cgst).toEqual({ cgst: 2025_00, igst: 1800_00 });
+    expect(r.paid!.cash).toEqual({ igst: 0, cgst: 0, sgst: 0 });
+    expect(r.paid!.carried).toEqual({ igst: 0, cgst: 2475_00, sgst: 4275_00 });
+  });
+
   it("gives GSTR-1's B2B invoices, B2C by place and rate, credit notes and the HSN summary", async () => {
     const r = await as("rita", (tx, w) => salesDetail(tx, w, APRIL));
     expect(r.b2b).toEqual([expect.objectContaining({ taxNumber: "29ABCDE1234F1ZW", number: "INV/26-27/0001", value: 29500_00, place: "29", rate: 1800, taxable: 25000_00, cgst: 2250_00, sgst: 2250_00 })]);
@@ -168,5 +175,13 @@ describe("a statement's tables", () => {
     );
     const gst = await as("rita", (tx, w) => statementTables(tx, w, "tax", APRIL));
     expect(gst.map((t) => t.title)).toEqual(["GSTR-3B", "GSTR-1 · B2B invoices", "GSTR-1 · B2C", "GSTR-1 · Credit notes to registered customers", "GSTR-1 · HSN or SAC summary"]);
+    // The tax payable after set-off, under each tax less its own credit (Dec 10).
+    expect(toCsv([gst[0]!], "INR").split("\n").slice(4)).toEqual([
+      "\"Output tax less input tax credit, before set-off\",,-4275.00,-4275.00,1800.00",
+      "CGST credit used,,2025.00,0.00,1800.00",
+      "SGST credit used,,0.00,2025.00,0.00",
+      "Tax payable after set-off,,0.00,0.00,0.00",
+      "Input tax credit carried forward,,2475.00,4275.00,0.00",
+    ]);
   });
 });

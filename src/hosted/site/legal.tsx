@@ -14,7 +14,7 @@ const PRIVACY: LegalSection[] = [
   {
     heading: "How we use it",
     paragraphs: [
-      "Only to run Bike for your company: to show it to the people allowed to see it, run your rules, and send sign-in codes and the emails your rules ask for. We don’t sell it, we don’t show ads, and we use no tracking or third-party analytics. Bike counts visits to bikeapp.si’s pages itself, without cookies, and keeps only each day’s totals. Bike’s only cookies are the ones sign-in needs, to keep you signed in.",
+      "Only to run Bike for your company: to show it to the people allowed to see it, run your rules, and send sign-in codes and the emails your rules ask for. We don’t sell it, we don’t show ads, and we use no tracking or third-party analytics. Bike counts visits to bikeapp.si’s pages itself, without cookies, and keeps only each day’s totals. Bike’s cookies are the ones sign-in needs, to keep you signed in, and one more on bikeapp.si: when a link brings you there, it remembers for 30 days the one word the link names (such as where it was shared) or the name of the site you came from, and nothing else. If you then create a company, that word or site is kept with it, so we know how people find Bike.",
     ],
   },
   {
@@ -90,7 +90,7 @@ export const legalRoutes: RouteDef[] = [
     path: "/privacy",
     access: "root",
     handle: (c) =>
-      c.html(<LegalPage title="Privacy" updated="December 8, 2026" intro="Bike is in a pilot with a few companies. This page says, in plain words, what we keep about your company and its people, why, and where." sections={PRIVACY} />),
+      c.html(<LegalPage title="Privacy" updated="December 10, 2026" intro="Bike is in a pilot with a few companies. This page says, in plain words, what we keep about your company and its people, why, and where." sections={PRIVACY} />),
   },
   {
     method: "get",

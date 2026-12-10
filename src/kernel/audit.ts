@@ -114,7 +114,8 @@ async function entriesOf(call: Call, limit: number): Promise<AuditEntry[]> {
   const appBy = (ref: string | null) => (ref ? [...call.setup.apps, ...deleted].find((a) => a.id === ref || a.key === ref) : undefined);
   const appName = (ref: string | null) => (ref ? (appBy(ref)?.file.name ?? ref) : null);
   // A change set and an event keep the agent's name (the write's ctx.agent); an id is read as its name.
-  const via = (agent: string | null) => (agent ? { via: `via ${agents.get(agent) ?? agent}` } : {});
+  // A change from an update note (update-notes.ts) or an email (replies, email in) says so.
+  const via = (agent: string | null, way?: string) => (agent ? { via: `via ${agents.get(agent) ?? agent}` } : way === "note" ? { via: "via an update note" } : way === "email" ? { via: "by email" } : {});
 
   type Placed = AuditEntry & { order: [number, number] }; // time, then the record's own order
   const out: Placed[] = [];
@@ -146,7 +147,7 @@ async function entriesOf(call: Call, limit: number): Promise<AuditEntry[]> {
         app: app.file.name,
         appId: app.id,
         event: imported,
-        details: { ...details, ...via(set.agent) },
+        details: { ...details, ...via(set.agent, rule ? undefined : set.way) },
         text: "",
         changeSet: rule ? null : set.id,
         undone: set.undone,

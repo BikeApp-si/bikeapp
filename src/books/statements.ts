@@ -16,6 +16,7 @@ import { isDay, yearLabel, yearOf, yearSpan } from "./dates.ts";
 import { postGenerated, type LineInput } from "./journals.ts";
 import { convert } from "./money.ts";
 import type { Pack } from "./packs/format.ts";
+import { setOff, setOffRule } from "./setoff.ts";
 import { booksSetup } from "./setup.ts";
 
 export type Span = { from: string; to: string };
@@ -126,7 +127,9 @@ const zero = (tags: string[]): Parts => Object.fromEntries(tags.map((t) => [t, 0
 const plus = (a: Parts, b: Parts, sign = 1): Parts => Object.fromEntries(Object.keys(a).map((k) => [k, a[k]! + sign * (b[k] ?? 0)]));
 
 // The tax return's figures for a span (India: GSTR-3B): the tax on sales and on purchases, each part summed from the
-// posted lines tagged with it, what's left to pay, and each of the pack's return boxes. A credit or debit note's
+// posted lines tagged with it, each part's tax less its own credit (net, before any set-off), the tax to pay once the
+// credit is set off as the pack's rule says (paid, books/setoff.ts; India's GSTR-3B table 6.1), and each of the
+// pack's return boxes. A credit or debit note's
 // lines go the other way, so it counts against. taxable: what was sold, less credit notes.
 export async function taxReturn(tx: Tx, w: Who, span: Span) {
   await mustRead(tx, w);
@@ -148,7 +151,10 @@ export async function taxReturn(tx: Tx, w: Who, span: Span) {
   const left = Object.fromEntries(tags.map((t) => [t, outward[t]! - itc[t]!]));
   const ret = b.packed.returns[0];
   const boxes = (ret?.boxes ?? []).map((x) => ({ id: x.id, label: x.label, side: x.side, amount: x.tags.reduce((n, t) => n + (x.side === "sale" ? 1 : -1) * (net.get(t) ?? 0), 0) || 0 }));
-  return { span, name: ret?.name ?? `${b.packed.tax.name} return`, outward, itc, net: left, boxes };
+  const sales = Object.fromEntries(tags.map((t) => [t, outward[t]!]));
+  // Only where one tax's credit may pay another's (India); elsewhere each tax less its own credit is what's left.
+  const paid = b.packed.tax.pattern === "credit" && b.packed.tax.setOff ? setOff(setOffRule(b.packed), sales, itc) : null;
+  return { span, name: ret?.name ?? `${b.packed.tax.name} return`, outward, itc, net: left, paid, boxes };
 }
 
 type Doc = {

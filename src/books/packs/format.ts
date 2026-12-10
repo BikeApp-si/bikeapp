@@ -76,6 +76,10 @@ export const Pack = z.object({
     itemCode: z.object({ name: z.string(), check: z.string() }).nullable().default(null), // HSN or SAC
     // Lines the law asks for on every invoice, printed under its totals (India: "Tax payable on reverse charge: No").
     invoiceLines: z.array(z.string()).default([]),
+    // How input tax credit pays the tax on sales, by part's tag, where one part's credit may pay another's (India's
+    // IGST, CGST and SGST). uses: each part's credit pays these parts' tax, its own first; first: the parts whose
+    // credit is used up before any other's. Left out, each part's credit pays only its own tax (books/setoff.ts).
+    setOff: z.object({ first: z.array(z.string()).default([]), uses: z.record(z.string(), z.array(z.string()).min(1)) }).nullable().default(null),
   }),
   withholding: z
     .object({

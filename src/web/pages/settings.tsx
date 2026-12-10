@@ -15,7 +15,7 @@ import { timeZoneChoices } from "../../lib/timezones.ts";
 import { schemaFor } from "../../tables/apply.ts";
 import { q } from "../../tables/ddl.ts";
 import { Icon, SystemIcon } from "../icons.tsx";
-import { cn, PrimaryButton, Shell, TopBar } from "../kit.tsx";
+import { Button, cn, PrimaryButton, Shell, TopBar } from "../kit.tsx";
 import { company, person, type Ctx, type Deps, type RouteDef } from "../routes.ts";
 import { PersonChip } from "../table/grid.tsx";
 import { shellFor } from "./frame.tsx";
@@ -160,7 +160,12 @@ function CopyRow({ label, text }: { label: string; text: string }) {
   return (
     <div class={cn(ROW, "flex-col items-stretch gap-2")}>
       <span class="text-base font-medium">{label}</span>
-      <code class="rounded-[6px] bg-fill px-3 py-2 font-mono text-[13.5px] break-all text-ink select-all">{text}</code>
+      <div x-data="{ copied: false }" class="flex items-start gap-2">
+        <code class="min-w-0 flex-1 rounded-[6px] bg-fill px-3 py-2 font-mono text-[13.5px] break-all text-ink select-all">{text}</code>
+        <Button {...{ "@click": `navigator.clipboard.writeText(${JSON.stringify(text)}); copied = true` }}>
+          <span x-text="copied ? 'Copied' : 'Copy'">Copy</span>
+        </Button>
+      </div>
     </div>
   );
 }

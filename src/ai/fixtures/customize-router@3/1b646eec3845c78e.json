@@ -1,0 +1,16 @@
+{
+  "message": "The chat so far:\nAdmin: How can I add a company sheet? Tell me the steps.\n\nLatest message:\nAdd a Companies sheet with just a name and a website. No owner.",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"way\":\"change\"}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 62,
+      "tokensOut": 10,
+      "cacheRead": 0,
+      "cacheWrite": 630
+    },
+    "ms": 3293
+  }
+}

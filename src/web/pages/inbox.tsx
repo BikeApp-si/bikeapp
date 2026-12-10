@@ -12,6 +12,8 @@ import { Icon, SystemIcon } from "../icons.tsx";
 import { cn, Segmented, Shell, TopBar } from "../kit.tsx";
 import { company, person, type RouteDef } from "../routes.ts";
 import { shellFor } from "./frame.tsx";
+import { EmailedItems } from "./email-in.tsx";
+import { emailProposalsFor } from "../../kernel/email-in.ts";
 
 const TABS = { todo: "To do", waiting: "Waiting on others", updates: "Updates" } as const;
 type Tab = keyof typeof TABS;
@@ -81,12 +83,12 @@ export const inboxRoutes: RouteDef[] = [
       const colours = new Map(shell.apps.map((a) => [a.id, a]));
       const apps = await asPerson(d.sql, co.address, me.id, d.now(), (call) => appsFor(call));
       const looks = new Map<string, Look>(apps.map((a) => [a.id, { key: a.key, name: a.file.name, icon: <Icon name={a.file.icon} size={16} color={colours.get(a.key)?.color} /> }]));
-      const [todos, waits, updates, drafts, held] = await Promise.all([toDo(d.sql, who), waitingOnOthers(d.sql, who), updatesFor(d.sql, who), inBooks(d.sql, who, draftsToPost), heldFor(d.sql, co.address, me.id)]);
+      const [todos, waits, updates, drafts, held, emailed] = await Promise.all([toDo(d.sql, who), waitingOnOthers(d.sql, who), updatesFor(d.sql, who), inBooks(d.sql, who, draftsToPost), heldFor(d.sql, co.address, me.id), emailProposalsFor(d.sql, who)]);
       if (tab === "updates") await markUpdatesSeen(d.sql, who);
       const today = dayIn(d.now(), co.timeZone);
       const fresh = updates.filter((u) => u.isNew).length;
       const count = (n: number, label?: string) => (n ? <span class={label ? "font-normal text-primary" : "font-normal text-muted"}>{label ? `${n} ${label}` : n}</span> : null);
-      const counts: Record<Tab, Child> = { todo: count(todos.length + drafts.length + held.length), waiting: count(waits.length), updates: count(fresh, "new") };
+      const counts: Record<Tab, Child> = { todo: count(todos.length + drafts.length + held.length + emailed.length), waiting: count(waits.length), updates: count(fresh, "new") };
       let body: Child;
       if (tab === "todo") {
         const groups = apps.map((a) => [a.id, todos.filter((t) => t.app === a.id)] as const).filter(([, list]) => list.length);
@@ -116,8 +118,9 @@ export const inboxRoutes: RouteDef[] = [
           </section>
         ) : null;
         const agents = held.length ? <AgentChanges held={held} /> : null;
-        body = groups.length || accounts || agents ? (
-          [agents, ...groups.map(([id, list]) => (
+        const byEmail = emailed.length ? <EmailedItems items={emailed} /> : null;
+        body = groups.length || accounts || agents || byEmail ? (
+          [agents, byEmail, ...groups.map(([id, list]) => (
             <section aria-label={looks.get(id)?.name} class="flex flex-col gap-2">
               <h2 class="m-0 mt-2.5 flex items-center gap-2 px-1 text-[12.5px] font-medium text-muted">
                 <span class="inline-flex">{looks.get(id)?.icon}</span>

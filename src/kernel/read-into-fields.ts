@@ -29,20 +29,21 @@ export function peopleKeys(people: { id: string; name: string; email: string }[]
   return { byKey, names: new Map(people.map((p) => [p.id, p.name])) };
 }
 
-export async function formReading(sql: postgres.Sql, ctx: { company: string; person: string; now?: Date }, appRef: string, sheetId: string) {
+// needFile: a dropped document goes in the form's file question; an email's sheet (email-in.ts) may have none.
+export async function formReading(sql: postgres.Sql, ctx: { company: string; person: string; now?: Date }, appRef: string, sheetId: string, opts: { needFile?: boolean } = {}) {
   return asPerson(sql, ctx.company, ctx.person, ctx.now ?? new Date(), async (call) => {
     const app = call.setup.apps.find((a) => a.id === appRef || a.key === appRef);
     const sheet = app?.file.sheets.find((s) => s.id === sheetId);
     if (!app || !sheet || !(await canAtAll(call, app, sheet, "add"))) throw new KernelError("You can't add rows here.");
     const fileColumn = sheet.columns.find((c) => c.type === "file");
-    if (!fileColumn) throw new KernelError("This form takes no document.");
+    if (!fileColumn && opts.needFile !== false) throw new KernelError("This form takes no document.");
     const people = [...call.setup.people].map(([id, p]) => ({ id, name: p.name, email: p.email }));
     return {
       app: app.id,
       capability: app.file.name,
       sheet,
       rowName: sheet.row?.one ?? "row",
-      fileColumn: fileColumn.id,
+      fileColumn: fileColumn?.id ?? null,
       columns: sheet.columns.filter((c) => FILLABLE.has(c.type)).map((c) => ({ name: c.name, type: c.type, ...(c.options ? { choices: c.options.map((o) => o.name) } : {}) })),
       people: people.map((p) => p.name).sort(),
       keys: peopleKeys(people),

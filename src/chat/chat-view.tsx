@@ -175,6 +175,65 @@ function ImportCard({ file, lead }: { file: NonNullable<PlanView["import"]>; lea
   );
 }
 
+// H1 · Update from a note: the changes grouped by app, each with a tick while the preview is the chat's latest and
+// not yet applied, whose row it is when it isn't the person's own; then what Bike couldn't place, and its questions.
+function UpdatesCard({ part, chatId, messageId, live }: { part: Extract<Part, { kind: "updates" }>; chatId: string; messageId: string; live: boolean }) {
+  const open = live && !part.applied && part.lines.length > 0;
+  const apps = [...new Set(part.lines.map((l) => l.app))];
+  const n = part.lines.length;
+  return (
+    <div class="flex flex-col gap-3">
+      {n ? (
+        <form method="post" action="/home/chat/update" class="flex flex-col gap-3" x-data={`{ n: ${n} }`}>
+          <input type="hidden" name="chat" value={chatId} />
+          <input type="hidden" name="message" value={messageId} />
+          <div class="rounded-[10px] border border-line bg-white text-[14.5px]">
+            {apps.map((app) => (
+              <div class="border-b border-line last:border-b-0">
+                <div class="px-3 py-2 font-medium">{app}</div>
+                {part.lines.map((l, i) =>
+                  l.app === app ? (
+                    <label class={cn("flex items-start gap-2.5 border-t border-line px-3 py-2", open && "cursor-pointer hover:bg-page")}>
+                      {open ? <input type="checkbox" name="keep" value={String(i)} checked class="mt-1" {...{ "@change": "n += $el.checked ? 1 : -1" }} /> : null}
+                      <span class="flex-1">
+                        <b class="font-semibold">{l.title}</b> · {l.text}
+                      </span>
+                      {l.owner ? <span class="text-muted">{l.owner}’s</span> : null}
+                    </label>
+                  ) : null,
+                )}
+              </div>
+            ))}
+          </div>
+          {open ? (
+            <button type="submit" class={cn(PRIMARY, "self-start")} {...{ ":disabled": "!n", "x-text": "'Apply ' + n + (n === 1 ? ' change' : ' changes')" }}>
+              Apply {plural(n, "change", "changes")}
+            </button>
+          ) : null}
+        </form>
+      ) : null}
+      {part.couldNot.length ? (
+        <div class="text-[14.5px]">
+          <div class="font-medium">Couldn’t place</div>
+          {part.couldNot.map((c) => (
+            <div>
+              {c.what} <span class="text-muted">{c.why}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {part.questions.length ? (
+        <div class="text-[14.5px]">
+          <div class="font-medium">Questions</div>
+          {part.questions.map((q) => (
+            <div>{q}</div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function Parts({ parts, view, messageId }: { parts: Part[]; view: ChatView; messageId: string }) {
   return (
     <>
@@ -253,6 +312,8 @@ function Parts({ parts, view, messageId }: { parts: Part[]; view: ChatView; mess
                 </tbody>
               </table>
             );
+          case "updates":
+            return <UpdatesCard part={p} chatId={view.id} messageId={messageId} live={view.messages.findLast((m) => m.parts.some((x) => x.kind === "updates"))?.id === messageId} />;
           case "heading":
             return <div class="font-semibold">{p.text}</div>;
           case "text":
@@ -277,6 +338,7 @@ export function placeholderOf(view: ChatView): string {
   if (creating) return "You can keep chatting while this finishes…";
   if (view.kind === "build" || Object.values(view.plans).some((p) => p.status === "waiting")) return "Reply to change the plan…";
   if (view.kind === "report" && !view.working) return "Ask about your data, or change this report…";
+  if (view.kind === "update" && !view.working) return "Answer Bike, or add to your note…";
   return view.working ? "You can type while I work…" : "Ask about your data, or describe what you need…";
 }
 

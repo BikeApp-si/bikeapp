@@ -27,6 +27,8 @@ import { ErrorCard, frameRoutes, NoCompanyCard, NotFoundCard, NotSetUpCard } fro
 import { singleMode } from "./web/host.ts";
 import { signInRoutes } from "./web/pages/signin.tsx";
 import { emailRoutes, mountInbound } from "./web/pages/email.tsx";
+import { emailInRoutes } from "./web/pages/email-in.tsx";
+import type { EmailInReader } from "./kernel/email-in.ts";
 import type { Reader } from "./kernel/replies.ts";
 import { mountRoutes, placeOf, type Ctx, type Env, type RouteDef } from "./web/routes.ts";
 import { guard, inCompany, SYSTEM, withOwner } from "./tenancy.ts";
@@ -62,10 +64,12 @@ export type AppOptions = {
   production?: boolean;
   // Reads an email reply into planned changes (the AI's, F16); none until then.
   reader?: Reader;
+  // Reads an email to an app's address into a proposed row (the AI's, H2); without one, only its files are filled in.
+  emailReader?: EmailInReader;
 };
 
 // The pages of the open Bike; the hosted service adds its own.
-export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...inboxRoutes, ...auditRoutes, ...ontologyRoutes, ...peopleRoutes, ...accountsRoutes, ...statementRoutes, ...settingsRoutes, ...commandRoutes, ...frameRoutes, ...customizeRoutes, ...appRoutes, ...tidyRoutes, ...fileRoutes, ...galleryRoutes, ...emailRoutes, ...oauthRoutes];
+export const openRoutes: RouteDef[] = [...signInRoutes, ...homeRoutes, ...inboxRoutes, ...auditRoutes, ...ontologyRoutes, ...peopleRoutes, ...accountsRoutes, ...statementRoutes, ...settingsRoutes, ...commandRoutes, ...frameRoutes, ...customizeRoutes, ...appRoutes, ...tidyRoutes, ...fileRoutes, ...galleryRoutes, ...emailRoutes, ...emailInRoutes, ...oauthRoutes];
 
 // F16 · reports asked in plain words: the Reports page, and a report's panel, Save and schedule, Run again, CSV and PDF.
 import { reportsRoutes } from "./web/pages/reports.tsx";
@@ -117,7 +121,7 @@ export function createApp(opts: AppOptions = {}) {
   const deps = { sql, rootHost, now: opts.now ?? (() => new Date()), production: opts.production ?? false, ...(opts.live ? { live: opts.live } : {}) };
 
   app.post("/mcp", mcpRoute(sql, { rootHost, ...(opts.readSql ? { read: opts.readSql } : {}), ...(opts.now ? { now: opts.now } : {}) }));
-  mountInbound(app, sql, opts.reader, deps.now);
+  mountInbound(app, sql, opts.reader, deps.now, opts.emailReader);
   app.on(["GET", "DELETE"], "/mcp", (c) => c.body(null, 405, { Allow: "POST" }));
 
   // The address picks the place; a form posted from another site is refused.

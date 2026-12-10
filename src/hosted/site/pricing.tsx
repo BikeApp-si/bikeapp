@@ -7,7 +7,7 @@ import type { Child } from "hono/jsx";
 import type { RouteDef } from "../../web/routes.ts";
 import { Icon } from "../../web/icons.tsx";
 import { CREDITS, n, plansFor, SELF_HOSTED, SHOWN_AUDIENCES, TRIAL_DAYS, type Audience, type Plan, type Region } from "../pricing.ts";
-import { Band, Button, DIM, LINK, PageIntro, PANEL, SECOND, ShotGrid, SitePage, SOFT, StartFree, StartFreeCta, TEXT } from "./chrome.tsx";
+import { Band, Button, DIM, LINK, PageIntro, PANEL, SECOND, SETUP_HREF, ShotGrid, SitePage, SOFT, StartFree, StartFreeCta, TEXT } from "./chrome.tsx";
 import { shots } from "./shots.ts";
 import { GitHubMark } from "./github-badge.tsx";
 
@@ -116,7 +116,12 @@ function PlanCard({ plan, region }: { plan: Plan; region: Region }) {
             {plan.cta.label}
           </Button>
         ) : (
-          <StartFree />
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px">
+            <StartFree />
+            <a href={SETUP_HREF} style={`font-size:16px;font-weight:500;color:${LINK}`}>
+              Book a 30-minute setup
+            </a>
+          </div>
         )}
       </div>
     </div>

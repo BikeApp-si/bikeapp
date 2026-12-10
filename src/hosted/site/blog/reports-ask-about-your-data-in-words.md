@@ -65,7 +65,7 @@ If your company keeps its books in Bike's Accounts, the statements (trial balanc
 
 ## What it isn't
 
-Reports in Bike are answers to questions, not a dashboard builder. There is no page of tiles to arrange; dashboards aren't in Bike yet. If you want a figure every Monday, save the report and have it emailed. Reports are also for admins: they are asked in Home's chat, which is where admins build and ask.
+Reports in Bike are answers to questions. Dashboards, a page of tiles each worked out the same way, are made separately, also from a description. If you want a figure every Monday, save the report and have it emailed. Reports are also for admins: they are asked in Home's chat, which is where admins build and ask.
 
 ## Why it's built this way
 

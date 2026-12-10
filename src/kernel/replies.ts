@@ -59,6 +59,7 @@ export type Inbound = {
   stripped?: string; // Postmark's reply without the quoted email
   headers: { name: string; value: string }[];
   attachments: { name: string; mime: string }[];
+  files?: { name: string; mime: string; body: Uint8Array }[]; // the attachments' bytes, for email in (email-in.ts)
 };
 
 export function fromPostmark(b: Record<string, unknown>): Inbound {
@@ -75,6 +76,9 @@ export function fromPostmark(b: Record<string, unknown>): Inbound {
     stripped: typeof b.StrippedTextReply === "string" ? b.StrippedTextReply : undefined,
     headers,
     attachments: list(b.Attachments).map((a) => ({ name: String(a.Name ?? ""), mime: String(a.ContentType ?? "") })),
+    files: list(b.Attachments)
+      .filter((a) => typeof a.Content === "string")
+      .map((a) => ({ name: String(a.Name ?? ""), mime: String(a.ContentType ?? ""), body: new Uint8Array(Buffer.from(String(a.Content), "base64")) })),
   };
 }
 
@@ -139,7 +143,7 @@ const NEVER: Record<string, string> = {
 
 export type Done = { text: string; changeSet: string | null };
 export type Skipped = { what: string; why: string };
-export type ReplyMail = { subject: string; inReplyTo: string; done: Done[]; skipped: Skipped[] };
+export type ReplyMail = { subject: string; inReplyTo: string; done: Done[]; skipped: Skipped[]; lead?: string };
 export type Taken = { taken: false; why: string } | { taken: true; done: Done[]; skipped: Skipped[] };
 
 type Sent = { person: string; kind: string; payload: unknown; email: string };

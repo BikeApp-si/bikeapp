@@ -77,4 +77,15 @@ describe("allocation", () => {
     expect(results.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
     expect((await read(a)).paid + (await read(b)).paid).toBe(30_000);
   });
+
+  it("says the amounts in the company's own money: rupees, grouped the Indian way", async () => {
+    await sql.unsafe(`update ${S}.company set currency = 'INR', number_grouping = 'indian'`);
+    try {
+      const o = await order("INV-7", [{ item: "Sinks", qty: 1, price: 1_00_000_00 }]);
+      const r = await receipt("Cochin Home Centre", 2_00_000_00);
+      await expect(pay(r, o, 1_50_000_00)).rejects.toThrow("That allocates ₹1,50,000 against this order, more than its ₹1,00,000.");
+    } finally {
+      await sql.unsafe(`update ${S}.company set currency = null, number_grouping = null`);
+    }
+  });
 });

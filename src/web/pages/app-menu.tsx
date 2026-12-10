@@ -33,6 +33,13 @@ export function AppMenu({ base, name, sheetCount, importInto }: { base: string; 
             </span>
           </a>
         ) : null}
+        <button type="button" role="menuitem" class={ITEM} hx-post={`${base}/email-in/ask`} hx-target="#dialog" hx-swap="innerHTML" {...{ "@click": "open = false" }}>
+          <Icon name="mail" size={16} class="mt-0.5 shrink-0 text-ink" />
+          <span class="flex flex-col leading-[1.4]">
+            <span class="text-[15.5px] font-medium text-ink">Email in</span>
+            <span class="text-sm text-muted">An address people forward receipts and invoices to, each one a new row to check</span>
+          </span>
+        </button>
         <a role="menuitem" href={`${base}/tidy`} class={ITEM}>
           <Icon name="merge" size={16} class="mt-0.5 shrink-0 text-ink" />
           <span class="flex flex-col leading-[1.4]">

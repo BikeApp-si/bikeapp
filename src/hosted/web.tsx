@@ -14,6 +14,7 @@ import type { Ctx, Deps, RouteDef } from "../web/routes.ts";
 import { NOT_INVITED, TRIAL_ENDED, trialCode } from "./pilot.ts";
 import { siteRoutes } from "./site/routes.tsx";
 import { creditsRoutes } from "./credits-pages.tsx";
+import { rememberSource, sourceOf } from "./source.ts";
 import { checkSignupCode, checkSignupInput, finishSignup, resendSignupCode, signupForToken, startSignup } from "./signup.ts";
 
 const SIGNUP_COOKIE = "bike_signup";
@@ -202,7 +203,15 @@ export const hostedRoutes: RouteDef[] = [
     },
   },
   // The home page's email comes along (?email=), filled in.
-  { method: "get", path: "/signup", access: "root", handle: (c) => c.html(<SignupPage invite={c.req.query("invite") ?? null} values={{ name: "", email: (c.req.query("email") ?? "").trim().slice(0, 200), company: "" }} />) },
+  {
+    method: "get",
+    path: "/signup",
+    access: "root",
+    handle: (c, d) => {
+      rememberSource(c, d);
+      return c.html(<SignupPage invite={c.req.query("invite") ?? null} values={{ name: "", email: (c.req.query("email") ?? "").trim().slice(0, 200), company: "" }} />);
+    },
+  },
   {
     method: "post",
     path: "/signup",
@@ -216,7 +225,7 @@ export const hostedRoutes: RouteDef[] = [
       if (refused) return c.html(<SignupPage invite={invite} values={values} error={refused} />, 400);
       const now = d.now();
       try {
-        const started = await orUnsent(() => startSignup(d.sql, { ...values, timeZone, invite }, requestMeta(c), now), () => null);
+        const started = await orUnsent(() => startSignup(d.sql, { ...values, timeZone, invite, source: sourceOf(c) }, requestMeta(c), now), () => null);
         if (!started) return c.html(<SignupPage invite={invite} values={values} error={UNSENT} />, 503);
         if (!started.ok) return c.html(<SignupPage invite={invite} values={values} error={`Too many codes. Try again in ${minutes(started.retryInMinutes)}.`} />, 429);
         setPending(c, d, { token: started.token, timeZone, sentAt: now.getTime() });

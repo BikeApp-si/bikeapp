@@ -1,7 +1,7 @@
 // The home page on the root address: the F home page chosen on Dec 8 (marketing/bike-home-g/index.html), reworked in
 // site round S1b and chosen on Dec 9: its visible words are pinned in home-words.txt (home.test.tsx). Its header and
 // footer are the site's own (chrome.tsx). Its exact values stay as inline styles and its classes come from the site's theme (theme-css.ts).
-import { SitePage } from "./chrome.tsx";
+import { SETUP_HREF, SitePage } from "./chrome.tsx";
 import { GitHubOpen } from "./github-badge.tsx";
 import { WorldBand } from "./world-band.tsx";
 import { HeroShot } from "./hero-dashlets.tsx";
@@ -23,6 +23,7 @@ export function HomePage() {
 <div data-cta style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;align-items:center;margin-top:36px">
 <a href="/signup" class="r2b" style="display:inline-flex;align-items:center;gap:10px;height:54px;box-sizing:border-box;padding:0 28px;border-radius:10px;color:#FFFFFF;font-size:18px;font-weight:500">Start free <span aria-hidden="true">→</span></a>
 <a href="/videos" style="display:inline-flex;align-items:center;gap:10px;height:54px;box-sizing:border-box;padding:0 28px;border:1px solid rgba(255,255,255,0.2);border-radius:10px;color:#FFFFFF;font-size:18px;font-weight:500"><span aria-hidden="true">▶</span> Watch videos</a>
+<a href={SETUP_HREF} style="display:inline-flex;align-items:center;height:54px;padding:0 12px;color:#8FD0FF;font-size:18px;font-weight:500">Book a 30-minute setup</a>
 </div>
 <p style="margin:22px 0 0;font-size:16px;color:rgba(255,255,255,0.62)">Works great with no AI, too. <a href="/minimum-ai" style="color:#8FD0FF;font-weight:500">Know how →</a></p>
 </section>

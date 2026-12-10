@@ -7,7 +7,8 @@
 //   after they last opened Updates are new. Their own changes are left out, and an import sends nothing.
 import type postgres from "postgres";
 import type { Sheet } from "../appfile/file.ts";
-import { displayValue, formatDate, formatMoney, US } from "../lib/format.ts";
+import { displayValue, formatDate, formatMoney, type Formats } from "../lib/format.ts";
+import { callFormats } from "./settings.ts";
 import { q } from "../tables/ddl.ts";
 import { canAtAll, may, titleOf, tryLoad, type Call, type Data } from "./call.ts";
 import { whenIn } from "./history.ts";
@@ -53,7 +54,7 @@ export const toDo = (sql: postgres.Sql, who: Who): Promise<WaitingItem[]> => wai
 // A row's title as the list shows it (as Waiting on me says it).
 async function titleFor(call: Call, app: LoadedApp, sheet: Sheet, data: Data): Promise<string> {
   const col = sheet.columns.find((c) => c.id === sheet.titleColumn);
-  if (col && ["money", "money_range", "number", "date", "datetime"].includes(col.type)) return displayValue(col, data[col.id], {}, US);
+  if (col && ["money", "money_range", "number", "date", "datetime"].includes(col.type)) return displayValue(col, data[col.id], {}, await callFormats(call));
   return titleOf(call, app, sheet, data);
 }
 
@@ -136,11 +137,11 @@ export async function waitingOnOthers(sql: postgres.Sql, who: Who): Promise<Wait
 }
 
 // A stored value as people read it (as a row's History says it).
-function shown(call: Call, sheet: Sheet, columnId: string, v: unknown): string {
+function shown(call: Call, sheet: Sheet, columnId: string, v: unknown, f: Formats): string {
   if (v === null || v === undefined || v === "") return "—";
   const c = sheet.columns.find((x) => x.id === columnId);
-  if (c?.type === "money" && typeof v === "number") return formatMoney(v, US);
-  if ((c?.type === "date" || c?.type === "datetime") && typeof v === "string") return formatDate(v.slice(0, 10), US);
+  if (c?.type === "money" && typeof v === "number") return formatMoney(v, f);
+  if ((c?.type === "date" || c?.type === "datetime") && typeof v === "string") return formatDate(v.slice(0, 10), f);
   if (c?.type === "choice") return c.options?.find((o) => o.id === v)?.name ?? String(v);
   if (c?.type === "person") return call.setup.people.get(String(v))?.name ?? "Someone";
   if (c?.type === "link") return "a row";
@@ -153,7 +154,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stri
 type ChangeRead = { change_set: string; row_id: string; op: string; before: Data | null; after: Data | null; by_rule: boolean; bulk: number };
 
 // One change of a row in words, as its History says it.
-function sentences(call: Call, sheet: Sheet, c: ChangeRead): string[] {
+function sentences(call: Call, sheet: Sheet, c: ChangeRead, f: Formats): string[] {
   if (c.op === "add") return ["Created"];
   if (c.op === "delete") return ["Deleted"];
   const before = c.before ?? {};
@@ -164,7 +165,7 @@ function sentences(call: Call, sheet: Sheet, c: ChangeRead): string[] {
   if (stepCol && !same(before[stepCol], after[stepCol])) out.push(before[stepCol] ? `Moved from ${step(before[stepCol])} to ${step(after[stepCol])}` : `Moved to ${step(after[stepCol])}`);
   const changed = sheet.columns.filter((col) => col.type !== "step" && col.type !== "computed" && !same(before[col.id], after[col.id]));
   if (changed.length && c.bulk > 1) out.push(`${changed.map((col) => col.name).join(", ")} changed, with others`);
-  else if (changed.length) out.push(changed.map((col) => `${col.name} ${shown(call, sheet, col.id, before[col.id])} → ${shown(call, sheet, col.id, after[col.id])}`).join(" · "));
+  else if (changed.length) out.push(changed.map((col) => `${col.name} ${shown(call, sheet, col.id, before[col.id], f)} → ${shown(call, sheet, col.id, after[col.id], f)}`).join(" · "));
   return out;
 }
 
@@ -246,7 +247,8 @@ export async function updatesFor(sql: postgres.Sql, who: Who): Promise<Update[]>
     const [seenRow] = await call.tx.unsafe<{ seen_at: Date }[]>(`select seen_at from ${s}.inbox_seen where person = $1`, [me]);
     const seenAt = seenRow?.seen_at ?? null;
     const [company] = await call.tx.unsafe<{ time_zone: string }[]>(`select time_zone from ${s}.company`);
-    const when = whenIn(company?.time_zone ?? "UTC", call.ctx.today, US);
+    const f = await callFormats(call);
+    const when = whenIn(company?.time_zone ?? "UTC", call.ctx.today, f);
 
     const items: Update[] = [];
     for (const e of ordered) {
@@ -259,8 +261,8 @@ export async function updatesFor(sql: postgres.Sql, who: Who): Promise<Update[]>
         // What a rule did, newer than what set it off: its own words to admins, its changes of this row to others.
         const ruleTexts = admin
           ? runs.filter((r) => r.change_set === e.change_set && r.row_id === rowId).map((r) => `“${ruleText(r.app, r.rule)}”: ${r.did}`)
-          : ofRow.filter((c) => c.by_rule).flatMap((c) => sentences(call, m.sheet, c));
-        const ownTexts = e.who === me ? [] : ofRow.filter((c) => !c.by_rule).flatMap((c) => sentences(call, m.sheet, c));
+          : ofRow.filter((c) => c.by_rule).flatMap((c) => sentences(call, m.sheet, c, f));
+        const ownTexts = e.who === me ? [] : ofRow.filter((c) => !c.by_rule).flatMap((c) => sentences(call, m.sheet, c, f));
         const parts: [boolean, string[]][] = [
           [true, ruleTexts],
           [false, ownTexts],

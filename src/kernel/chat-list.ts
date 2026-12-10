@@ -41,10 +41,11 @@ export async function listChats(tx: Db, w: Who, opts: { limit?: number; only?: s
       : c.kind === "customize" ? "Customized"
       : c.kind === "company" ? "Company rules"
       : c.kind === "task" ? "Task"
+      : c.kind === "update" ? "Update from a note"
       : c.kind === "build" ? `${names.length} new ${names.length === 1 ? "app" : "apps"}`
       : c.created ? "New app"
       : "Plan";
-    const more = c.kind === "report" || c.kind === "build" || c.kind === "task" ? names.join(", ") : "";
+    const more = c.kind === "report" || c.kind === "build" || c.kind === "task" || c.kind === "update" ?names.join(", ") : "";
     const t = stamp(c.updatedAt, timeZone, today, opts.formats);
     return { id: c.id, href: chatHome(c, (k) => apps.has(k)), title: c.title ?? short(c.first ?? "A chat"), did, line: more ? `${did} · ${more}` : did, apps: names, at: c.updatedAt, when: t.when, day: t.day };
   });

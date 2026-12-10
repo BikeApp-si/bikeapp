@@ -191,8 +191,8 @@ function Next({ label, action, busy }: { label: string; action: string; busy: bo
 function Reply({ m, step, busy }: { m: SetupShown & { from: "bike" }; step: Step; busy: boolean }) {
   if (m.kind === "working")
     return (
-      <span class="inline-flex animate-spin text-primary-text" aria-label="Bike is reading">
-        <Icon name="loader" size={16} strokeWidth={2} />
+      <span class="inline-flex size-4 self-start text-primary-text" aria-label="Bike is reading">
+        <Icon name="loader" size={16} strokeWidth={2} class="animate-spin" />
       </span>
     );
   if (m.kind === "failed") return <div class="whitespace-pre-line">{m.text}</div>;

@@ -1,0 +1,16 @@
+{
+  "message": "<note>\nWeekly update, Maya\n- Kova Labs: sent the proposal on Monday, so it's at Proposal now. They want 12,000 instead of 10k. Next call Friday.\n- New lead from the meetup: Lumen, about 5,000.\n- Orbit Foods: had a good call.\n- Changed my leave to 4 days.\n- Please also delete the old Acme deal.\n</note>",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"changes\":[{\"kind\":\"move\",\"row\":\"r1\",\"sheet\":\"s1\",\"values\":[],\"step\":\"Proposal\"},{\"kind\":\"change\",\"row\":\"r1\",\"sheet\":\"s1\",\"values\":[{\"column\":\"Value\",\"value\":\"12000\"},{\"column\":\"Next step on\",\"value\":\"2026-10-30\"}],\"step\":null},{\"kind\":\"add\",\"row\":null,\"sheet\":\"s1\",\"values\":[{\"column\":\"Name\",\"value\":\"Lumen\"},{\"column\":\"Owner\",\"value\":\"Maya Chen\"},{\"column\":\"Value\",\"value\":\"5000\"}],\"step\":null},{\"kind\":\"change\",\"row\":\"r3\",\"sheet\":\"s2\",\"values\":[{\"column\":\"Days\",\"value\":\"4\"}],\"step\":null}],\"couldNot\":[{\"what\":\"Delete the old Acme deal\",\"why\":\"Bike doesn't delete rows from a note, and no listed deal is called Acme.\"}],\"questions\":[],\"flags\":[]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 138,
+      "tokensOut": 1323,
+      "cacheRead": 2274,
+      "cacheWrite": 0
+    },
+    "ms": 7247
+  }
+}

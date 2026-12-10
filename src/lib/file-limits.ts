@@ -7,6 +7,7 @@ export const ALLOWED: Record<string, string> = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   csv: "text/csv",
   md: "text/markdown",
+  txt: "text/plain",
   zip: "application/zip",
   png: "image/png",
   jpg: "image/jpeg",

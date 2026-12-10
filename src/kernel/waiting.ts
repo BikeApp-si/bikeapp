@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import type { Role, Sheet } from "../appfile/file.ts";
-import { dayIn, displayValue, US } from "../lib/format.ts";
+import { dayIn, displayValue } from "../lib/format.ts";
+import { callFormats } from "./settings.ts";
 import { q } from "../tables/ddl.ts";
 import { allows, rolesOf } from "./access.ts";
 import { notRunning, titleOf, tryLoad, type Call, type Data } from "./call.ts";
@@ -41,7 +42,7 @@ const heldSteps = (sheet: Sheet) => (sheet.steps ?? []).filter((s) => !s.end && 
 // A row's title as the list shows it: an amount or a date as the company writes it, a person's name, a linked row's.
 async function titleFor(call: Call, app: LoadedApp, sheet: Sheet, data: Data): Promise<string> {
   const col = sheet.columns.find((c) => c.id === sheet.titleColumn);
-  if (col && ["money", "money_range", "number", "date", "datetime"].includes(col.type)) return displayValue(col, data[col.id], {}, US);
+  if (col && ["money", "money_range", "number", "date", "datetime"].includes(col.type)) return displayValue(col, data[col.id], {}, await callFormats(call));
   return titleOf(call, app, sheet, data);
 }
 

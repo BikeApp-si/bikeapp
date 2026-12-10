@@ -150,6 +150,11 @@ export function kernelSql(schema: string): string[] {
     `alter table ${s}.apps alter column introduce set default true`,
     `create table if not exists ${s}.tutorials (id uuid primary key default gen_random_uuid(), app text not null references ${s}.apps (id), version integer not null, access_hash text not null, page jsonb not null, steps_hash text not null, written_at timestamptz not null, unique (app, version, access_hash))`,
     `create table if not exists ${s}.tutorial_seen (person uuid not null references ${s}.people (id), app text not null references ${s}.apps (id), tutorial uuid not null references ${s}.tutorials (id), steps_hash text not null, seen_at timestamptz not null, primary key (person, app))`,
+    // H2 · email in (email-in.ts): an app's own address, by its random word, while an admin has it on; and each email
+    // taken in, once per message: its proposed row waits on its sender until they add or decline it.
+    `create table if not exists ${s}.email_in (app text primary key references ${s}.apps (id) on delete cascade, token text not null unique, sheet text not null, turned_on_by uuid references ${s}.people (id), turned_on_at timestamptz not null)`,
+    `create table if not exists ${s}.email_in_mail (id uuid primary key default gen_random_uuid(), seq bigint generated always as identity, message_id text not null unique, person uuid not null references ${s}.people (id), app text not null, sheet text not null, subject text not null, on_date date not null, status text not null, proposed jsonb not null default '{}', files jsonb not null default '[]', problems jsonb not null default '[]', could_not_read text, created_at timestamptz not null, decided_at timestamptz, change_set uuid)`,
+    `create index if not exists email_in_mail_waiting on ${s}.email_in_mail (person) where status = 'waiting'`,
     // As Bike 1's locks (0023): chats and their messages and plans are never deleted; a job is marked, never changed in
     // what it does or removed.
     `create or replace function ${s}.kept() returns trigger language plpgsql as $$ begin raise exception 'This is kept as it was written.'; end $$`,

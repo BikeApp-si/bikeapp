@@ -8,7 +8,9 @@ import { esc, frame } from "./frame.ts";
 export function replyEmail(e: { to: string; firstName: string; address: string; mark: string; mail: ReplyMail }): Email {
   const m = e.mail;
   const undo = (set: string) => workspaceUrl(e.address, `/undo?set=${set}`);
-  const lead = m.done.length
+  const lead = m.lead
+    ? `${e.firstName}, ${m.lead}`
+    : m.done.length
     ? `Done, ${e.firstName}. Bike made ${m.done.length === 1 ? "this change" : `these ${m.done.length} changes`} from your reply:`
     : `${e.firstName}, Bike made no changes from your reply.`;
   const text = [

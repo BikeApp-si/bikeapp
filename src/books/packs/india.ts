@@ -64,6 +64,10 @@ export const INDIA: PackInput = {
     roundRole: "round_off",
     itemCode: { name: "HSN or SAC", check: "hsn" },
     invoiceLines: ["Tax payable on reverse charge: No"],
+    // Input tax credit, set off as the CGST Act's sections 49(5) and 49A and rule 88A say: IGST credit pays IGST, then
+    // CGST and SGST, and is used up before any CGST or SGST credit; CGST credit pays CGST, then IGST; SGST credit pays
+    // SGST, then IGST. CGST credit never pays SGST, nor SGST credit CGST.
+    setOff: { first: ["igst"], uses: { igst: ["igst", "cgst", "sgst"], cgst: ["cgst", "igst"], sgst: ["sgst", "igst"] } },
   },
   withholding: {
     name: "TDS",

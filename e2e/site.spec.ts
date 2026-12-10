@@ -243,6 +243,32 @@ test("the open Bike: GitHub in the header and footer, the first fold's pill, Pri
   await expect(page.getByText(`git clone --branch v2.0.0 ${REPO}.git`)).toBeVisible();
 });
 
+// "Book a 30-minute setup" beside Start free, on the home page's first fold and on Pricing's plans, at 1440 and on a
+// phone: the contact form with the message filled in.
+test("Book a 30-minute setup: beside Start free on Home and Pricing, to the contact form ready to send", async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width > 800 ? 900 : 844 });
+    await page.goto(`${ROOT}/`);
+    const cta = page.locator("[data-cta]");
+    await expect(cta.getByRole("link", { name: /^Start free/ })).toBeVisible();
+    const setup = cta.getByRole("link", { name: "Book a 30-minute setup" });
+    await expect(setup).toBeVisible();
+    await expect(setup).toHaveAttribute("href", "/contact?topic=setup");
+    await page.screenshot({ path: shot(`setup-home-${width}.png`) });
+
+    await page.goto(`${ROOT}/pricing`);
+    const plans = page.getByRole("region", { name: "Plans" });
+    const links = plans.getByRole("link", { name: "Book a 30-minute setup" });
+    await expect(links).toHaveCount(2);
+    for (const a of await links.all()) await expect(a).toHaveAttribute("href", "/contact?topic=setup");
+    await links.first().scrollIntoViewIfNeeded();
+    await page.screenshot({ path: shot(`setup-pricing-${width}.png`) });
+  }
+  await page.getByRole("region", { name: "Plans" }).getByRole("link", { name: "Book a 30-minute setup" }).first().click();
+  await page.waitForURL(`${ROOT}/contact?topic=setup`);
+  await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue("I’d like a 30-minute setup call for my company.");
+});
+
 // On a phone the header's links fold into Menu: the same few links, GitHub, Log in and Start free.
 test("on a phone, Menu shows the header's links and Log in, and takes you there", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

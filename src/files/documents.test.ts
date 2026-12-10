@@ -26,6 +26,14 @@ describe("reading a build's files", () => {
     expect((r.docs[0] as TextDoc).text).toMatch(/\[Page 4\]\n[^[]*Expense policy/);
   });
 
+  it("reads a plain text file, as an update note comes (H1)", async () => {
+    const r = await readForBuild("week.txt", strToU8("Kova Labs: at Proposal.\nLumen: new lead."));
+    expect(r).toEqual({ name: "week.txt", detail: "Text", docs: [{ kind: "text", name: "week.txt", pages: null, text: "Kova Labs: at Proposal.\nLumen: new lead." }] });
+    expect(checkUpload("week.txt", 10)).toEqual({ ok: true, mime: "text/plain" });
+    expect(looksLike("txt", strToU8("plain words"))).toBe(true);
+    expect(looksLike("txt", new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0]))).toBe(false);
+  });
+
   it("reads the export's six files and their rows", async () => {
     const r = await readForBuild("zoho-export.zip", pack("zoho-export.zip"));
     expect(r.detail).toBe("6 files · 3,214 rows");

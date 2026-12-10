@@ -1,0 +1,16 @@
+{
+  "message": "The chat so far:\nAdmin: Apply\nBike: Applying the change to Sales leads. This takes a few seconds.\nAdmin: Why can't lead owners see companies?\nBike: Lead owners can't see companies because the Companies sheet has no link to their leads and no Owner column, so Bike has no way to tell which companies are theirs. Their role is set to see none of its rows on Companies. If you want them to see the companies they add, give Companies an Owner column filled with whoever adds the row, then let the role see rows by that Owner.\n\nLatest message:\nCan Bike send a Slack message when a lead is won?",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"way\":\"explain\"}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 204,
+      "tokensOut": 11,
+      "cacheRead": 630,
+      "cacheWrite": 0
+    },
+    "ms": 1733
+  }
+}
