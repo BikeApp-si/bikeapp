@@ -286,7 +286,8 @@ async function removeQuietly(call: Call, app: LoadedApp, sheet: Sheet, id: strin
 // An import: rows from a file or an agent, in one change set, all or nothing, at their steps. match names a unique
 // question: a row whose value is already on a row of the sheet (case and the spaces around it aside), or on a row
 // earlier in the same import, changes that row instead of adding a second. A refusal names the row it came from.
-export type ImportRow = { values: Record<string, unknown>; missing?: string[] };
+// id: a row of this sheet to change instead of adding one (an agent fixing many rows in one call).
+export type ImportRow = { values: Record<string, unknown>; missing?: string[]; id?: string };
 export type Imported = Written & { added: number; updated: number };
 
 export async function importRows(sql: postgres.Sql, ctx: Ctx, app: string, sheetId: string, input: ImportRow[], opts: { match?: string } = {}): Promise<Imported> {
@@ -313,7 +314,7 @@ export async function importIn(tx: postgres.TransactionSql, ctx: Ctx, app: strin
     for (const [i, r] of input.entries()) {
       try {
         const k = opts.match ? key(r.values[opts.match]) : null;
-        const twin = k ? matched.get(k) : undefined;
+        const twin = r.id ?? (k ? matched.get(k) : undefined);
         if (twin) {
           await change(call, a, sheet, twin, await load(call, a, sheet, twin, true), r.values, true);
           rows.push(twin);

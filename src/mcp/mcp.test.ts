@@ -132,14 +132,18 @@ describe("the address and the key", () => {
     expect((await app.request(`http://${C}.localhost:3200/mcp`, { headers: { host: `${C}.localhost:3200` } })).status).toBe(405);
   });
 
-  it("counts every call, and says when to try again", async () => {
+  it("counts every call that changes something or asks Bike's AI, not reads, and says when to try again", async () => {
     const ping = { jsonrpc: "2.0", id: 1, method: "ping" };
-    expect((await post(ping, { key: reader.key })).status).toBe(200);
-    expect((await post(ping, { key: reader.key })).status).toBe(200);
-    const refused = await post(ping, { key: reader.key });
+    const read = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_apps", arguments: {} } };
+    const write = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "add_row", arguments: { app: "Customer contracts", values: { Customer: "X" } } } };
+    for (let i = 0; i < 4; i++) expect((await post(i % 2 ? ping : read, { key: reader.key })).status).toBe(200);
+    expect((await post(write, { key: reader.key })).status).toBe(200);
+    expect((await post(write, { key: reader.key })).status).toBe(200);
+    const refused = await post(write, { key: reader.key });
     expect(refused.status).toBe(429);
     expect(refused.headers.get("retry-after")).toBe("3600");
     expect((await refused.json()).error.message).toBe("Too many calls. Try again in 60 minutes.");
+    expect((await post(read, { key: reader.key })).status).toBe(200);
     await sql.unsafe(`update ${S}.agents set calls_per_hour = 1000 where id = $1`, [reader.id]);
   });
 });
@@ -270,6 +274,20 @@ describe("import_rows", () => {
     const raw = json((await call("list_rows", { app: "Sales pipeline", sheet: "Deals", search: "Northwind renewal", raw: true })).text);
     expect(raw.rows[0].values).toMatchObject({ "Next action": "2026-12-07", Value: 41000, Company: "Northwind" });
     expect(json((await call("list_rows", { app: "Sales pipeline", sheet: "Deals", limit: 2, offset: 1 })).text).rows.map((r: { values: { Deal: string } }) => r.values.Deal)).toEqual(["Kova pilot", "Orbit"]);
+  });
+
+  it("changes rows by their row_id, only the questions given, many in one call (Dec 10: 867 update_row calls hit the hourly limit)", async () => {
+    const before = json((await call("list_rows", { app: "Sales pipeline", sheet: "Deals", raw: true })).text).rows as { id: string; values: Record<string, unknown> }[];
+    const kova = before.find((r) => r.values.Deal === "Kova pilot")!;
+    const orbit = before.find((r) => r.values.Deal === "Orbit")!;
+    const rows = [{ row_id: kova.id, Value: 1200 }, { row_id: orbit.id, Company: "Kova" }];
+    expect((await call("import_rows", { app: "Sales pipeline", sheet: "Deals", rows })).text).toContain("2 deals changed");
+    expect((await call("import_rows", { app: "Sales pipeline", sheet: "Deals", rows, apply: true })).text).toContain("2 deals changed");
+    const after = json((await call("list_rows", { app: "Sales pipeline", sheet: "Deals", raw: true })).text).rows as { id: string; values: Record<string, unknown> }[];
+    expect(after.find((r) => r.id === kova.id)!.values).toMatchObject({ Deal: "Kova pilot", Value: 1200, Company: "Kova" });
+    expect(after.find((r) => r.id === orbit.id)!.values).toMatchObject({ Deal: "Orbit", Company: "Kova" });
+    expect(await countOf("sales__deals")).toBe(4);
+    expect((await call("import_rows", { app: "Sales pipeline", sheet: "Deals", rows: [{ row_id: "nope", Value: 1 }] })).text).toContain("row_id isn't a row id.");
   });
 
   it("matches only on a unique question", async () => {
