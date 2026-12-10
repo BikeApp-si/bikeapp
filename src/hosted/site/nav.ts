@@ -1,4 +1,4 @@
-// The site's map: every page on bikeapp.si by group, once. The inner pages' header menus and footer, the sitemap, the
+// The site's map: every page on bikeapp.si by group, once. The footer, the sitemap, the
 // llms.txt page list and the link tests are all read from here, so a page added here is everywhere at once. The home
 // page keeps its own header and footer, word for word (home.test.tsx).
 import { PRODUCT } from "./content/product.ts";
@@ -42,6 +42,17 @@ export const NAV: NavGroup[] = [
       { label: "Terms", href: "/terms" },
     ],
   },
+];
+
+// The header's few links, the most visited and most asked-for pages, with no menus: the footer has every page.
+export const TOP: NavLink[] = [
+  { label: "Product", href: "/product" },
+  { label: "Solutions", href: "/solutions" },
+  { label: "Videos", href: "/videos" },
+  { label: "Docs", href: "/docs" },
+  { label: "Blog", href: "/blog" },
+  { label: "Pricing", href: "/pricing" },
+  { label: "Contact", href: "/contact" },
 ];
 
 // Every page the map names, once, in its order: the sitemap's pages (with the home page first).

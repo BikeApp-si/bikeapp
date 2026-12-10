@@ -4,7 +4,7 @@ import { createApp } from "../../app.tsx";
 import { connect } from "../../db.ts";
 import { hostedRoutes } from "../web.tsx";
 import { ALL_TOPICS } from "./topic.tsx";
-import { NAV, navPaths } from "./nav.ts";
+import { NAV, TOP, navPaths } from "./nav.ts";
 import { sitePaths } from "./meta.tsx";
 import { visibleText } from "./visible-text.ts";
 
@@ -48,12 +48,14 @@ describe("the site's map", () => {
     expect(changelog).toContain("2.0.0 December 8, 2026 Bike 2: a new core, and Bike on your own server");
   });
 
-  it("every page's menus and footer, the home page's too, name every page of the map, with the GitHub button", async () => {
+  it("every page's footer, the home page's too, names every page of the map; the header has only a few plain links and the GitHub button", async () => {
     for (const path of ["/faq", "/"]) {
       const html = await (await get(path)).text();
       for (const href of navPaths()) expect(html, `${path} ${href}`).toContain(`href="${href}"`);
       expect(html).toContain('aria-label="Menu"');
-      expect(html).toContain('class="nav-menu"');
+      const header = html.slice(html.indexOf('<header class="site-head"'), html.indexOf("</header>"));
+      expect(header).not.toContain("nav-menu");
+      expect(header.match(/aria-label="Main"[\s\S]*?<\/nav>/)![0].match(/<a /g)).toHaveLength(TOP.length);
       expect(html).toContain('href="https://github.com/BikeApp-si/bikeapp" aria-label="Bike on GitHub" data-github');
     }
   });
