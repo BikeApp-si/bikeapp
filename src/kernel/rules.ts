@@ -74,11 +74,12 @@ export async function runRule(call: Call, app: LoadedApp, sheet: Sheet, rule: Ru
   call.level++;
   call.asRule = true;
   try {
+    const made = new Map<string, string>();
     for (const action of rule.actions) {
       const current = await tryLoad(call, app, sheet, rowId);
       if (!current) break;
       const full = await withOtherRows(call, app, sheet, rowId, current.data);
-      const did = await act(call, app, sheet, rule, action, rowId, full, writers);
+      const did = await act(call, app, sheet, rule, action, rowId, full, writers, made);
       if (did) run.did.push(did);
     }
   } finally {
@@ -87,7 +88,9 @@ export async function runRule(call: Call, app: LoadedApp, sheet: Sheet, rule: Ru
   }
 }
 
-async function act(call: Call, app: LoadedApp, sheet: Sheet, rule: Rule, a: Action, rowId: string, data: Data, writers: Writers): Promise<string | null> {
+// made: the rows this rule's earlier actions started, by app and sheet ("start a company, then a deal for that
+// company": the deal links to the company just started when its own map leaves that link empty), Dec 10.
+async function act(call: Call, app: LoadedApp, sheet: Sheet, rule: Rule, a: Action, rowId: string, data: Data, writers: Writers, made = new Map<string, string>()): Promise<string | null> {
   const people = call.setup.people;
   const name = (id: unknown) => (typeof id === "string" ? people.get(id)?.name : undefined);
   const stepCol = stepColumn(sheet);
@@ -108,11 +111,28 @@ async function act(call: Call, app: LoadedApp, sheet: Sheet, rule: Rule, a: Acti
       const targetSheet = target?.file.sheets.find((x) => x.id === a.target.sheet);
       if (!target || !targetSheet) return `skipped: ${a.target.sheet} no longer exists`;
       const env = await envFor(call, app, sheet, rowId, data, Object.values(a.map));
-      const values = Object.fromEntries(Object.entries(a.map).map(([col, e]) => [col, evaluate(e, env)]));
+      // A choice or step copied into a text question is written as its name, as a person reads it ("Job post", not
+      // "job_post"), Dec 10.
+      const named = (col: string, e: Expr, v: unknown) => {
+        const to = targetSheet.columns.find((c) => c.id === col);
+        const from = e && typeof e === "object" && "col" in e && !("via" in e && e.via) ? sheet.columns.find((c) => c.id === (e as { col: string }).col) : undefined;
+        if (!to || (to.type !== "text" && to.type !== "long_text") || typeof v !== "string" || !from) return v;
+        const options = from.type === "choice" ? from.options : from.type === "step" ? sheet.steps : undefined;
+        return options?.find((o) => o.id === v)?.name ?? v;
+      };
+      const values = Object.fromEntries(Object.entries(a.map).map(([col, e]) => [col, named(col, e as Expr, evaluate(e, env))]));
       const other = target.id !== app.id;
       if (a.kind === "create_row_in") {
-        const made = await writers.add(call, target, targetSheet, values);
-        const title = await titleOf(call, target, targetSheet, (await tryLoad(call, target, targetSheet, made))!.data);
+        for (const c of targetSheet.columns) {
+          if (c.type !== "link" || !c.link || !isEmptyValue(values[c.id])) continue;
+          const ref = c.link.capability;
+          const to = ref === undefined ? target : call.setup.apps.find((x) => x.id === ref || `@app:${x.key}` === ref);
+          const just = to && made.get(`${to.id}:${c.link.sheet}`);
+          if (just) values[c.id] = just;
+        }
+        const id = await writers.add(call, target, targetSheet, values);
+        made.set(`${target.id}:${targetSheet.id}`, id);
+        const title = await titleOf(call, target, targetSheet, (await tryLoad(call, target, targetSheet, id))!.data);
         return other ? `started ${targetSheet.name}/${title} in ${target.file.name}` : `added ${targetSheet.name}/${title}`;
       }
       const targetId = data[a.via];
