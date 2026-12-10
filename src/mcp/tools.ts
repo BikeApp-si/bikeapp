@@ -281,11 +281,11 @@ export const TOOLS: Tool<z.ZodType>[] = [
   }),
   tool({
     name: "import_rows",
-    description: `Brings many rows into one sheet in one call, all or nothing, as they were in the old system: each row may say its step (by name). With match, a row whose value of that question another row already has changes that row instead of adding a second; the question must be kept unique. Links are given by the linked row's title or id, so bring in the sheets that are linked to first. First call it with apply false (the default): Bike checks every row and says what would happen, changing nothing. Show the person, and only after their yes call it again with apply true. Up to ${MAX_IMPORT} rows a call. ${BIGGER}`,
+    description: `Brings many rows into one sheet in one call, all or nothing, as they were in the old system: each row may say its step (by name). With match, a row whose value of that question another row already has changes that row instead of adding a second; the question must be kept unique. A row with row_id (a row id from list_rows) changes that row: only the questions it gives, so many rows are fixed in one call. Links are given by the linked row's title or id, so bring in the sheets that are linked to first. First call it with apply false (the default): Bike checks every row and says what would happen, changing nothing. Show the person, and only after their yes call it again with apply true. Up to ${MAX_IMPORT} rows a call. ${BIGGER}`,
     input: z.object({
       app,
       sheet,
-      rows: z.array(values).min(1).max(MAX_IMPORT).describe("Each row's answers by question name, as add_row takes them, and its step by name"),
+      rows: z.array(values).min(1).max(MAX_IMPORT).describe("Each row's answers by question name, as add_row takes them, and its step by name; with row_id, the row to change"),
       match: z.string().optional().describe('A unique question\'s name (e.g. "CRM id"): rows with a value already in the sheet change that row'),
       apply: z.boolean().optional().describe("false (the default): check only, nothing changes. true: bring them in"),
       request_id: requestId,
@@ -303,7 +303,9 @@ export const TOOLS: Tool<z.ZodType>[] = [
         const problems: string[] = [];
         for (const [i, r] of args.rows.entries()) {
           try {
-            input.push({ values: await valuesFrom(sh, r, everyone, find, { steps: true }) });
+            const { row_id, ...given } = r as Record<string, unknown> & { row_id?: unknown };
+            if (row_id !== undefined && (typeof row_id !== "string" || !/^[0-9a-f-]{36}$/i.test(row_id))) throw new KernelError("row_id isn't a row id.");
+            input.push({ values: await valuesFrom(sh, given as typeof r, everyone, find, { steps: true }), ...(row_id ? { id: row_id as string } : {}) });
           } catch (e) {
             if (!(e instanceof KernelError)) throw e;
             problems.push(...e.errors.map((p) => `Row ${i + 1}: ${p}`));
@@ -314,7 +316,7 @@ export const TOOLS: Tool<z.ZodType>[] = [
       const { a, sh, match, input, problems } = read;
       if (problems.length) return `Nothing was imported: ${problems.length === 1 ? "a row needs" : `${problems.length} rows need`} fixing first.\n${problems.slice(0, 20).map((p) => `- ${p}`).join("\n")}${problems.length > 20 ? `\n…and ${problems.length - 20} more.` : ""}`;
       const opts = match ? { match: match.id } : {};
-      const what = (r: { added: number; updated: number }) => [r.added ? `${rowWords(sh, r.added)} added` : "", r.updated ? `${rowWords(sh, r.updated)} changed (matched on ${match!.name})` : ""].filter(Boolean).join(", ") || "nothing to change";
+      const what = (r: { added: number; updated: number }) => [r.added ? `${rowWords(sh, r.added)} added` : "", r.updated ? `${rowWords(sh, r.updated)} changed${match ? ` (matched on ${match.name})` : ""}` : ""].filter(Boolean).join(", ") || "nothing to change";
       if (!args.apply) {
         const r = await agentCheckImport(s.sql, await agentCall(s), a.id, sh.id, input, opts);
         const wait = r.waitsOn ? ` Applied, it would wait on ${r.waitsOn}'s yes in Bike.` : "";

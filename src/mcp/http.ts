@@ -5,6 +5,13 @@ import type postgres from "postgres";
 import { agentForKey, countCall } from "../kernel/agents.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { handle } from "./protocol.ts";
+import { TOOLS } from "./tools.ts";
+
+const READS = new Set(TOOLS.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name));
+const counts = (body: unknown) => {
+  const m = body as { method?: unknown; params?: { name?: unknown } } | null;
+  return m?.method === "tools/call" && !READS.has(String(m.params?.name));
+};
 import { originOf, resourceMetadataUrl } from "./oauth.tsx";
 import { askingAs, inCompany, SYSTEM } from "../tenancy.ts";
 import { onlyCompany } from "../kernel/directory.ts";
@@ -52,14 +59,18 @@ export function mcpRoute(sql: postgres.Sql, opts: { rootHost: string; read?: pos
     if (!agent) return rpcError(c, 401, "This needs an agent's key for this company, from Bike's Settings.", { "WWW-Authenticate": `Bearer realm="Bike", resource_metadata="${resourceMetadataUrl(originOf(c as never))}"` });
     askingAs(agent.person);
     const now = opts.now?.() ?? new Date();
-    const counted = await countCall(sql, company, agent.id, now);
-    if (!counted.ok) return rpcError(c, 429, `Too many calls. Try again in ${counted.retryInMinutes} minutes.`, { "Retry-After": String(counted.retryInMinutes * 60) });
 
     let body: unknown;
     try {
       body = await c.req.json();
     } catch {
       return c.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "The request isn't JSON." } }, 400);
+    }
+    // The hourly limit counts what changes something or asks Bike's AI; reads and the handshake don't count (Dec 10:
+    // an agent's morning routine reads a hundred times).
+    if (counts(body)) {
+      const counted = await countCall(sql, company, agent.id, now);
+      if (!counted.ok) return rpcError(c, 429, `Too many calls. Try again in ${counted.retryInMinutes} minutes.`, { "Retry-After": String(counted.retryInMinutes * 60) });
     }
     const answer = await handle(body, { sql, company, agent, ...(opts.read ? { read: opts.read } : {}), ...(opts.now ? { now: opts.now } : {}) });
     return answer ? c.json(answer) : c.body(null, 202);
