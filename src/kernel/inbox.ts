@@ -141,7 +141,7 @@ function shown(call: Call, sheet: Sheet, columnId: string, v: unknown, f: Format
   if (v === null || v === undefined || v === "") return "—";
   const c = sheet.columns.find((x) => x.id === columnId);
   if (c?.type === "money" && typeof v === "number") return formatMoney(v, f);
-  if ((c?.type === "date" || c?.type === "datetime") && typeof v === "string") return formatDate(v.slice(0, 10), f);
+  if ((c?.type === "date" || c?.type === "datetime") && typeof v === "string") return c.type === "datetime" ? displayValue(c, v, {}, f) : formatDate(v.slice(0, 10), f);
   if (c?.type === "choice") return c.options?.find((o) => o.id === v)?.name ?? String(v);
   if (c?.type === "person") return call.setup.people.get(String(v))?.name ?? "Someone";
   if (c?.type === "link") return "a row";

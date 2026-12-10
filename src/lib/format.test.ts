@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currencySign, dayRange, displayValue, formatDate, formatDay, formatMoney, formatNumber, formatsOf, formatUtc, relativeDay, tenure, type Formats } from "./format.ts";
+import { currencySign, dayRange, displayValue, formatDate, formatDay, formatMoney, formatNumber, formatsOf, formatUtc, fromZoned, relativeDay, tenure, zoned, type Formats } from "./format.ts";
 
 const INDIA: Formats = { currency: "INR", grouping: "indian", dates: "dmy", yearStart: 4 };
 
@@ -63,6 +63,16 @@ describe("format", () => {
     expect(displayValue({ type: "number" }, 1_234_567, {}, INDIA)).toBe("12,34,567");
     expect(displayValue({ type: "datetime" }, "2026-11-14T09:30:00Z", {}, INDIA)).toBe("14 Nov 2026, 09:30");
     expect(formatMoney(100_000, { ...INDIA, currency: "EUR", grouping: "standard" })).toBe("€1,000");
+  });
+
+  it("writes a date and time on the company's clock (Dec 10: an interview at 11:00 in India read 05:30)", () => {
+    const kolkata = { ...INDIA, timeZone: "Asia/Kolkata" };
+    expect(displayValue({ type: "datetime" }, "2026-12-12T05:30:00.000Z", {}, kolkata)).toBe("12 Dec 2026, 11:00");
+    expect(displayValue({ type: "datetime" }, "2026-12-11T20:00:00.000Z", {}, kolkata)).toBe("12 Dec 2026, 01:30");
+    expect(zoned("2026-07-01T15:00:00.000Z", "America/Chicago")).toEqual({ day: "2026-07-01", time: "10:00" });
+    expect(fromZoned("2026-12-12", "11:00", "Asia/Kolkata")).toBe("2026-12-12T05:30:00.000Z");
+    expect(fromZoned("2026-07-01", "10:00", "America/Chicago")).toBe("2026-07-01T15:00:00.000Z");
+    expect(fromZoned("2026-01-15", "10:00", "America/Chicago")).toBe("2026-01-15T16:00:00.000Z");
   });
 
   it("empty settings read as dollars, from January", () => {

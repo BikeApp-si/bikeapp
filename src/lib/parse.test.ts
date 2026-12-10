@@ -19,6 +19,10 @@ describe("parse", () => {
     expect(parseInput("days", "2.5", "Notice").ok).toBe(false);
     expect(parseInput("money_range", "90,000 – 120,000", "Salary band")).toEqual({ ok: true, value: { from: 9_000_000, to: 12_000_000 } });
     expect(parseInput("datetime", "Oct 28, 2026 14:30", "When")).toEqual({ ok: true, value: "2026-10-28T14:30:00.000Z" });
+    // On the company's clock: 11:00 typed in India is 05:30 in UTC, and reads back as 11:00.
+    const kolkata = { currency: "INR", grouping: "indian" as const, dates: "dmy" as const, yearStart: 4, timeZone: "Asia/Kolkata" };
+    expect(parseInput("datetime", "12 Dec 2026 11:00", "When", kolkata)).toEqual({ ok: true, value: "2026-12-12T05:30:00.000Z" });
+    expect(inputText("datetime", "2026-12-12T05:30:00.000Z", kolkata)).toBe("12 Dec 2026 11:00");
     expect(parseInput("text", "  Northwind ", "Customer")).toEqual({ ok: true, value: "Northwind" });
     expect(parseInput("date", "", "Start")).toEqual({ ok: true, value: null });
   });

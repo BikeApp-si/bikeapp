@@ -1,4 +1,4 @@
-import { formatDate, formatNumber, US, type Formats } from "./format.ts";
+import { formatDate, formatNumber, fromZoned, US, zoned, type Formats } from "./format.ts";
 
 // What a person types into a form field, turned into the value the kernel stores (and back). The kernel
 // checks the value again when it is saved; this only reads the text.
@@ -62,7 +62,7 @@ export function parseInput(type: string, text: string, name: string, f: Formats 
     case "datetime": {
       const m = /^(.+?)[,\s]+(\d{1,2}):(\d{2})$/.exec(t);
       const d = m && parseDate(m[1]!);
-      return d ? ok(`${d}T${pad(Number(m![2]))}:${m![3]}:00.000Z`) : bad(`${name} must be a date and time, like ${formatDate("2025-11-15", f)} 14:30.`);
+      return d ? ok(fromZoned(d, `${pad(Number(m![2]))}:${m![3]}`, f.timeZone)) : bad(`${name} must be a date and time, like ${formatDate("2025-11-15", f)} 14:30.`);
     }
     default:
       return ok(t);
@@ -84,7 +84,11 @@ export function inputText(type: string, v: unknown, f: Formats = US): string {
     case "date":
       return typeof v === "string" ? formatDate(v, f) : "";
     case "datetime":
-      return typeof v === "string" ? `${formatDate(v, f)} ${v.slice(11, 16)}` : "";
+      if (typeof v !== "string") return "";
+      {
+        const z = zoned(v, f.timeZone);
+        return `${formatDate(z.day, f)} ${z.time}`;
+      }
     default:
       return String(v);
   }
