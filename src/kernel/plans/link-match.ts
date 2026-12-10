@@ -23,6 +23,14 @@ export type LinkResult = { links: FoundLink[]; skipped: { sheet: Sheet; column: 
 
 const TEXT = new Set(["text", "long_text", "email", "phone", "url"]);
 const norm = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : "");
+// A cell that stands for nothing ("-", "—", "n/a", "none") is no id: left out of the counts, as an empty cell is.
+const BLANK = new Set(["n/a", "na", "none", "null", "nil"]);
+const idOf = (v: unknown) => {
+  const s = norm(v);
+  return !s || BLANK.has(s) || !/[\p{L}\p{N}]/u.test(s) ? "" : s;
+};
+// How much of a column must match before a near miss is said, rather than passed over.
+const NEAR = 0.5;
 // How much of a column must match for it to be a link, and how close a second column may come before it's unclear.
 const ENOUGH = 0.8;
 const CLOSE = 0.05;
@@ -68,7 +76,7 @@ function keysOf(src: Source): Map<number, Map<string, string>> {
     const m = new Map<string, string>();
     let unique = true;
     for (const [row, line] of src.lines) {
-      const v = norm(src.table.table[line + 1]?.[k]);
+      const v = idOf(src.table.table[line + 1]?.[k]);
       if (!v) continue;
       if (m.has(v)) {
         unique = false;
@@ -103,10 +111,11 @@ export function findLinks(sheets: LinkSheet[], tables: LinkTable[]): LinkResult 
       const toKeys = keyOf(toSrc);
       // Each file column against each key column: how many of its values are a key.
       const scored: { c: number; k: number; score: number; hits: number; map: Map<string, string> }[] = [];
+      let near: { c: number; score: number; hits: number; of: number } | null = null;
       for (let c = 0; c < header.length; c++) {
         const values: string[] = [];
         for (const line of src.lines.values()) {
-          const v = norm(src.table.table[line + 1]?.[c]);
+          const v = idOf(src.table.table[line + 1]?.[c]);
           if (v) values.push(v);
         }
         if (!values.length) continue;
@@ -115,13 +124,17 @@ export function findLinks(sheets: LinkSheet[], tables: LinkTable[]): LinkResult 
           const hits = values.filter((v) => map.has(v)).length;
           const score = hits / values.length;
           if (score >= ENOUGH) scored.push({ c, k, score, hits, map });
+          else if (score >= NEAR && (!near || score > near.score)) near = { c, score, hits, of: values.length };
         }
       }
       scored.sort((a, b) => b.score - a.score || b.hits - a.hits);
       const best = scored[0];
-      if (!best) continue;
+      if (!best) {
+        if (near) result.skipped.push({ sheet, column, why: `only ${near.hits.toLocaleString("en-US")} of ${near.of.toLocaleString("en-US")} ${header[near.c]} values are in ${to.sheet.name}` });
+        continue;
+      }
       // A second column that comes close but links rows elsewhere makes it unclear: nothing is linked.
-      const targets = (c: number, map: Map<string, string>) => [...src.lines].map(([row, line]) => [row, map.get(norm(src.table.table[line + 1]?.[c])) ?? null] as const);
+      const targets = (c: number, map: Map<string, string>) => [...src.lines].map(([row, line]) => [row, map.get(idOf(src.table.table[line + 1]?.[c])) ?? null] as const);
       const mine = new Map(targets(best.c, best.map));
       const rival = scored.find((x) => x.c !== best.c && best.score - x.score <= CLOSE && targets(x.c, x.map).some(([row, t]) => t && mine.get(row) && mine.get(row) !== t));
       if (rival) {
@@ -132,8 +145,8 @@ export function findLinks(sheets: LinkSheet[], tables: LinkTable[]): LinkResult 
       const byId = new Map(src.s.rows.map((x) => [x.id, x]));
       for (const [row, line] of src.lines) {
         const raw = (src.table.table[line + 1]?.[best.c] ?? "").trim();
-        if (!raw) continue;
-        const target = best.map.get(norm(raw));
+        if (!idOf(raw)) continue;
+        const target = best.map.get(idOf(raw));
         const r = byId.get(row)!;
         if (r.data[column.id]) continue; // already linked: kept as it is
         if (target) link.set.push({ row, target });
