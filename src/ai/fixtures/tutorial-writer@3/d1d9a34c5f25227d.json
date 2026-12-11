@@ -1,0 +1,21 @@
+{
+  "message": "{\"access\":{\"capability\":\"Stock\",\"admin\":true,\"view\":null,\"sheets\":[{\"name\":\"Items\",\"one\":\"item\",\"many\":\"items\",\"sees\":\"all\",\"add\":\"New item\",\"edit\":true,\"delete\":true,\"steps\":[],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Item\",\"In stock\"]},{\"name\":\"Moves\",\"one\":\"move\",\"many\":\"moves\",\"sees\":\"all\",\"add\":\"New move\",\"edit\":false,\"delete\":false,\"reverse\":true,\"steps\":[],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Move\",\"Item\",\"Quantity\",\"By\",\"Date\",\"In stock after\",\"Reverses\"]}],\"rules\":[]}}",
+  "retry": {
+    "answer": "{\"purpose\":\"Where you keep track of what is in stock and record each move of items.\",\"steps\":[{\"title\":\"Add an item\",\"text\":\"Add a new item to the list when Fernwood Labs starts stocking it. Give it its name and how much is in stock.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Items\",\"step\":null}},{\"title\":\"Check what is in stock\",\"text\":\"Look through the items to see how much of each one is in stock.\",\"does\":{\"kind\":\"read\",\"sheet\":\"Items\",\"step\":null}},{\"title\":\"Record a move\",\"text\":\"Add a new move each time items come in or go out. Pick the item, the quantity, who made the move and the date.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Moves\",\"step\":null}}],\"waits\":[],\"cannot\":[\"You can't edit or delete a move; reverse it instead.\"]}",
+    "problems": [
+      "“You can't edit or delete a move; reverse it instead.”: this person is an admin and can do this; leave it out of cannot."
+    ]
+  },
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"purpose\":\"Where you keep track of what is in stock and record each move of items.\",\"steps\":[{\"title\":\"Add an item\",\"text\":\"Add a new item to the list when Fernwood Labs starts stocking it. Give it its name and how much is in stock.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Items\",\"step\":null}},{\"title\":\"Check what is in stock\",\"text\":\"Look through the items to see how much of each one is in stock.\",\"does\":{\"kind\":\"read\",\"sheet\":\"Items\",\"step\":null}},{\"title\":\"Record a move\",\"text\":\"Add a new move each time items come in or go out. Pick the item, the quantity, who made the move and the date.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Moves\",\"step\":null}}],\"waits\":[],\"cannot\":[]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 610,
+      "tokensOut": 250,
+      "cacheRead": 1620,
+      "cacheWrite": 0
+    },
+    "ms": 1750
+  }
+}

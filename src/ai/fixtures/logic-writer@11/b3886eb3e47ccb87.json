@@ -1,0 +1,16 @@
+{
+  "message": "Capabilities:\n[\n {\n  \"name\": \"Deal desk\",\n  \"sheets\": [\n   {\n    \"name\": \"Companies\",\n    \"kind\": \"list\",\n    \"columns\": [\n     \"Company (text; required)\",\n     \"Website (text)\",\n     \"Data stack (choice; choices: Snowflake, BigQuery, Postgres)\"\n    ]\n   },\n   {\n    \"name\": \"People\",\n    \"kind\": \"list\",\n    \"columns\": [\n     \"Name (text; required)\",\n     \"CRM id (text)\",\n     \"Email (email)\",\n     \"Role (choice; choices: Founder, Engineer, Analyst)\",\n     \"Company (link; links to Companies)\"\n    ]\n   },\n   {\n    \"name\": \"Deals\",\n    \"kind\": \"list\",\n    \"columns\": [\n     \"Deal (text; required)\",\n     \"Company (link; links to Companies)\",\n     \"Plan (choice; choices: Starter, Growth)\",\n     \"Value (money)\",\n     \"Status date (date)\",\n     \"Status (step)\",\n     \"Next action (date)\"\n    ],\n    \"steps\": [\n     \"New (start)\",\n     \"Trial\",\n     \"Won (last)\",\n     \"Lost (exit)\"\n    ]\n   },\n   {\n    \"name\": \"Activities\",\n    \"kind\": \"list\",\n    \"columns\": [\n     \"Subject (text; required)\",\n     \"Type (choice; choices: Call, Email, Meeting)\",\n     \"Deal (link; required; links to Deals)\",\n     \"Date (date)\"\n    ]\n   }\n  ],\n  \"roles\": [\n   \"Sales: every row\"\n  ],\n  \"rules\": [\n   \"Email Wade on every new deal\",\n   \"When a deal is added, ask Wade to set its next action\"\n  ]\n }\n]\n\nSentences:\n1. When a deal's Status changes, set its Status date to today",
+  "retry": null,
+  "response": {
+    "model": "claude-sonnet-5-5",
+    "text": "{\"rules\":[{\"capability\":\"Deal desk\",\"sheet\":\"Deals\",\"text\":\"When a deal's Status changes, set its Status date to today\",\"when\":\"A deal's Status changes\",\"then\":\"Its Status date is set to today\",\"trigger\":{\"kind\":\"field_changed\",\"step\":null,\"field\":\"Status\",\"date\":null,\"offset_days\":null},\"condition\":null,\"actions\":[{\"kind\":\"update_row_in\",\"step\":null,\"target\":{\"capability\":\"Deal desk\",\"sheet\":\"Deals\"},\"via\":null,\"map\":[{\"column\":\"Status date\",\"value\":\"{\\\"ref\\\":\\\"today\\\"}\"}],\"people\":[],\"columns\":[],\"message\":null,\"person\":null,\"column\":null,\"manager_of\":null,\"until\":null,\"label\":null,\"decision\":null,\"question\":null,\"answer_column\":null,\"digest\":null}]}],\"could_not\":[]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 600,
+      "tokensOut": 282,
+      "cacheRead": 8437,
+      "cacheWrite": 0
+    },
+    "ms": 2090
+  }
+}

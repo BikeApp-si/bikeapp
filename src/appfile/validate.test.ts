@@ -148,6 +148,16 @@ describe("validateFile", () => {
     expect(withTrigger({ kind: "enters_step", step: "draft", from: "added" }).join()).toMatch(/only a date rule/);
   });
 
+  it("a rule changes the row that ran it only in its own sheet, and never from a schedule", () => {
+    const base = { id: "r1", text: "Stamp", reading: { when: "w", then: "t" }, enabled: true };
+    const self = (target: object) => ({ kind: "update_row_in" as const, target: target as { sheet: string }, map: { start: { ref: "today" as const } } });
+    const withRule = (trigger: object, target: object) => errorsOf(edit((f) => f.rules.push({ ...base, trigger: trigger as never, actions: [self(target)] })));
+    expect(withRule({ kind: "field_changed", sheet: "contracts", field: "status" }, { sheet: "contracts" })).toEqual([]);
+    expect(withRule({ kind: "field_changed", sheet: "contracts", field: "status" }, { sheet: "other" }).join()).toMatch(/writes to a sheet that doesn't exist/);
+    expect(withRule({ kind: "field_changed", sheet: "contracts", field: "status" }, { capability: RECEIPTS, sheet: "receipts" }).join()).toMatch(/changes the row itself, but in another sheet/);
+    expect(withRule({ kind: "repeats", sheet: "contracts", every: { unit: "day" } }, { sheet: "contracts" }).join()).toMatch(/repeats, so all it can do is add rows/);
+  });
+
   it("the row itself fills only a link back to its sheet, and only in a field map", () => {
     const f = edit((f) => {
       f.sheets.push({ id: "notes", name: "Notes", kind: "list", titleColumn: "text", columns: [{ id: "text", name: "Text", type: "text" }, { id: "contract", name: "Contract", type: "link", link: { sheet: "contracts" } }] });

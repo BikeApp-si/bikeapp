@@ -1,0 +1,16 @@
+{
+  "message": "How it reads now:\nCompanies sheet\nCompany (text, required), Website (text), Data stack (Snowflake, BigQuery or Postgres).\n\nPeople sheet\nName (text, required), CRM id (text), Email (email), Role (Founder, Engineer or Analyst), Company (one row from Companies).\n\nDeals sheet\nDeal (text, required), Company (one row from Companies), Plan (Starter or Growth), Value (money).\n\nActivities sheet\nSubject (text, required), Type (Call, Email or Meeting), Deal (one row from Deals, required), Date (date).\n\nSteps\nNew → Trial → Won or Lost\n\nWho can see and do what\nWade Wilson sees every company, add, edit and move them, and change how it works.\nEveryone else sees nothing.\n\nComing soon\nConnections to other software\n\nThis chat so far:\nWade Wilson: Add Champion and Economic buyer to the roles in People, and Scale to the plans in Deals\nBike: (sent a preview)\nWade Wilson: Make Data stack in Companies plain text instead of a choice\nBike: (sent a preview)\nWade Wilson: Not every activity has a deal, so make Deal optional in Activities\nBike: (sent a preview)\n\nLatest message from Wade Wilson:\nKeep CRM id unique in People, so we can match rows when we import",
+  "retry": null,
+  "response": {
+    "model": "claude-sonnet-5-5",
+    "text": "{\"type\":\"change\",\"reply\":\"CRM id in People will be kept unique. Bike will refuse a second person with the same CRM id, whether it is typed, added by a rule or imported. There are no people yet, so nothing clashes today.\",\"title\":\"Unique CRM id\",\"changes\":[{\"kind\":\"set_unique\",\"sheet\":\"People\",\"new_sheet\":null,\"column\":null,\"step\":null,\"after\":null,\"rename\":null,\"movers\":null,\"role\":null,\"person\":null,\"rule\":null,\"view\":null,\"labels\":null,\"hint\":null,\"sort\":null,\"check\":null,\"form\":null,\"show_when\":null,\"access\":null,\"link\":null,\"explain\":\"CRM id can't be the same on two people, so imports can match rows.\",\"part\":\"CRM id is unique in People\",\"unique\":{\"column\":\"CRM id\",\"unique\":true}}],\"clarify\":null}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 449,
+      "tokensOut": 381,
+      "cacheRead": 15513,
+      "cacheWrite": 0
+    },
+    "ms": 3216
+  }
+}

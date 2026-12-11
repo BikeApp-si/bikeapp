@@ -136,7 +136,7 @@ function describe(call: Call, app: LoadedApp, sheet: Sheet, a: Action, data: Dat
     case "create_row_in":
       return `start a row in ${target?.file.name ?? "another app"}`;
     case "update_row_in":
-      return `update its row in ${target?.file.name ?? "another app"}`;
+      return a.via === undefined ? `set ${Object.keys(a.map).map((c) => sheet.columns.find((x) => x.id === c)?.name ?? c).join(", ")}` : `update its row in ${target?.file.name ?? "another app"}`;
     case "notify":
       return `tell ${[...(a.people ?? []).map(name), ...(a.columns ?? []).map((c) => name(data[c]))].filter(Boolean).join(", ") || "nobody"}`;
     case "ai_step":
@@ -167,7 +167,7 @@ function summarise(app: LoadedApp, sheet: Sheet, rule: Rule, n: number): string 
       return `${lead} started ${n} ${n === 1 ? "row" : "rows"} in ${other ? "another app" : sheet.name} from ${rowsWord}.`;
     }
     case "update_row_in":
-      return `${lead} updated the linked row of ${rowsWord}.`;
+      return a.via === undefined ? `${lead} changed ${rowsWord}.` : `${lead} updated the linked row of ${rowsWord}.`;
     case "notify":
       return `${lead} sent a reminder about ${rowsWord}.`;
     case "ai_step":

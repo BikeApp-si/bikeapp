@@ -1,0 +1,16 @@
+{
+  "message": "{\"access\":{\"capability\":\"Spend\",\"admin\":false,\"view\":null,\"sheets\":[{\"name\":\"Expenses\",\"one\":\"expense\",\"many\":\"expenses\",\"sees\":\"all\",\"add\":\"Add an expense\",\"edit\":true,\"delete\":true,\"steps\":[\"Needs a receipt\",\"Submitted\",\"Approved\",\"Paid\",\"Rejected\"],\"movesFrom\":[\"Needs a receipt\",\"Submitted\",\"Approved\"],\"movesTo\":[\"Needs a receipt\",\"Submitted\",\"Approved\",\"Paid\",\"Rejected\"],\"stepRules\":[\"Out of Needs a receipt: only by the person who submitted the expense\",\"Approved: not by the person who submitted the expense\",\"Rejected: not by the person who submitted the expense\"],\"columns\":[\"What for\",\"Who\",\"Date\",\"Amount\",\"Category\",\"Project\",\"Billable to the client\",\"Paid with\",\"Receipt\",\"Paid on\",\"Note\"]},{\"name\":\"Purchases\",\"one\":\"purchase\",\"many\":\"purchases\",\"sees\":\"all\",\"add\":\"Request a purchase\",\"edit\":true,\"delete\":true,\"steps\":[\"Submitted\",\"Approved\",\"Ordered\",\"Received\",\"Rejected\"],\"movesFrom\":[\"Submitted\",\"Approved\",\"Ordered\"],\"movesTo\":[\"Submitted\",\"Approved\",\"Ordered\",\"Received\",\"Rejected\"],\"stepRules\":[\"Approved: not by the person who submitted the purchase\",\"Rejected: not by the person who submitted the purchase\"],\"columns\":[\"What\",\"Requested by\",\"Date\",\"Supplier\",\"Amount\",\"Project\",\"Quote\"]}],\"rules\":[\"Submitted expenses wait on finance to approve them.\"]}}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"purpose\":\"Where you claim back what you paid for work, and ask for things your projects need to be bought.\",\"steps\":[{\"title\":\"Add an expense\",\"text\":\"Add an expense for something you paid for work. Fill in what it was for, the amount, the date and the project, and attach the receipt if you have it.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Expenses\",\"step\":null}},{\"title\":\"Check your expenses\",\"text\":\"Look through your expenses to see which are waiting for a receipt, submitted, approved or paid. You see only your own expenses.\",\"does\":{\"kind\":\"read\",\"sheet\":\"Expenses\",\"step\":null}},{\"title\":\"Request a purchase\",\"text\":\"Ask for something your project needs by requesting a purchase. Give what it is, the supplier, the amount and the project, and attach a quote if there is one.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Purchases\",\"step\":null}},{\"title\":\"Check your purchases\",\"text\":\"Look through the purchases you have requested to see where each one has got to.\",\"does\":{\"kind\":\"read\",\"sheet\":\"Purchases\",\"step\":null}}],\"waits\":[\"Finance approves submitted expenses.\",\"Your expense waits for finance to approve it before it is paid.\"],\"cannot\":[\"You can't approve or pay your own expenses.\",\"You can't move an approved or rejected expense back to where it was submitted by someone else.\"]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 524,
+      "tokensOut": 442,
+      "cacheRead": 1620,
+      "cacheWrite": 0
+    },
+    "ms": 2990
+  }
+}

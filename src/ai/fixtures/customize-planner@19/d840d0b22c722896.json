@@ -1,0 +1,16 @@
+{
+  "message": "How it reads now:\nPurchases sheet\nWhat (text, required), Team (Engineering, Marketing, Sales, Operations or People), Requested by (person, whoever adds it), Date (date, today), Supplier (text).\nSteps: Submitted → Approved → Ordered → Received or Rejected.\nApproved: not by the person who asked\nRejected: not by the person who asked\n\nPurchase lines sheet\nItem (text, required), Quantity (number, required), Unit price (money, required).\n\nExpenses sheet\nWhat for (text, required), Who (person, required, whoever adds it), Date (date, required), Amount (money, required), Category (Meals, Travel, Software, Cloud, Office or Other), Paid with (My own card or Company card), Receipt (file), Paid on (date), Note (text).\nThe form: Basics (What for, Who, Date, Amount, Category and Note), Payment (Paid with, Receipt and Paid on). Asked when creating: What for, Who, Date, Amount and Receipt.\nSteps: Needs a receipt → Submitted → Approved → Paid or Rejected.\nNeeds a receipt: only the person who asked moves it on\nApproved: not by the person who asked\nRejected: not by the person who asked\n\nWhat happens by itself\nAn expense added with its receipt is Submitted.\nWhen a receipt is attached to an expense that needs one, it is Submitted.\nSubmitted expenses wait on Lena to approve them.\nAn expense without a category: an AI step suggests one, Lena confirms.\n\nWho can see and do what\nLena Ortiz and Wade Wilson see every purchase, add, edit and move them, and change how it works.\nEveryone sees their own purchases and expenses and can add, edit and move them.\nKrishna sees every purchase, move them.\n\nConnections\nPeople fills Requested by.\nPeople fills Who.\n\nComing soon\nConnections to other software\n\nLatest message from Wade Wilson:\nWhen a purchase is received, raise a draft bill from its supplier for its total, to Office expenses, at 18% GST.",
+  "retry": null,
+  "response": {
+    "model": "claude-sonnet-5-5",
+    "text": "{\"type\":\"change\",\"reply\":\"When a purchase moves to Received, Bike will raise a draft bill from its supplier for the purchase's total, to Office expenses, at 18% GST. Someone in Accounts checks and posts it.\",\"title\":\"Draft bill on receipt\",\"changes\":[{\"kind\":\"rule\",\"sheet\":null,\"new_sheet\":null,\"column\":null,\"step\":null,\"after\":null,\"rename\":null,\"movers\":null,\"role\":null,\"person\":null,\"rule\":{\"sentence\":\"When a purchase is Received, raise a draft bill in Accounts from its Supplier for its Total, to the account Office expenses, at 18% GST.\",\"replaces\":null},\"view\":null,\"labels\":null,\"hint\":null,\"sort\":null,\"check\":null,\"form\":null,\"show_when\":null,\"access\":null,\"link\":null,\"explain\":\"When a purchase is received, a draft bill is raised from its supplier for its total, to Office expenses, at 18% GST.\",\"part\":\"Draft bill when a purchase is received\"}],\"clarify\":null}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 675,
+      "tokensOut": 445,
+      "cacheRead": 0,
+      "cacheWrite": 16818
+    },
+    "ms": 3061
+  }
+}

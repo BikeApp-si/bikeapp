@@ -1,0 +1,16 @@
+{
+  "message": "The chat so far:\nAdmin: Add an Offers sheet\nBike: Hiring already has 6 sheets, which is the most an app can have, so I can't add a 7th. Referrals, Agencies and Job boards have no rows yet. I can turn one of them into Offers. Which one should it be?\n\nLatest message:\nAdd an Offers sheet",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"way\":\"change\"}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 118,
+      "tokensOut": 10,
+      "cacheRead": 620,
+      "cacheWrite": 7
+    },
+    "ms": 1319
+  }
+}

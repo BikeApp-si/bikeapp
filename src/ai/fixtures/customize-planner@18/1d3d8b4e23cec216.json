@@ -1,0 +1,16 @@
+{
+  "message": "How it reads now:\nCompanies sheet\nCompany (text, required), Website (text), Data stack (Snowflake, BigQuery or Postgres).\n\nPeople sheet\nName (text, required), CRM id (text), Email (email), Role (Founder, Engineer or Analyst), Company (one row from Companies).\n\nDeals sheet\nDeal (text, required), Company (one row from Companies), Plan (Starter or Growth), Value (money), Next action (date).\n\nActivities sheet\nSubject (text, required), Type (Call, Email or Meeting), Deal (one row from Deals, required), Date (date).\n\nSteps\nNew → Trial → Won or Lost\n\nWhat happens by itself\nEmail Wade on every new deal\nWhen a deal is added, ask Wade to set its next action\n\nWho can see and do what\nWade Wilson sees every company, add, edit and move them, and change how it works.\nEveryone else sees nothing.\n\nComing soon\nConnections to other software\n\nThis chat so far:\nWade Wilson: Every morning at 7, email Wade one list of the open deals whose next action is today or earlier\nBike: (sent a preview)\nWade Wilson: Pause the rule that emails Wade on every new deal\n\nLatest message from Wade Wilson:\nAdd a Status date to deals, and whenever a deal's status changes, set its Status date to today",
+  "retry": null,
+  "response": {
+    "model": "claude-sonnet-5-5",
+    "text": "{\"type\":\"change\",\"reply\":\"I'll add a Status date to deals. A new rule sets it to today whenever a deal's Status changes.\",\"title\":\"Status date on deals\",\"changes\":[{\"kind\":\"add_column\",\"sheet\":\"Deals\",\"new_sheet\":null,\"column\":{\"name\":\"Status date\",\"type\":\"date\",\"required\":false,\"default\":null,\"options\":[],\"link\":null,\"formula\":null,\"result\":null},\"step\":null,\"after\":null,\"rename\":null,\"movers\":null,\"role\":null,\"person\":null,\"rule\":null,\"view\":null,\"labels\":null,\"hint\":null,\"sort\":null,\"check\":null,\"form\":null,\"show_when\":null,\"access\":null,\"link\":null,\"explain\":\"Adds a Status date column to deals.\",\"part\":\"Deals: Status date column\"},{\"kind\":\"rule\",\"sheet\":\"Deals\",\"new_sheet\":null,\"column\":null,\"step\":null,\"after\":null,\"rename\":null,\"movers\":null,\"role\":null,\"person\":null,\"rule\":{\"sentence\":\"When a deal's Status changes, set its Status date to today\",\"replaces\":null},\"view\":null,\"labels\":null,\"hint\":null,\"sort\":null,\"check\":null,\"form\":null,\"show_when\":null,\"access\":null,\"link\":null,\"explain\":\"Sets the Status date to today each time a deal's Status changes.\",\"part\":\"Rule: Status date set when Status changes\"}],\"clarify\":null}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 441,
+      "tokensOut": 835,
+      "cacheRead": 15451,
+      "cacheWrite": 0
+    },
+    "ms": 6037
+  }
+}

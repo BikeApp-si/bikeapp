@@ -1,0 +1,16 @@
+{
+  "message": "The chat so far:\nAdmin: Add this rule\nBike: Applying the change to Customer contracts. This takes a few seconds.\nAdmin: Make sure big contracts are handled properly.\nBike: Big contracts over $50,000 already go through a legal review by Lena before they're Active. I'm not sure what more you want. Which of these is closest?\n\nLatest message:\nAdd Leo Grant as a contract owner for the Northwind account.",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"way\":\"change\"}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 148,
+      "tokensOut": 10,
+      "cacheRead": 620,
+      "cacheWrite": 10
+    },
+    "ms": 968
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "message": "{\"access\":{\"capability\":\"Spend\",\"admin\":true,\"view\":null,\"sheets\":[{\"name\":\"Purchases\",\"one\":\"purchase\",\"many\":\"purchases\",\"sees\":\"all\",\"add\":\"Request a purchase\",\"edit\":true,\"delete\":true,\"steps\":[\"Submitted\",\"Approved\",\"Ordered\",\"Received\",\"Rejected\"],\"movesFrom\":[\"Submitted\",\"Approved\",\"Ordered\"],\"movesTo\":[\"Submitted\",\"Approved\",\"Ordered\",\"Received\",\"Rejected\"],\"stepRules\":[\"Approved: not by the person who submitted the purchase\",\"Rejected: not by the person who submitted the purchase\"],\"columns\":[\"What\",\"Team\",\"Requested by\",\"Date\",\"Supplier\",\"Total\"]},{\"name\":\"Expenses\",\"one\":\"expense\",\"many\":\"expenses\",\"sees\":\"all\",\"add\":\"Add an expense\",\"edit\":true,\"delete\":true,\"steps\":[\"Needs a receipt\",\"Submitted\",\"Approved\",\"Paid\",\"Rejected\"],\"movesFrom\":[\"Needs a receipt\",\"Submitted\",\"Approved\"],\"movesTo\":[\"Needs a receipt\",\"Submitted\",\"Approved\",\"Paid\",\"Rejected\"],\"stepRules\":[\"Out of Needs a receipt: only by the person who submitted the expense\",\"Approved: not by the person who submitted the expense\",\"Rejected: not by the person who submitted the expense\"],\"columns\":[\"What for\",\"Who\",\"Date\",\"Amount\",\"Category\",\"Paid with\",\"Receipt\",\"Paid on\",\"Note\"]}],\"rules\":[]}}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"purpose\":\"Where you request purchases and add expenses for Fernwood Labs, and move them along as they are approved, paid, or received.\",\"steps\":[{\"title\":\"Request a purchase\",\"text\":\"Use Request a purchase to ask for something your team needs. Fill in what it is, the supplier, and the total. It starts as Submitted.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Purchases\",\"step\":null}},{\"title\":\"Add an expense\",\"text\":\"Use Add an expense for money you spent for work. Add the amount, the date, and the category. If there is no receipt yet, it stays at Needs a receipt.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Expenses\",\"step\":null}},{\"title\":\"Approve purchases and expenses that wait on you\",\"text\":\"Open Purchases and Expenses and look for rows at Submitted. Move them on to Approved, or to Rejected. You can't approve or reject your own.\",\"does\":{\"kind\":\"move\",\"sheet\":\"Purchases\",\"step\":\"Approved\"}},{\"title\":\"Mark approved expenses as paid\",\"text\":\"Find expenses at Approved and move them to Paid once the money has gone out. Add the date paid in Paid on.\",\"does\":{\"kind\":\"move\",\"sheet\":\"Expenses\",\"step\":\"Paid\"}},{\"title\":\"Mark ordered purchases as received\",\"text\":\"When something ordered has arrived, move its purchase from Ordered to Received.\",\"does\":{\"kind\":\"move\",\"sheet\":\"Purchases\",\"step\":\"Received\"}}],\"waits\":[\"Expenses wait at Needs a receipt until the person who submitted them adds the receipt.\",\"Purchases wait at Submitted until someone approves or rejects them.\",\"Ordered purchases wait until they arrive before they can be marked Received.\"],\"cannot\":[\"Nobody can approve or reject their own purchase or expense.\"]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 492,
+      "tokensOut": 1396,
+      "cacheRead": 1620,
+      "cacheWrite": 0
+    },
+    "ms": 7667
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "message": "{\"access\":{\"capability\":\"Customer contracts\",\"admin\":true,\"view\":null,\"sheets\":[{\"name\":\"Contracts\",\"one\":\"contract\",\"many\":\"contracts\",\"sees\":\"all\",\"add\":\"New contract\",\"edit\":true,\"delete\":true,\"steps\":[\"Draft\",\"Signed\",\"Active\",\"Renewal due\",\"Renewed\",\"Ended\"],\"movesFrom\":[\"Draft\",\"Signed\",\"Active\",\"Renewal due\"],\"movesTo\":[\"Draft\",\"Signed\",\"Active\",\"Renewal due\",\"Renewed\",\"Ended\"],\"stepRules\":[],\"columns\":[\"Customer\",\"Value a year\",\"Start\",\"Renews on\",\"Notice\",\"Notice date\",\"Owner\",\"Signed contract\",\"Customer, as typed\"]}],\"rules\":[\"60 days before a contract's notice date, if it is Active, move it to Renewal due and email its owner to ask them to decide on the renewal.\",\"30 days before the notice date, if the contract is still in Renewal due, email Wade, Krishna and the owner.\"]}}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"purpose\":\"Where you keep customer contracts, from first draft through to renewal or end.\",\"steps\":[{\"title\":\"Add a contract\",\"text\":\"Start a new record with New contract, then fill in the customer, value a year, start date, renewal date, notice and owner. Attach the signed contract when you have it.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Contracts\",\"step\":null}},{\"title\":\"Edit a contract's details\",\"text\":\"Open any contract to correct its details, such as the value, dates or owner. Changes are saved on the contract itself.\",\"does\":{\"kind\":\"edit\",\"sheet\":\"Contracts\",\"step\":null}},{\"title\":\"Move a contract along its steps\",\"text\":\"As a contract is drafted, signed or renewed, move it to the next step it belongs in. You can move it to any step from Draft through Ended.\",\"does\":{\"kind\":\"move\",\"sheet\":\"Contracts\",\"step\":\"Signed\"}},{\"title\":\"Look up a contract\",\"text\":\"Search the Contracts list by customer or owner to find the contract and check its step, notice date and renewal date.\",\"does\":{\"kind\":\"read\",\"sheet\":\"Contracts\",\"step\":null}}],\"waits\":[\"About 60 days before a contract's notice date, an Active contract moves to Renewal due and its owner is emailed to decide on the renewal.\",\"About 30 days before the notice date, a contract still in Renewal due emails Wade, Krishna and the owner.\"],\"cannot\":[]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 325,
+      "tokensOut": 467,
+      "cacheRead": 1620,
+      "cacheWrite": 0
+    },
+    "ms": 3182
+  }
+}

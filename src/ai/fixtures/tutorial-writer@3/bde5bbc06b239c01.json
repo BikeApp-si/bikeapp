@@ -1,0 +1,16 @@
+{
+  "message": "{\"access\":{\"capability\":\"Attendance\",\"admin\":false,\"view\":\"Absences in your section\",\"sheets\":[{\"name\":\"Absences\",\"one\":\"absence\",\"many\":\"absences\",\"sees\":\"own\",\"add\":\"Mark an absence\",\"edit\":true,\"delete\":false,\"steps\":[],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Student\",\"Section\",\"Date\",\"Reason\",\"Leave note\",\"Parents called on\",\"Note\",\"Marked by\"]}],\"rules\":[\"An absence with no known reason waits on the class teacher to call the parents.\"]}}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"purpose\":\"Where you record which students in your section are absent, and the reason for each absence.\",\"steps\":[{\"title\":\"Check your section's absences\",\"text\":\"Start from the Absences in your section view. You see only your own absences, so check the list before you add anything new.\",\"does\":{\"kind\":\"read\",\"sheet\":\"Absences\",\"step\":null}},{\"title\":\"Mark an absence\",\"text\":\"Use Mark an absence to add a student who is away. Fill in the student, date, reason and any leave note, and say whether the parents were called.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Absences\",\"step\":null}},{\"title\":\"Update an absence\",\"text\":\"Edit an absence when you learn more, such as a reason or a leave note. You can change the note on any absence you marked.\",\"does\":{\"kind\":\"edit\",\"sheet\":\"Absences\",\"step\":null}}],\"waits\":[\"An absence with no known reason waits on the class teacher to call the parents.\"],\"cannot\":[\"You can't delete an absence once it is marked.\"]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 189,
+      "tokensOut": 816,
+      "cacheRead": 1620,
+      "cacheWrite": 0
+    },
+    "ms": 5167
+  }
+}

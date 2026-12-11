@@ -1,0 +1,16 @@
+{
+  "message": "{\"access\":{\"capability\":\"Stock\",\"admin\":true,\"view\":null,\"sheets\":[{\"name\":\"Items\",\"one\":\"item\",\"many\":\"items\",\"sees\":\"all\",\"add\":\"New item\",\"edit\":true,\"delete\":true,\"steps\":[],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Item\",\"In stock\"]},{\"name\":\"Moves\",\"one\":\"move\",\"many\":\"moves\",\"sees\":\"all\",\"add\":\"New move\",\"edit\":false,\"delete\":false,\"reverse\":true,\"steps\":[],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Move\",\"Item\",\"Quantity\",\"By\",\"Date\",\"In stock after\",\"Reverses\"]}],\"rules\":[]}}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"purpose\":\"Where you keep track of what is in stock and every move of stock in and out.\",\"steps\":[{\"title\":\"Add an item\",\"text\":\"Give each new item its name so it appears in your list of items. Its stock then shows on the same line.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Items\",\"step\":null}},{\"title\":\"Record a move\",\"text\":\"Note each move of stock with its item, quantity and date. The stock left after the move is worked out for you.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Moves\",\"step\":null}},{\"title\":\"Check what is in stock\",\"text\":\"Open the list of items to see how much of each item is in stock now.\",\"does\":{\"kind\":\"read\",\"sheet\":\"Items\",\"step\":null}},{\"title\":\"Correct an item\",\"text\":\"Change an item's name when it needs fixing.\",\"does\":{\"kind\":\"edit\",\"sheet\":\"Items\",\"step\":null}}],\"waits\":[],\"cannot\":[\"You can't change or delete a move once it is recorded.\"]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 243,
+      "tokensOut": 1155,
+      "cacheRead": 1620,
+      "cacheWrite": 0
+    },
+    "ms": 6776
+  }
+}

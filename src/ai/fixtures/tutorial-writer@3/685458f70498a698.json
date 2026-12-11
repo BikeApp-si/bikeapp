@@ -1,0 +1,16 @@
+{
+  "message": "{\"access\":{\"capability\":\"Customers\",\"admin\":true,\"view\":null,\"sheets\":[{\"name\":\"Customers\",\"one\":\"customer\",\"many\":\"customers\",\"sees\":\"all\",\"add\":\"New customer\",\"edit\":true,\"delete\":true,\"steps\":[],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Name\",\"Email\",\"Phone\",\"Account owner\",\"Live value a year\"]}],\"rules\":[]}}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"purpose\":\"Where you keep the list of Fernwood Labs customers, with who owns each account and what each one is worth a year.\",\"steps\":[{\"title\":\"Find a customer\",\"text\":\"Look through the Customers list to find the customer you need. You can check their name, email, phone, account owner and live value a year.\",\"does\":{\"kind\":\"read\",\"sheet\":\"Customers\",\"step\":null}},{\"title\":\"Add a customer\",\"text\":\"Use New customer to add a new customer to the list. Fill in their name, email, phone, account owner and live value a year.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Customers\",\"step\":null}},{\"title\":\"Update a customer\",\"text\":\"Change any detail on a customer that has moved on, such as their phone, account owner or live value a year. You can also remove a customer you no longer need on the list.\",\"does\":{\"kind\":\"edit\",\"sheet\":\"Customers\",\"step\":null}}],\"waits\":[],\"cannot\":[]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 147,
+      "tokensOut": 587,
+      "cacheRead": 1620,
+      "cacheWrite": 0
+    },
+    "ms": 3690
+  }
+}

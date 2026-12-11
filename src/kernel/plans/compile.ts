@@ -205,7 +205,7 @@ function action(world: World, capId: string, sheet: Sheet, a: DraftAction, p: Pr
         }),
       );
       const ref = { ...(targetCap !== capId ? { capability: targetCap } : {}), sheet: target.id };
-      return a.kind === "create_row_in" ? { kind: "create_row_in", target: ref, map } : { kind: "update_row_in", target: ref, via: col(a.via) ?? "", map };
+      return a.kind === "create_row_in" ? { kind: "create_row_in", target: ref, map } : { kind: "update_row_in", target: ref, ...(a.via ? { via: col(a.via) ?? "" } : {}), map };
     }
     case "notify":
       return {
