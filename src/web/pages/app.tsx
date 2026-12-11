@@ -2,7 +2,7 @@
 // Cells change in place, a new row is added as a row of the table, rows move on from their status, and picked rows
 // are deleted as one change; each write goes through the kernel and leaves an Undo bar. Every part re-reads the
 // table with the person's access, also when another person's change arrives (live updates).
-import { ledgerOf, type Column } from "../../appfile/file.ts";
+import { ledgerOf, type Column, type Sheet } from "../../appfile/file.ts";
 import { RowTag } from "../table/row-tag.tsx";
 import { HoverCardBox, LinkedCard, LinkedHover, LinkedName } from "../table/linked-card.tsx";
 import { companyFormats } from "../../kernel/settings.ts";
@@ -103,6 +103,29 @@ function TreeFold({ row }: { row: ViewRow }) {
   );
 }
 
+// How wide a column's text may grow before it ends in "…" (the whole of it is on the row's panel), so one long note
+// doesn't stretch the table past the window: the name 360 px, words 320, names and choices 200; dates, numbers, money
+// and steps keep their own width. A width the person dragged wins (table-keys.js moves it as they drag).
+function capOf(c: Column, sheet: Sheet): number | null {
+  if (c.id === sheet.titleColumn) return 360;
+  if (c.type === "text" || c.type === "long_text" || c.type === "email" || c.type === "url" || c.type === "computed") return 320;
+  if (c.type === "link" || c.type === "choice" || c.type === "person" || c.type === "phone") return 200;
+  return null;
+}
+// Each column's limit, as a variable on the table its cells read: --cap-<column id>.
+const capVar = (c: Column) => `--cap-${c.id}`;
+const capStyle = (c: Column) => `max-width:var(${capVar(c)},none)`;
+function capsOf(v: SheetView) {
+  return v.columns
+    .map((c) => {
+      const own = v.widths[c.id];
+      const cap = own ? own - 20 : capOf(c, v.sheet);
+      return cap ? `${capVar(c)}:${cap}px` : "";
+    })
+    .filter(Boolean)
+    .join(";");
+}
+
 function TableRow({ v, row, base, state }: { v: SheetView; row: ViewRow; base: string; state: string }) {
   return (
     <tr class={ROW} data-row={row.id} {...(row.level !== undefined ? { "data-level": row.level } : {})}>
@@ -118,7 +141,7 @@ function TableRow({ v, row, base, state }: { v: SheetView; row: ViewRow; base: s
             {c.type === "step" ? (
               <StepCell v={v} row={row} base={base} />
             ) : c.id === v.sheet.titleColumn ? (
-              <span class="flex min-w-0 items-center gap-2">
+              <span class="flex min-w-0 items-center gap-2" style={capStyle(c)}>
               {row.level !== undefined ? <TreeFold row={row} /> : null}
               <LinkedHover base={base} id={c.type === "link" && typeof cell.value === "string" ? cell.value : null}>
                 <a href={`${base}?${state}&row=${row.id}`} class="block min-w-0 flex-1 cursor-pointer" hx-get={`${base}/row?${state}&row=${row.id}`} hx-target="#panel" hx-swap="outerHTML" hx-push-url={`${base}?${state}&row=${row.id}`}>
@@ -130,6 +153,10 @@ function TableRow({ v, row, base, state }: { v: SheetView; row: ViewRow; base: s
             ) : c.id === ledgerOf(v.sheet)?.amount && typeof cell.value === "number" && cell.value > 0 ? (
               // A ledger's amount above zero reads "+3 days", so entries in and out read apart (M29).
               <>+{cell.text}</>
+            ) : capOf(c, v.sheet) ? (
+              <div class="truncate" style={capStyle(c)}>
+                <CellText cell={cell} base={base} />
+              </div>
             ) : (
               <CellText cell={cell} base={base} />
             )}
@@ -259,12 +286,13 @@ export function SheetTable({ v, base, open }: { v: SheetView; base: string; open
     );
   return (
     <div id="table" {...refresh} style={UNDER_TOOLBAR} {...{ "x-init": "picked = []" }}>
-      <Grid label={v.sheet.name} class={cn(v.frozen && FROZEN)}>
+      <Grid label={v.sheet.name} class={cn(v.frozen && FROZEN)} style={capsOf(v)}>
         <thead>
           <tr class="group/head">
             <th class={CHECK}>{v.canPick ? <AllCheck /> : null}</th>
             {v.columns.map((c) => (
-              <Head icon={COLUMN_ICONS[c.type]} right={numeric(c)} sorted={v.sort?.column === c.id ? v.sort.dir : null} href={sortHref(c)} width={v.widths[c.id]} resize={`${base}/width?${state}&col=${c.id}`}>
+              // The name column takes the room the others leave; each other column is as wide as what it shows.
+              <Head icon={COLUMN_ICONS[c.type]} right={numeric(c)} sorted={v.sort?.column === c.id ? v.sort.dir : null} href={sortHref(c)} width={v.widths[c.id]} resize={`${base}/width?${state}&col=${c.id}`} cap={capVar(c)} class={cn(c.id !== v.sheet.titleColumn && "w-px")}>
                 {c.name}
               </Head>
             ))}
@@ -978,7 +1006,7 @@ const dataRoutes: RouteDef[] = [
       if (!col || !Number.isFinite(px)) return c.body(null, 400);
       const before = await tablePrefsFor(d.sql, whoOf(c, d), key, v.sheet.id);
       const widths = { ...(before?.widths ?? {}), [col.id]: Math.min(800, Math.max(60, px)) };
-      await saveTablePrefs(d.sql, whoOf(c, d), key, v.sheet.id, { order: before?.order ?? [], hidden: before?.hidden ?? [], frozen: before?.frozen ?? false, widths });
+      await saveTablePrefs(d.sql, whoOf(c, d), key, v.sheet.id, { order: before?.order ?? [], hidden: before?.hidden ?? v.hidden, frozen: before?.frozen ?? false, widths });
       return c.body(null, 204);
     },
   },
