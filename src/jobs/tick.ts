@@ -88,25 +88,54 @@ export type Send = (mail: Mail) => Promise<void>;
 
 // Sends what the outbox holds, oldest first, one email at a time, marking each as sent once it has gone. Each is
 // claimed so two workers never send it twice; a refused email stays unsent and is tried again next minute, and the
-// ones after it still go out.
+// ones after it still go out. One app's notify messages waiting for one person at once go as one email (a date rule's
+// reminders for 17 deals in the morning were 17 emails).
 export async function sendOutbox(sql: postgres.Sql, send: Send, only: Only = {}): Promise<void> {
   await eachCompany(sql, only, async (c) => {
     const s = q(schemaFor(c.address));
     // A practice copy emails no one: what it queues is kept as sent and never goes out.
     if (await isPractice(sql, c.address)) return void (await sql.unsafe(`update ${s}.outbox set sent_at = now() where sent_at is null`));
-    const ids = await sql.unsafe<{ id: string }[]>(`select id from ${s}.outbox where sent_at is null order by created_at, seq`);
-    for (const { id } of ids)
+    const waiting = await sql.unsafe<{ id: string; person: string; kind: string; app: string | null }[]>(
+      `select id, person, kind, payload ->> 'app' as app from ${s}.outbox where sent_at is null order by created_at, seq`,
+    );
+    for (const ids of together(waiting))
       await sql.begin(async (tx) => {
-        const [m] = await tx.unsafe<{ kind: string; payload: unknown; email: string; name: string; seq: string }[]>(
-          `select o.seq::text as seq, o.kind, o.payload, p.email, p.name from ${s}.outbox o join ${s}.people p on p.id = o.person where o.id = $1 and o.sent_at is null for update of o skip locked`,
-          [id],
+        const ms = await tx.unsafe<{ id: string; kind: string; payload: unknown; email: string; name: string; seq: string }[]>(
+          `select o.id, o.seq::text as seq, o.kind, o.payload, p.email, p.name from ${s}.outbox o join ${s}.people p on p.id = o.person
+           where o.id = any($1::uuid[]) and o.sent_at is null order by o.created_at, o.seq for update of o skip locked`,
+          [ids],
         );
+        const m = ms[0];
         if (!m) return;
-        const sent = await send({ company: c.address, to: m.email, name: m.name, kind: m.kind, payload: m.payload, seq: m.seq }).then(
+        const many = ms.length > 1;
+        const payload = many ? { ...(m.payload as { app: string; appName: string }), items: ms.map((x) => x.payload) } : m.payload;
+        const sent = await send({ company: c.address, to: m.email, name: m.name, kind: many ? "notify_many" : m.kind, payload, seq: m.seq }).then(
           () => true,
-          (e: Error) => (console.error(`Email ${id} to ${m.email} not sent: ${e.message}`), false),
+          (e: Error) => (console.error(`Email ${m.id} to ${m.email} not sent: ${e.message}`), false),
         );
-        if (sent) await tx.unsafe(`update ${s}.outbox set sent_at = now() where id = $1`, [id]);
+        if (sent) await tx.unsafe(`update ${s}.outbox set sent_at = now() where id = any($1::uuid[])`, [ms.map((x) => x.id)]);
       });
   });
+}
+
+// The outbox's emails in the order they go: each alone, but one person's notify messages from one app together,
+// where the first of them stood.
+export function together(waiting: { id: string; person: string; kind: string; app: string | null }[]): string[][] {
+  const out: string[][] = [];
+  const groups = new Map<string, string[]>();
+  for (const w of waiting) {
+    if (w.kind !== "notify" || !w.app) {
+      out.push([w.id]);
+      continue;
+    }
+    const key = `${w.person} ${w.app}`;
+    const g = groups.get(key);
+    if (g) g.push(w.id);
+    else {
+      const fresh = [w.id];
+      groups.set(key, fresh);
+      out.push(fresh);
+    }
+  }
+  return out;
 }

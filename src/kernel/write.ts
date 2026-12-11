@@ -210,7 +210,9 @@ async function save(call: Call, app: LoadedApp, sheet: Sheet, id: string, before
   const col = stepColumn(sheet);
   const changed = sheet.columns.filter((c) => c.type !== "computed" && JSON.stringify(before.data[c.id] ?? null) !== JSON.stringify(after[c.id] ?? null)).map((c) => c.id);
   if (op === "move" && col) await runRules(call, { kind: "moved", app, sheet, row: id, to: after[col.id] as string }, WRITERS);
-  else if (changed.length) await runRules(call, { kind: "updated", app, sheet, row: id, changed }, WRITERS);
+  // A move changes the step column too, so a rule on its change runs ("when a deal's Stage changes, set Stage date to
+  // today" never ran when the deal moved).
+  if (changed.length) await runRules(call, { kind: "updated", app, sheet, row: id, changed }, WRITERS);
 }
 
 // The writes rules make, through the same steps.

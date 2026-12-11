@@ -23,3 +23,22 @@ export function readyEmail(e: { to: string; address: string; mark: string; paylo
   const body = `<p style="margin:0;font-size:16px;line-height:1.5">${esc(line)}</p>\n${button(link, "Open Bike")}`;
   return { to: e.to, subject: line, text: [line, link].join("\n"), html: frame({ mark: e.mark, body, width: 560, foot: false }) };
 }
+
+// Several of one app's notify messages to one person, waiting in the outbox at once (a date rule's reminders for 17
+// deals at 06:00): one email, each message once with the rows it is about under it, instead of an email a row.
+export type NotifyManyPayload = { app: string; appName: string; items: NotifyPayload[] };
+
+export function notifyManyEmail(e: { to: string; address: string; mark: string; payload: NotifyManyPayload }): Email {
+  const p = e.payload;
+  const byMessage = new Map<string, NotifyPayload[]>();
+  for (const i of p.items) byMessage.set(i.message, [...(byMessage.get(i.message) ?? []), i]);
+  const subject = `${p.appName} · ${p.items.length} reminders`;
+  const html = [...byMessage].map(
+    ([message, items]) =>
+      `<p style="margin:0 0 8px;font-size:16px;line-height:1.5">${esc(message)}</p>
+<ul style="margin:0 0 20px;padding-left:20px;font-size:15px;line-height:1.7">${items.map((i) => `<li><a href="${esc(rowLink(e.address, i.app, i.sheet, i.row))}" style="color:#0F172B">${esc(i.title)}</a></li>`).join("")}</ul>`,
+  );
+  const text = [...byMessage].flatMap(([message, items]) => [message, ...items.map((i) => `- ${i.title}: ${rowLink(e.address, i.app, i.sheet, i.row)}`), ""]);
+  const body = `${html.join("\n")}\n${button(workspaceUrl(e.address, `/a/${p.app}`), "Open Bike")}`;
+  return { to: e.to, subject, text: [...text, subject].join("\n"), html: frame({ mark: e.mark, body, width: 560, foot: false }) };
+}

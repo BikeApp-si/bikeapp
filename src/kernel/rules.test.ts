@@ -265,3 +265,38 @@ describe("a field map that names the row itself", () => {
     expect(added.map((r) => r.candidate)).toEqual([tom, tom, tom]);
   });
 });
+
+describe("a rule on the step column's change", () => {
+  it("runs when the row moves, as on any change of that column", async () => {
+    const C = "t-rules-stage";
+    await sql.unsafe(`drop schema if exists ${schemaFor(C)} cascade`);
+    await setupCompany(sql, C, [{ id: ID.ada, name: "Ada Admin", email: "ada@rules-stage.example", admin: true }]);
+    const file: CapabilityFile = {
+      name: "Deals",
+      icon: "briefcase",
+      sheets: [
+        {
+          id: "deals",
+          name: "Deals",
+          kind: "list",
+          titleColumn: "name",
+          columns: [
+            { id: "name", name: "Name", type: "text", required: true },
+            { id: "owner", name: "Owner", type: "person", default: { kind: "creator" } },
+            { id: "stage", name: "Stage", type: "step" },
+          ],
+          steps: [{ id: "contacted", name: "Contacted", start: true }, { id: "conversation", name: "Conversation" }, { id: "won", name: "Won", end: "final" }],
+        },
+      ],
+      roles: [{ id: "all", name: "All", members: { kind: "people", people: [ID.ada] }, can: ["see", "add", "edit", "move_steps"], scope: "all" }],
+      rules: [rule("stage_changed", { trigger: { kind: "field_changed", sheet: "deals", field: "stage" }, actions: [{ kind: "notify", columns: ["owner"], message: "The stage changed." }] })],
+      later: [],
+    };
+    await installApp(sql, C, { key: "deals", id: "deals", file }, ID.ada);
+    const ctx: Ctx = { company: C, person: ID.ada, way: "screen", today: "2026-10-27" };
+    const deal = (await write(sql, ctx, [{ kind: "add", app: "deals", sheet: "deals", values: { name: "Hical" } }])).rows[0]!;
+    const moved = await write(sql, ctx, [{ kind: "move", app: "deals", sheet: "deals", row: deal, step: "conversation" }]);
+    const ran = await sql.unsafe(`select rule from ${schemaFor(C)}.rule_runs where change_set = $1`, [moved.changeSet]);
+    expect(ran.map((r) => r.rule)).toEqual(["stage_changed"]);
+  });
+});

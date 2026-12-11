@@ -4,7 +4,7 @@ import { codeEmail } from "../code-email.ts";
 import { digestEmail } from "./digest.ts";
 import { markUrl } from "./frame.ts";
 import { morningEmail } from "./morning.ts";
-import { notifyEmail, readyEmail } from "./notify.ts";
+import { notifyEmail, notifyManyEmail, readyEmail } from "./notify.ts";
 import { replyEmail } from "./reply.ts";
 
 // From Bike 1's templates/header.test.ts: every email opens with the company's logo once it has one, Bike's B until
@@ -29,10 +29,27 @@ describe("the mark at the top of every email", () => {
       morningEmail({ ...base, firstName: "Maya", company: "Fernwood Labs", date: "2026-10-27", items: [] }),
       notifyEmail({ ...base, payload: { message: "Hi", app: "spend", appName: "Spend", sheet: "s", row: "r", title: "Taxi" } }),
       readyEmail({ ...base, payload: { app: "spend", appName: "Spend" } }),
+      notifyManyEmail({ ...base, payload: { app: "spend", appName: "Spend", items: [{ message: "Hi", app: "spend", appName: "Spend", sheet: "s", row: "r", title: "Taxi" }] } }),
       digestEmail({ ...base, firstName: "Maya", formats: { currency: "USD", grouping: "standard", dates: "mdy", yearStart: 1 }, mail: { title: "Open deals", app: "Deals", appId: "deals", sheetId: "d", on: "2026-10-27", columns: ["Deal"], rows: [] } }),
       replyEmail({ ...base, firstName: "Maya", mail: { subject: "Re: Hi", inReplyTo: "<m@x>", done: [], skipped: [] } }),
     ];
     for (const e of emails) expect(e.html).toContain(`<img src="${mark}"`);
+  });
+});
+
+describe("one email for several reminders", () => {
+  it("says each message once, with a link to every row it is about", () => {
+    const item = (message: string, row: string, title: string) => ({ message, app: "sales", appName: "Sales pipeline", sheet: "deals", row, title });
+    const e = notifyManyEmail({
+      to: "maya@fernwood.dev",
+      address: "fernwood",
+      mark: company(null),
+      payload: { app: "sales", appName: "Sales pipeline", items: [item("It is time to follow up.", "r1", "Goutham SV"), item("It is time to follow up.", "r2", "Robinson Jose"), item("A demo is today.", "r3", "Hical")] },
+    });
+    expect(e.subject).toBe("Sales pipeline · 3 reminders");
+    expect(e.html.match(/It is time to follow up\./g)).toHaveLength(1);
+    for (const row of ["r1", "r2", "r3"]) expect(e.html).toContain(`row=${row}`);
+    expect(e.text).toContain("- Robinson Jose: ");
   });
 });
 

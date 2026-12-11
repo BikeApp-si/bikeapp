@@ -124,3 +124,17 @@ describe("the outbox with a refused email", () => {
     expect(await waiting()).toBe(0);
   });
 });
+
+describe("one app's notify messages to one person at once", () => {
+  it("go as one email listing each row, not an email a row", async () => {
+    await sendOutbox(sql, send, only);
+    sent.length = 0;
+    for (const t of ["10:00", "10:01"])
+      await write(sql, { company: C, person: ID.maya, way: "screen", today: "2026-10-29", now: at(`2026-10-29T${t}:00`) }, [{ kind: "add", app: "time_off", sheet: "requests", values: {} }]);
+    await sendOutbox(sql, send, only);
+    expect(sent.map((m) => [m.to, m.kind])).toEqual([[EMAIL("maya"), "notify_many"]]);
+    const p = sent[0]!.payload as { appName: string; items: { message: string }[] };
+    expect([p.appName, p.items.map((i) => i.message)]).toEqual(["Time off", ["Your request is with your manager.", "Your request is with your manager."]]);
+    expect((await sql.unsafe(`select id from ${S}.outbox where sent_at is null`)).length).toBe(0);
+  });
+});
