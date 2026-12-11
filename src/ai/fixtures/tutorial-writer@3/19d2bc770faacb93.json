@@ -1,0 +1,16 @@
+{
+  "message": "{\"access\":{\"capability\":\"Exams and report cards\",\"admin\":false,\"view\":null,\"sheets\":[{\"name\":\"Report cards\",\"one\":\"report card\",\"many\":\"report cards\",\"sees\":\"all\",\"add\":\"New report card\",\"edit\":true,\"delete\":false,\"steps\":[\"Draft\",\"Ready to check\",\"Issued\"],\"movesFrom\":[\"Draft\"],\"movesTo\":[\"Ready to check\"],\"stepRules\":[],\"columns\":[\"Student\",\"Section\",\"Class teacher\",\"Year\",\"Term\",\"Working days\",\"Days present\",\"Marks\",\"Out of\",\"Class teacher's remarks\"]},{\"name\":\"Marks\",\"one\":\"subject\",\"many\":\"subjects\",\"sees\":\"all\",\"add\":\"Add a subject\",\"edit\":true,\"delete\":false,\"steps\":[],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Report card\",\"Subject\",\"Internal assessment (20)\",\"Exam (80)\",\"Total\",\"Out of\",\"Grade\"]},{\"name\":\"Exams\",\"one\":\"exam\",\"many\":\"exams\",\"sees\":\"all\",\"add\":\"New exam\",\"edit\":true,\"delete\":false,\"steps\":[],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Subject\",\"Class\",\"Term\",\"Kind\",\"Date\",\"Maximum marks\",\"Teacher\"]}],\"rules\":[]}}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"purpose\":\"Where you write report cards, enter subject marks and set exams for the school.\",\"steps\":[{\"title\":\"New report card\",\"text\":\"Start a new report card for a student. Fill in the section, class teacher, year, term, working days, days present, marks and your remarks.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Report cards\",\"step\":null}},{\"title\":\"Add a subject\",\"text\":\"On a report card, add each subject with its internal assessment, exam marks and grade. The total and grade are worked out for you.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Marks\",\"step\":null}},{\"title\":\"Move a report card to Ready to check\",\"text\":\"When a draft report card is complete, move it on to Ready to check so it can be checked.\",\"does\":{\"kind\":\"move\",\"sheet\":\"Report cards\",\"step\":\"Ready to check\"}},{\"title\":\"New exam\",\"text\":\"Add an exam for a subject and class, with its term, kind, date and maximum marks, and the teacher who sets it.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Exams\",\"step\":null}}],\"waits\":[\"A report card stays in Draft until you move it to Ready to check.\",\"Someone else checks the report card and issues it once it is ready to check.\"],\"cannot\":[\"You can't delete report cards, subjects or exams.\",\"You can't issue a report card yourself.\"]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 434,
+      "tokensOut": 1070,
+      "cacheRead": 1620,
+      "cacheWrite": 0
+    },
+    "ms": 5527
+  }
+}

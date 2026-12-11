@@ -1,0 +1,16 @@
+{
+  "message": "The chat so far:\nAdmin: Every morning at 7, email Wade one list of the open deals whose next action is today or earlier\n\nLatest message:\nPause the rule that emails Wade on every new deal",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"way\":\"change\"}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 69,
+      "tokensOut": 10,
+      "cacheRead": 0,
+      "cacheWrite": 629
+    },
+    "ms": 1955
+  }
+}

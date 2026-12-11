@@ -1,0 +1,16 @@
+{
+  "message": "{\"access\":{\"capability\":\"Customers\",\"admin\":true,\"view\":null,\"sheets\":[{\"name\":\"Customers\",\"one\":\"customer\",\"many\":\"customers\",\"sees\":\"all\",\"add\":\"New customer\",\"edit\":true,\"delete\":true,\"steps\":[],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Name\",\"Website\"]}],\"rules\":[]}}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"purpose\":\"Where you keep the list of Fernwood Labs customers, with their names and websites.\",\"steps\":[{\"title\":\"Add a customer\",\"text\":\"Open Customers and choose New customer. Enter the customer's name and website, then save it.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Customers\",\"step\":null}},{\"title\":\"Update a customer\",\"text\":\"Open a customer in Customers and change its name or website. Save your changes so the list stays current.\",\"does\":{\"kind\":\"edit\",\"sheet\":\"Customers\",\"step\":null}}],\"waits\":[],\"cannot\":[]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 132,
+      "tokensOut": 475,
+      "cacheRead": 1620,
+      "cacheWrite": 0
+    },
+    "ms": 3545
+  }
+}

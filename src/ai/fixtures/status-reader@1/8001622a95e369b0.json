@@ -1,0 +1,16 @@
+{
+  "message": "<note>\nLumen is a new lead, about 5,000.\n</note>",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"changes\":[{\"kind\":\"add\",\"row\":null,\"sheet\":\"s1\",\"values\":[{\"column\":\"Name\",\"value\":\"Lumen\"},{\"column\":\"Owner\",\"value\":\"Maya Chen\"},{\"column\":\"Value\",\"value\":\"5000\"}],\"step\":null}],\"couldNot\":[],\"questions\":[],\"flags\":[]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 28,
+      "tokensOut": 320,
+      "cacheRead": 0,
+      "cacheWrite": 2083
+    },
+    "ms": 4069
+  }
+}

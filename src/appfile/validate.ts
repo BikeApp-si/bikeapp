@@ -537,8 +537,12 @@ export function validateFile(raw: unknown, ctx: FileCtx = {}): FileCheck {
             break;
           }
           if (a.kind === "update_row_in" && target.kind === "ledger") err(where, `changes a row of ${target.name}, but its entries are only added.`);
-          if (a.kind === "update_row_in") {
-            const via = colIn(sheet, a.via);
+          if (a.kind === "update_row_in" && a.via === undefined) {
+            // The row itself: only in the rule's own sheet (a repeating rule, with no row, only adds rows: checkRepeat).
+            const own = a.target.sheet === sheet.id && (!a.target.capability || a.target.capability === ctx.selfId);
+            if (!own) err(where, "changes the row itself, but in another sheet.");
+          } else if (a.kind === "update_row_in") {
+            const via = colIn(sheet, a.via ?? "");
             if (via?.type !== "link" || via.link?.sheet !== a.target.sheet) err(where, "updates a row it has no link to.");
           }
           for (const [col, e] of Object.entries(a.map)) {

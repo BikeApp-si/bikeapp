@@ -10,10 +10,9 @@ import type postgres from "postgres";
 import { AiError, ask, BuildRefused, TRY_AGAIN, type Who } from "../ai/gateway.ts";
 import type { CustomizeOutput } from "../ai/prompts/customize-planner@12.ts";
 import type { CustomizeInput } from "../ai/prompts/customize-planner@14.ts";
-import { customizePlannerBooksN3, customizePlannerN3 } from "../ai/prompts/customize-planner@16.ts";
+import { customizePlannerBooksOwnRow, customizePlannerOwnRow } from "../ai/prompts/customize-planner@18.ts";
 import { customizeRouter } from "../ai/prompts/customize-router@3.ts";
-import { logicWriterN3 } from "../ai/prompts/logic-writer@9.ts";
-import { logicWriterBooksN3 } from "../ai/prompts/logic-writer@10.ts";
+import { logicWriterBooksOwnRow, logicWriterOwnRow } from "../ai/prompts/logic-writer@11.ts";
 import type { CapabilityFile, Rule } from "../appfile/file.ts";
 import { LIMITS } from "../appfile/validate.ts";
 import { booksForAi } from "../books/drafts.ts";
@@ -293,9 +292,9 @@ export async function runCustomize(sql: postgres.Sql, job: Job, typed: string, v
     };
     // Bike's replies so far, to never give the same refusal twice.
     const said = new Set(messages.filter((m) => m.from === "bike").map((m) => m.text.trim()));
-    // A6: with the books started, the planner knows invoices and bills live in Accounts (version 17); otherwise 16.
+    // A6: with the books started, the planner knows invoices and bills live in Accounts (version 19); otherwise 18.
     const books = await sql.begin((tx) => booksForAi(tx, job.company, world.today));
-    const planner = books ? customizePlannerBooksN3 : customizePlannerN3;
+    const planner = books ? customizePlannerBooksOwnRow : customizePlannerOwnRow;
     const planned = async (refused?: string): Promise<CustomizeOutput> => {
       try {
         return await ask(planner, refused ? { ...input, refused } : input, who, { check });
@@ -359,10 +358,10 @@ export async function runCustomize(sql: postgres.Sql, job: Job, typed: string, v
           return t.edits ? sql.begin((tx) => customizeProblems(tx, job.company, t.edits, world.today)) : t.problems;
         },
       };
-      // A6: with the books started, the logic writer can raise drafts in them (version 10); otherwise version 9.
+      // A6: with the books started, the logic writer can raise drafts in them (version 12); otherwise version 11.
       const written = books
-        ? await ask(logicWriterBooksN3, { ...logicInput, books: { accounts: books.accounts, gstRates: books.taxRates } }, who, checks)
-        : await ask(logicWriterN3, logicInput, who, checks);
+        ? await ask(logicWriterBooksOwnRow, { ...logicInput, books: { accounts: books.accounts, gstRates: books.taxRates } }, who, checks)
+        : await ask(logicWriterOwnRow, logicInput, who, checks);
       rules = ruleChanges(c, written.rules as DraftRule[], w_).changes;
       if (written.could_not.length && !rules.length) return void (await finish({ text: written.could_not.map((x) => x.reason).join(" ") }));
     }

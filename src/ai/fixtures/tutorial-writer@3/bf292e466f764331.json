@@ -1,0 +1,16 @@
+{
+  "message": "{\"access\":{\"capability\":\"Timesheets\",\"admin\":false,\"view\":null,\"sheets\":[{\"name\":\"Time\",\"one\":\"time entry\",\"many\":\"time entries\",\"sees\":\"all\",\"add\":\"Log time\",\"edit\":true,\"delete\":false,\"steps\":[\"Draft\",\"Submitted\",\"Approved\",\"Rejected\"],\"movesFrom\":[\"Draft\",\"Submitted\"],\"movesTo\":[\"Draft\",\"Submitted\",\"Approved\",\"Rejected\"],\"stepRules\":[\"Approved: not by the person who submitted the time entry\",\"Rejected: not by the person who submitted the time entry\"],\"columns\":[\"Who\",\"Project\",\"Date\",\"Hours\",\"Work done\",\"Billable\",\"Rate\",\"Value\"]}],\"rules\":[\"Submitted time waits on the person's manager.\"]}}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"purpose\":\"Where you log the hours you work on each project and send them on for approval.\",\"steps\":[{\"title\":\"Log your time\",\"text\":\"Add a time entry for each day's work. Pick the project, the date, the hours and what you did. Save it while it is still a draft.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Time\",\"step\":null}},{\"title\":\"Send your time for approval\",\"text\":\"When your entries are ready, move them on to Submitted. They then wait on your manager.\",\"does\":{\"kind\":\"move\",\"sheet\":\"Time\",\"step\":\"Submitted\"}},{\"title\":\"Check how your time was handled\",\"text\":\"Look over your entries to see which ones have been approved or rejected. You can still change a draft or a submitted entry.\",\"does\":{\"kind\":\"read\",\"sheet\":\"Time\",\"step\":null}}],\"waits\":[\"Your manager reviews submitted time before it is approved or rejected.\",\"Approved and rejected time is handled by someone other than you.\"],\"cannot\":[\"You can't approve or reject your own time.\",\"You can't delete a time entry.\"]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 251,
+      "tokensOut": 336,
+      "cacheRead": 1620,
+      "cacheWrite": 0
+    },
+    "ms": 2535
+  }
+}

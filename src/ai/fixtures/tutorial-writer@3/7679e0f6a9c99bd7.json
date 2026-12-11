@@ -1,0 +1,16 @@
+{
+  "message": "{\"access\":{\"capability\":\"Projects\",\"admin\":false,\"view\":null,\"sheets\":[{\"name\":\"Projects\",\"one\":\"project\",\"many\":\"projects\",\"sees\":\"all\",\"add\":\"New project\",\"edit\":true,\"delete\":true,\"steps\":[\"Proposed\",\"Active\",\"On hold\",\"Done\",\"Cancelled\"],\"movesFrom\":[\"Proposed\",\"Active\",\"On hold\"],\"movesTo\":[\"Proposed\",\"Active\",\"On hold\",\"Done\",\"Cancelled\"],\"stepRules\":[],\"columns\":[\"Name\",\"Client\",\"Contract\",\"Project manager\",\"Kind\",\"Start\",\"End\",\"Budget\",\"Spent\",\"Remaining\"]},{\"name\":\"Budget entries\",\"one\":\"entry\",\"many\":\"entries\",\"sees\":\"all\",\"add\":\"New entry\",\"edit\":false,\"delete\":false,\"reverse\":true,\"steps\":[],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Entry\",\"Project\",\"Amount\",\"On\",\"Reverses\",\"Spent after\"]}],\"rules\":[]}}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"purpose\":\"Where you keep track of Kestrel Partners projects, their budgets, and the money spent on them.\",\"steps\":[{\"title\":\"Add a project\",\"text\":\"Start in Projects and use New project to set up a new piece of work. Fill in its name, client, contract, project manager, kind, dates and budget.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Projects\",\"step\":null}},{\"title\":\"Update a project's status\",\"text\":\"Open a project and move it to its next status when things change, such as from Proposed to Active, On hold, Done or Cancelled. You can move a project from Proposed, Active or On hold.\",\"does\":{\"kind\":\"move\",\"sheet\":\"Projects\",\"step\":\"Active\"}},{\"title\":\"Edit a project\",\"text\":\"Open a project to correct its details, such as the budget, dates or project manager.\",\"does\":{\"kind\":\"edit\",\"sheet\":\"Projects\",\"step\":null}},{\"title\":\"Check what has been spent\",\"text\":\"Look in Budget entries to see each entry against its project, with the amount, date and what it reverses. Use this to check the Spent and Remaining figures on a project.\",\"does\":{\"kind\":\"read\",\"sheet\":\"Budget entries\",\"step\":null}}],\"waits\":[\"Budget entries are added by others, and you can't change them yourself.\"],\"cannot\":[\"You can't add or change budget entries yourself.\",\"You can't remove a budget entry; an entry can only be reversed.\"]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 330,
+      "tokensOut": 455,
+      "cacheRead": 1620,
+      "cacheWrite": 0
+    },
+    "ms": 3351
+  }
+}

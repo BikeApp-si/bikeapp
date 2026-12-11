@@ -1,0 +1,21 @@
+{
+  "message": "{\"access\":{\"capability\":\"Supplier bills\",\"admin\":true,\"view\":null,\"sheets\":[{\"name\":\"Bills\",\"one\":\"bill\",\"many\":\"bills\",\"sees\":\"all\",\"add\":\"New bill\",\"edit\":true,\"delete\":true,\"steps\":[\"Entered\",\"Matched\",\"Approved\",\"Paid\",\"Rejected\"],\"movesFrom\":[\"Entered\",\"Matched\",\"Approved\"],\"movesTo\":[\"Entered\",\"Matched\",\"Approved\",\"Paid\",\"Rejected\"],\"stepRules\":[],\"columns\":[\"Bill number\",\"Supplier\",\"Purchase\",\"Budget\",\"Bill date\",\"Bill file\",\"Total\",\"Lines off\",\"Match review\",\"Match note\",\"Approval\",\"Paid on\"]}],\"rules\":[]}}",
+  "retry": {
+    "answer": "{\"purpose\":\"Where Fernwood Labs records supplier bills, matches them to purchases, and works them through approval to payment.\",\"steps\":[{\"title\":\"Add a bill\",\"text\":\"Enter each supplier bill with its number, supplier, date, total and file. It starts at Entered.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Bills\",\"step\":null}},{\"title\":\"Move bills along their steps\",\"text\":\"Move a bill on through Matched, Approved, Paid or Rejected as it gets checked and decided. You can move any bill, including ones others entered.\",\"does\":{\"kind\":\"move\",\"sheet\":\"Bills\",\"step\":\"Matched\"}},{\"title\":\"Look up a bill\",\"text\":\"Find any bill by its number or supplier to see its match review, approval and paid date.\",\"does\":{\"kind\":\"read\",\"sheet\":\"Bills\",\"step\":null}},{\"title\":\"Fix a bill\",\"text\":\"Correct a bill's details when something on it is wrong.\",\"does\":{\"kind\":\"edit\",\"sheet\":\"Bills\",\"step\":null}}],\"waits\":[\"Bills move on through Matched and Approved before they can be paid.\"],\"cannot\":[\"Bills that have been paid or rejected cannot be moved back to an earlier step.\"]}",
+    "problems": [
+      "“Bills that have been paid or rejected cannot be moved back to an earlier step.”: this person is an admin and can do this; leave it out of cannot."
+    ]
+  },
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"purpose\":\"Where Fernwood Labs records supplier bills, matches them to purchases, and works them through approval to payment.\",\"steps\":[{\"title\":\"Add a bill\",\"text\":\"Enter each supplier bill with its number, supplier, date, total and file. It starts at Entered.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Bills\",\"step\":null}},{\"title\":\"Move bills along their steps\",\"text\":\"Move a bill on through Matched, Approved, Paid or Rejected as it gets checked and decided. You can move any bill, including ones others entered.\",\"does\":{\"kind\":\"move\",\"sheet\":\"Bills\",\"step\":\"Matched\"}},{\"title\":\"Look up a bill\",\"text\":\"Find any bill by its number or supplier to see its match review, approval and paid on date.\",\"does\":{\"kind\":\"read\",\"sheet\":\"Bills\",\"step\":null}},{\"title\":\"Fix a bill\",\"text\":\"Correct a bill's details when something on it is wrong.\",\"does\":{\"kind\":\"edit\",\"sheet\":\"Bills\",\"step\":null}}],\"waits\":[\"Bills move on through Matched and Approved before they can be paid.\"],\"cannot\":[]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 740,
+      "tokensOut": 807,
+      "cacheRead": 1620,
+      "cacheWrite": 0
+    },
+    "ms": 4234
+  }
+}

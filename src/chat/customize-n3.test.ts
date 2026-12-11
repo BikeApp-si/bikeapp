@@ -72,6 +72,15 @@ describe("N3 in Customize", () => {
     expect(rules.find((r) => r.id === "hello")).toMatchObject({ enabled: false, text: "Email Wade on every new deal" });
   });
 
+  it("keeps a date on the deal itself whenever its status changes", async () => {
+    const rules = await previewed(N3.stageDate);
+    const stamp = rules.find((r) => r.actions.some((a) => a.kind === "update_row_in" && a.via === undefined))!;
+    expect(stamp.trigger).toMatchObject({ kind: "field_changed", sheet: "deals", field: "status" });
+    const set = stamp.actions.find((a) => a.kind === "update_row_in")!;
+    expect(set).toMatchObject({ target: { sheet: "deals" }, map: expect.objectContaining({}) });
+    expect(Object.values((set as { map: object }).map)).toContainEqual({ ref: "today" });
+  });
+
   it("changes nothing to stop a wait at Won: Bike already does", async () => {
     const r = await say(N3.waits);
     expect(r.reply.status).toBe("done");

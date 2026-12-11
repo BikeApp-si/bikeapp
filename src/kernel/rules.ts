@@ -135,7 +135,8 @@ async function act(call: Call, app: LoadedApp, sheet: Sheet, rule: Rule, a: Acti
         const title = await titleOf(call, target, targetSheet, (await tryLoad(call, target, targetSheet, id))!.data);
         return other ? `started ${targetSheet.name}/${title} in ${target.file.name}` : `added ${targetSheet.name}/${title}`;
       }
-      const targetId = data[a.via];
+      // No link named: the row that ran the rule itself (validate.ts keeps it to the rule's own sheet).
+      const targetId = a.via === undefined ? rowId : data[a.via];
       const linked = typeof targetId === "string" ? await tryLoad(call, target, targetSheet, targetId) : null;
       if (!linked) return "skipped: no linked row";
       // A step in the field map is a move along the flow; the rest is an edit.
@@ -151,6 +152,10 @@ async function act(call: Call, app: LoadedApp, sheet: Sheet, rule: Rule, a: Acti
       if (!Object.keys(edits).length && !moves) return null;
       if (Object.keys(edits).length) await writers.change(call, target, targetSheet, targetId as string, edits);
       if (moves) await writers.move(call, target, targetSheet, targetId as string, to as string);
+      if (a.via === undefined) {
+        const names = Object.keys(edits).map((c) => targetSheet.columns.find((x) => x.id === c)?.name ?? c);
+        return [names.length ? `set ${names.join(", ")}` : "", moves ? `moved it to ${targetSheet.steps?.find((x) => x.id === to)?.name ?? to}` : ""].filter(Boolean).join(" and ");
+      }
       return `updated ${targetSheet.name}/${await titleOf(call, target, targetSheet, linked.data)}`;
     }
 

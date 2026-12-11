@@ -1,0 +1,21 @@
+{
+  "message": "{\"access\":{\"capability\":\"Stock\",\"admin\":true,\"view\":null,\"sheets\":[{\"name\":\"Items\",\"one\":\"item\",\"many\":\"items\",\"sees\":\"all\",\"add\":\"New item\",\"edit\":true,\"delete\":true,\"steps\":[],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Item\",\"In stock\"]},{\"name\":\"Moves\",\"one\":\"move\",\"many\":\"moves\",\"sees\":\"all\",\"add\":\"New move\",\"edit\":false,\"delete\":false,\"reverse\":true,\"steps\":[],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Move\",\"Item\",\"Quantity\",\"By\",\"Date\",\"In stock after\",\"Reverses\"]}],\"rules\":[]}}",
+  "retry": {
+    "answer": "{\"purpose\":\"Where you keep track of what stock Fernwood Labs has, and every move in and out of it.\",\"steps\":[{\"title\":\"Add an item\",\"text\":\"Open Items and add each new item you keep in stock. Give it its name and how much you have now.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Items\",\"step\":null}},{\"title\":\"Record a stock move\",\"text\":\"Open Moves and add a move each time stock goes in or out. Pick the item, the quantity, who made the move and the date.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Moves\",\"step\":null}},{\"title\":\"Check what is in stock\",\"text\":\"Open Items to see how much of each item is in stock now. Moves show how each figure got there.\",\"does\":{\"kind\":\"read\",\"sheet\":\"Items\",\"step\":null}}],\"waits\":[],\"cannot\":[\"You can't edit or delete a move; to undo one, add a new move that reverses it.\"]}",
+    "problems": [
+      "“You can't edit or delete a move; to undo one, add a new move that reverses it.”: this person is an admin and can do this; leave it out of cannot."
+    ]
+  },
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"purpose\":\"Where you keep track of what stock Fernwood Labs has, and every move in and out of it.\",\"steps\":[{\"title\":\"Add an item\",\"text\":\"Open Items and add each new item you keep in stock. Give it its name and how much you have now.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Items\",\"step\":null}},{\"title\":\"Record a stock move\",\"text\":\"Open Moves and add a move each time stock goes in or out. Pick the item, the quantity, who made the move and the date.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Moves\",\"step\":null}},{\"title\":\"Check what is in stock\",\"text\":\"Open Items to see how much of each item is in stock now. Moves show how each figure got there.\",\"does\":{\"kind\":\"read\",\"sheet\":\"Items\",\"step\":null}}],\"waits\":[],\"cannot\":[]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 645,
+      "tokensOut": 583,
+      "cacheRead": 1620,
+      "cacheWrite": 0
+    },
+    "ms": 3291
+  }
+}

@@ -165,7 +165,9 @@ const fieldMap = z.record(z.string(), exprSchema); // target column id → value
 
 export const actionSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("create_row_in"), target: ref, map: fieldMap }),
-  z.strictObject({ kind: z.literal("update_row_in"), target: ref, via: id, map: fieldMap }),
+  // via: the link column on this row that points at the row to change; left out, the row that ran the rule itself
+  // ("when a deal's Stage changes, set its Stage date to today"), in the rule's own sheet.
+  z.strictObject({ kind: z.literal("update_row_in"), target: ref, via: id.optional(), map: fieldMap }),
   z.strictObject({ kind: z.literal("move_to_step"), step: id }),
   z.strictObject({
     kind: z.literal("notify"),

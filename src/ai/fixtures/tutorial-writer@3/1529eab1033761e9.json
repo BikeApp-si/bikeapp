@@ -1,0 +1,16 @@
+{
+  "message": "{\"access\":{\"capability\":\"Time off\",\"admin\":false,\"view\":\"Your requests and balance\",\"sheets\":[{\"name\":\"Requests\",\"one\":\"request\",\"many\":\"requests\",\"sees\":\"team\",\"add\":\"Request time off\",\"edit\":false,\"delete\":false,\"steps\":[\"Submitted\",\"Approved\",\"Declined\",\"Taken\"],\"movesFrom\":[\"Submitted\"],\"movesTo\":[\"Approved\",\"Declined\"],\"stepRules\":[\"Approved: not by the person who submitted the request\",\"Declined: not by the person who submitted the request\"],\"columns\":[\"Who\",\"Type\",\"From\",\"To\",\"Days\",\"Note\",\"Balance after\"]},{\"name\":\"Balances\",\"one\":\"balance\",\"many\":\"balances\",\"sees\":\"own\",\"add\":\"Add balance\",\"edit\":false,\"delete\":false,\"steps\":[],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Who\",\"Year\",\"Days a year\",\"Used\",\"Left\"]},{\"name\":\"Holidays\",\"one\":\"holiday\",\"many\":\"holidays\",\"sees\":\"all\",\"add\":null,\"edit\":false,\"delete\":false,\"steps\":[],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Date\",\"Holiday\"]},{\"name\":\"Leave entries\",\"one\":\"entry\",\"many\":\"entries\",\"sees\":\"own\",\"add\":null,\"edit\":false,\"delete\":false,\"reverse\":false,\"steps\":[],\"movesFrom\":[],\"movesTo\":[],\"stepRules\":[],\"columns\":[\"Who\",\"Days\",\"Reason\",\"Balance after\",\"Reverses\"]}],\"rules\":[\"Requests go to the person’s manager.\",\"When a request is approved, tell the person and Lena.\",\"When a request is declined, tell the person and Lena.\"]}}",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"purpose\":\"Where you request time off, check how many days you have left, and see your team's leave.\",\"steps\":[{\"title\":\"Request time off\",\"text\":\"Start from your requests and balance. Add a request with its type, dates and a note. Once you submit it, it waits for your manager.\",\"does\":{\"kind\":\"add\",\"sheet\":\"Requests\",\"step\":null}},{\"title\":\"Check your balance\",\"text\":\"Your balance shows the days you get in a year, the days you have used and the days you have left.\",\"does\":{\"kind\":\"read\",\"sheet\":\"Balances\",\"step\":null}},{\"title\":\"Approve team requests that wait on you\",\"text\":\"You see your team's requests. Approve or decline those waiting on you. You can't decide on your own request.\",\"does\":{\"kind\":\"move\",\"sheet\":\"Requests\",\"step\":\"Approved\"}},{\"title\":\"Check the holidays\",\"text\":\"The holidays list shows the company's public holidays, so you can plan your requests around them.\",\"does\":{\"kind\":\"read\",\"sheet\":\"Holidays\",\"step\":null}}],\"waits\":[\"Your manager decides on requests sent to them.\",\"When a request is approved or declined, the person and Lena are both told.\"],\"cannot\":[\"You can't change or delete a request once you have added it.\",\"You can't approve or decline your own request.\",\"You can't add or change leave entries.\"]}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 562,
+      "tokensOut": 1099,
+      "cacheRead": 1620,
+      "cacheWrite": 0
+    },
+    "ms": 6300
+  }
+}

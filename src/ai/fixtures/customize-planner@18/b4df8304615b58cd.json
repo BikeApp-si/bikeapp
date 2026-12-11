@@ -1,0 +1,16 @@
+{
+  "message": "How it reads now:\nCompanies sheet\nCompany (text, required), Website (text), Data stack (Snowflake, BigQuery or Postgres).\n\nPeople sheet\nName (text, required), CRM id (text), Email (email), Role (Founder, Engineer or Analyst), Company (one row from Companies).\n\nDeals sheet\nDeal (text, required), Company (one row from Companies), Plan (Starter or Growth), Value (money).\n\nActivities sheet\nSubject (text, required), Type (Call, Email or Meeting), Deal (one row from Deals, required), Date (date).\n\nSteps\nNew → Trial → Won or Lost\n\nWho can see and do what\nWade Wilson sees every company, add, edit and move them, and change how it works.\nEveryone else sees nothing.\n\nComing soon\nConnections to other software\n\nThis chat so far:\nWade Wilson: Add Scale to the plans in Deals\nBike: (sent a preview)\n\nLatest message from Wade Wilson:\nMake Plan in Deals plain text instead of a choice",
+  "retry": null,
+  "response": {
+    "model": "claude-sonnet-5-5",
+    "text": "{\"type\":\"change\",\"reply\":\"Plan in Deals will become plain text. Each deal keeps its current plan, written as text, and the old choices (Starter, Growth) stay beside it, read only. Adding Scale isn't needed now, since you can type any plan.\",\"title\":\"Plan as plain text\",\"changes\":[{\"kind\":\"set_type\",\"sheet\":\"Deals\",\"new_sheet\":null,\"column\":null,\"step\":null,\"after\":null,\"rename\":null,\"movers\":null,\"role\":null,\"person\":null,\"rule\":null,\"view\":null,\"labels\":null,\"hint\":null,\"sort\":null,\"check\":null,\"form\":null,\"show_when\":null,\"access\":null,\"link\":null,\"retype\":{\"column\":\"Plan\",\"type\":\"text\",\"options\":null},\"explain\":\"Plan in Deals becomes a plain text question; each deal keeps its plan as written text.\",\"part\":\"Plan in Deals is plain text\"}],\"clarify\":null}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 346,
+      "tokensOut": 597,
+      "cacheRead": 15506,
+      "cacheWrite": 0
+    },
+    "ms": 4349
+  }
+}

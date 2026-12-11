@@ -266,8 +266,8 @@ describe("a field map that names the row itself", () => {
   });
 });
 
-describe("a rule on the step column's change", () => {
-  it("runs when the row moves, as on any change of that column", async () => {
+describe("a rule on the step column's change, and one that changes its own row", () => {
+  it("runs when the row moves, and sets the row's own Stage date", async () => {
     const C = "t-rules-stage";
     await sql.unsafe(`drop schema if exists ${schemaFor(C)} cascade`);
     await setupCompany(sql, C, [{ id: ID.ada, name: "Ada Admin", email: "ada@rules-stage.example", admin: true }]);
@@ -284,19 +284,28 @@ describe("a rule on the step column's change", () => {
             { id: "name", name: "Name", type: "text", required: true },
             { id: "owner", name: "Owner", type: "person", default: { kind: "creator" } },
             { id: "stage", name: "Stage", type: "step" },
+            { id: "stage_date", name: "Stage date", type: "date" },
           ],
           steps: [{ id: "contacted", name: "Contacted", start: true }, { id: "conversation", name: "Conversation" }, { id: "won", name: "Won", end: "final" }],
         },
       ],
       roles: [{ id: "all", name: "All", members: { kind: "people", people: [ID.ada] }, can: ["see", "add", "edit", "move_steps"], scope: "all" }],
-      rules: [rule("stage_changed", { trigger: { kind: "field_changed", sheet: "deals", field: "stage" }, actions: [{ kind: "notify", columns: ["owner"], message: "The stage changed." }] })],
+      rules: [
+        rule("stage_changed", {
+          trigger: { kind: "field_changed", sheet: "deals", field: "stage" },
+          actions: [{ kind: "update_row_in", target: { sheet: "deals" }, map: { stage_date: { ref: "today" } } }, { kind: "notify", columns: ["owner"], message: "The stage changed." }],
+        }),
+      ],
       later: [],
     };
     await installApp(sql, C, { key: "deals", id: "deals", file }, ID.ada);
     const ctx: Ctx = { company: C, person: ID.ada, way: "screen", today: "2026-10-27" };
-    const deal = (await write(sql, ctx, [{ kind: "add", app: "deals", sheet: "deals", values: { name: "Hical" } }])).rows[0]!;
-    const moved = await write(sql, ctx, [{ kind: "move", app: "deals", sheet: "deals", row: deal, step: "conversation" }]);
-    const ran = await sql.unsafe(`select rule from ${schemaFor(C)}.rule_runs where change_set = $1`, [moved.changeSet]);
-    expect(ran.map((r) => r.rule)).toEqual(["stage_changed"]);
+    const deal = (await write(sql, ctx, [{ kind: "add", app: "deals", sheet: "deals", values: { name: "Hical", stage_date: "2026-10-01" } }])).rows[0]!;
+    const moved = await write(sql, { ...ctx, today: "2026-10-29" }, [{ kind: "move", app: "deals", sheet: "deals", row: deal, step: "conversation" }]);
+    const ran = await sql.unsafe(`select rule, did from ${schemaFor(C)}.rule_runs where change_set = $1 order by n`, [moved.changeSet]);
+    // It ran once: setting Stage date changes no step, so it doesn't set itself off again.
+    expect(ran.map((r) => [r.rule, r.did])).toEqual([["stage_changed", "set Stage date; told Ada Admin"]]);
+    const [row] = await sql.unsafe(`select stage, stage_date from ${schemaFor(C)}.deals__deals where __id = $1`, [deal]);
+    expect([row!.stage, String(row!.stage_date).slice(0, 10)]).toEqual(["conversation", "2026-10-29"]);
   });
 });

@@ -1,0 +1,16 @@
+{
+  "message": "The chat so far:\nAdmin: Every morning at 7, email Wade one list of the open deals whose next action is today or earlier\nBike: (sent a preview)\nAdmin: Pause the rule that emails Wade on every new deal\nBike: (sent a preview)\n\nLatest message:\nAdd a Status date to deals, and whenever a deal's status changes, set its Status date to today",
+  "retry": null,
+  "response": {
+    "model": "claude-haiku-5-5",
+    "text": "{\"way\":\"change\"}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 127,
+      "tokensOut": 10,
+      "cacheRead": 629,
+      "cacheWrite": 0
+    },
+    "ms": 1133
+  }
+}

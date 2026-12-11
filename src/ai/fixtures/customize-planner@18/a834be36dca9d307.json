@@ -1,0 +1,16 @@
+{
+  "message": "How it reads now:\nCompanies sheet\nCompany (text, required), Website (text), Data stack (Snowflake, BigQuery or Postgres).\n\nPeople sheet\nName (text, required), CRM id (text), Email (email), Role (Founder, Engineer or Analyst), Company (one row from Companies).\n\nDeals sheet\nDeal (text, required), Company (one row from Companies), Plan (Starter or Growth), Value (money), Next action (date).\n\nActivities sheet\nSubject (text, required), Type (Call, Email or Meeting), Deal (one row from Deals, required), Date (date).\n\nSteps\nNew → Trial → Won or Lost\n\nWhat happens by itself\nEmail Wade on every new deal\nWhen a deal is added, ask Wade to set its next action\n\nWho can see and do what\nWade Wilson sees every company, add, edit and move them, and change how it works.\nEveryone else sees nothing.\n\nComing soon\nConnections to other software\n\nLatest message from Wade Wilson:\nEvery morning at 7, email Wade one list of the open deals whose next action is today or earlier",
+  "retry": null,
+  "response": {
+    "model": "claude-sonnet-5-5",
+    "text": "{\"type\":\"change\",\"reply\":\"Every morning at 7, Wade will get one email listing the open deals (not Won or Lost) whose next action is today or earlier. No email comes on a day with none.\",\"title\":\"Morning next-action digest\",\"changes\":[{\"kind\":\"rule\",\"sheet\":null,\"new_sheet\":null,\"column\":null,\"step\":null,\"after\":null,\"rename\":null,\"movers\":null,\"role\":null,\"person\":null,\"rule\":{\"sentence\":\"Every morning at 7, email Wade one list of the deals still at New or Trial whose Next action is today or earlier\",\"replaces\":null},\"view\":null,\"labels\":null,\"hint\":null,\"sort\":null,\"check\":null,\"form\":null,\"show_when\":null,\"access\":null,\"link\":null,\"explain\":\"Sends Wade one morning email listing open deals whose next action is due or overdue.\",\"part\":\"Morning list of deals due for action\"}],\"clarify\":null}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 358,
+      "tokensOut": 404,
+      "cacheRead": 0,
+      "cacheWrite": 15451
+    },
+    "ms": 3230
+  }
+}

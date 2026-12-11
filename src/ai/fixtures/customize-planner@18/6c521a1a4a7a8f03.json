@@ -1,0 +1,16 @@
+{
+  "message": "How it reads now:\nLeads sheet\nCompany (text, required), Contact (text), Email (email), Source (Referral, Inbound, Outbound or Event), Expected value a year (money), Owner (person, whoever adds it), Next follow-up (date), Notes (long text).\n\nSteps\nNew → Contacted → Qualified → Proposal → Won or Lost\n\nWho can see and do what\nWade Wilson and Dev Kumar see every lead, add, edit and move them, and change how it works.\nLead owners see their own leads and can add, edit and move them.\nEveryone else sees nothing.\n\nConnections\nPeople fills Owner.\n\nLater\nA Contacts sheet for several people at one company\nA reminder to the owner when a follow-up date arrives\n\nComing soon\nConnections to other software\n\nThis chat so far:\nWade Wilson: How can I add a company sheet? Tell me the steps.\nBike: 1. Open Sales leads from Home and click Customize.\n\n2. Ask here: \"Add a Companies sheet with a name, a website, notes and an Owner who is whoever adds the company.\"\n\n3. Check the plan in the chat. A new sheet has no rows yet, so nothing in Leads changes today.\n\n4. Click Apply.\n\nSales managers will see the new sheet at once. Lead owners will see only the companies they own. Leads still types Company as text, so linking each lead to a company is a separate change, which you can ask for once the sheet is in place.\nWade Wilson: Add a Companies sheet\nBike: (sent a preview)\n\nLatest message from Wade Wilson:\nAdd a Companies sheet with just a name and a website. No owner.",
+  "retry": null,
+  "response": {
+    "model": "claude-sonnet-5-5",
+    "text": "{\"type\":\"change\",\"reply\":\"I'll add a Companies sheet with two questions: Name and Website. It has no Owner. It starts empty, so nothing in Leads changes. Sales managers will see every company. Lead owners won't see the sheet, because it has no person column for them to go by. If you want them to see it, ask me and I'll set that.\",\"title\":\"Companies sheet\",\"changes\":[{\"kind\":\"add_sheet\",\"sheet\":null,\"new_sheet\":{\"name\":\"Companies\",\"kind\":\"list\",\"parent_sheet\":null,\"title_column\":\"Name\",\"row_one\":\"company\",\"row_many\":\"companies\",\"add_action\":\"New company\",\"dated_from\":null,\"dated_key\":null,\"ledger_account\":null,\"ledger_amount\":null,\"ledger_min\":null,\"tree_parent\":null,\"columns\":[{\"name\":\"Name\",\"type\":\"text\",\"required\":true,\"default\":null,\"options\":[],\"link\":null,\"formula\":null,\"result\":null},{\"name\":\"Website\",\"type\":\"url\",\"required\":false,\"default\":null,\"options\":[],\"link\":null,\"formula\":null,\"result\":null}],\"steps\":[]},\"column\":null,\"step\":null,\"after\":null,\"rename\":null,\"movers\":null,\"role\":null,\"person\":null,\"rule\":null,\"view\":null,\"labels\":null,\"hint\":null,\"sort\":null,\"check\":null,\"form\":null,\"show_when\":null,\"access\":null,\"link\":null,\"explain\":\"Adds a Companies sheet with a name and a website, and no owner.\",\"part\":\"Sheet: Companies with a name and a website\"}],\"clarify\":null}",
+    "stop": "done",
+    "usage": {
+      "tokensIn": 542,
+      "tokensOut": 939,
+      "cacheRead": 15419,
+      "cacheWrite": 0
+    },
+    "ms": 6731
+  }
+}

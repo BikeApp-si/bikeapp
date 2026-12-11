@@ -106,6 +106,8 @@ export const N3 = {
   digest: "Every morning at 7, email Wade one list of the open deals whose next action is today or earlier",
   pause: "Pause the rule that emails Wade on every new deal",
   waits: "Stop asking for the next action once a deal is won",
+  // Dec 11: a rule that changes the row that ran it (the GTM agent's Stage date, which no rule could keep).
+  stageDate: "Add a Status date to deals, and whenever a deal's status changes, set its Status date to today",
 } as const;
 
 // The sales pipeline with a Next action date on each deal, a rule that emails Wade on every new deal, and one that

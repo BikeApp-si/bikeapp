@@ -79,7 +79,7 @@ async function say(appId: string, text: string, answers: CustomizeOutput[]) {
   await out.work();
   const reply = (await readChat(sql, w(), out.chatId)).messages.at(-1)!;
   expect(queue).toEqual([]);
-  return { chatId: out.chatId, reply, planner: sent.filter((r) => r.prompt === "customize-planner@16") };
+  return { chatId: out.chatId, reply, planner: sent.filter((r) => r.prompt === "customize-planner@18") };
 }
 const capNamed = async (name: string) => (await appNamed(name)).id;
 
