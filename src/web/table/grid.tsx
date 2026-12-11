@@ -16,9 +16,9 @@ export const GRID = cn(
   "[&_tr>:nth-child(2)]:pl-0 [&_tr>:last-child]:border-r-0",
 );
 
-export function Grid({ label, children, class: extra }: { label?: string; children?: Child; class?: string }) {
+export function Grid({ label, children, class: extra, style }: { label?: string; children?: Child; class?: string; style?: string }) {
   return (
-    <table aria-label={label} class={cn(GRID, extra)}>
+    <table aria-label={label} class={cn(GRID, extra)} {...(style ? { style } : {})}>
       {children}
     </table>
   );
@@ -38,8 +38,9 @@ export const QUIET = "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1
 
 // A header cell: the column type's grey icon, then its name; the sorted column in ink with its arrow. href: the
 // address that sorts by it.
-// width: the person's own width for it, in px; resize: the address its edge's drag saves the new width to (table-keys.js).
-export function Head({ icon, sorted, right, href, children, class: extra, width, resize }: { icon?: string | null; sorted?: "asc" | "desc" | null; right?: boolean; href?: string; children?: Child; class?: string; width?: number | undefined; resize?: string | undefined }) {
+// width: the person's own width for it, in px; resize: the address its edge's drag saves the new width to (table-keys.js);
+// cap: the table's variable its cells' text is held to, moved with a drag.
+export function Head({ icon, sorted, right, href, children, class: extra, width, resize, cap }: { icon?: string | null; sorted?: "asc" | "desc" | null; right?: boolean; href?: string; children?: Child; class?: string; width?: number | undefined; resize?: string | undefined; cap?: string }) {
   const inner = (
     <span class={cn("flex items-center gap-1.5", right && "justify-end")}>
       {icon ? <Icon name={icon} size={14} color={sorted ? "#45556C" : "#90A1B9"} /> : null}
@@ -48,7 +49,7 @@ export function Head({ icon, sorted, right, href, children, class: extra, width,
     </span>
   );
   return (
-    <th class={cn(sorted && "!text-ink", resize && "group/th", extra)} {...(sorted ? { "aria-sort": sorted === "asc" ? "ascending" : "descending" } : {})} {...(width ? { style: `width:${width}px;min-width:${width}px;max-width:${width}px` } : {})}>
+    <th class={cn(sorted && "!text-ink", resize && "group/th", extra)} {...(cap ? { "data-cap": cap } : {})} {...(sorted ? { "aria-sort": sorted === "asc" ? "ascending" : "descending" } : {})} {...(width ? { style: `width:${width}px;min-width:${width}px;max-width:${width}px` } : {})}>
       {href ? (
         <a href={href} class="block hover:text-ink" hx-boost="true">
           {inner}

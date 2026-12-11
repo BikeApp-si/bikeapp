@@ -161,6 +161,8 @@ document.addEventListener("pointerdown", (e) => {
   const move = (m) => {
     px = Math.round(Math.min(800, Math.max(60, start + m.clientX - from)));
     th.style.width = th.style.minWidth = th.style.maxWidth = `${px}px`;
+    // The column's cells hold their text to the new width too (app.tsx capsOf).
+    if (th.dataset.cap) th.closest("table").style.setProperty(th.dataset.cap, `${px - 20}px`);
   };
   const up = () => {
     document.removeEventListener("pointermove", move);
