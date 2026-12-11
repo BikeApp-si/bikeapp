@@ -15,7 +15,8 @@ const FINISHED = new WeakSet<Row>();
 import type { LoadedApp } from "../kernel/setup.ts";
 import { itemsFor, readCall, todayOf } from "../kernel/waiting.ts";
 import type { Op } from "../kernel/write.ts";
-import { columnFor, norm, questionsOf, rowOut, valuesFrom, type FindLinked } from "./values.ts";
+import type { Filter } from "../kernel/query.ts";
+import { columnFor, norm, questionsOf, readAmount, readDate, rowOut, valuesFrom, type FindLinked } from "./values.ts";
 
 // Who is calling and where: the company the address picked, the agent the key picked, and the time now. read: the
 // database's read-only copy, for reads (F7); the primary when there is none.
@@ -74,6 +75,39 @@ function linkFinder(call: Call, app: LoadedApp): FindLinked {
   };
 }
 
+function questionOf(sheet: Sheet, name: string) {
+  const c = columnFor(sheet, name);
+  if (!c) throw new KernelError(`${sheet.name} has no question called "${name}". Questions: ${sheet.columns.map((x) => x.name).join(", ")}.`);
+  return c;
+}
+
+async function filtersFrom(call: Call, app: LoadedApp, sheet: Sheet, given: z.infer<typeof where>[]): Promise<Filter[]> {
+  const out: Filter[] = [];
+  for (const w of given) {
+    const c = questionOf(sheet, w.question);
+    if (w.is) {
+      const values: string[] = [];
+      for (const v of w.is) values.push(String((await valuesFrom(sheet, { [c.id]: v }, people(call), linkFinder(call, app), { steps: true }))[c.id]));
+      out.push({ column: c.id, op: "in", values });
+      continue;
+    }
+    const date = c.type === "date" || c.type === "datetime" || (c.type === "computed" && c.result === "date");
+    const end = (v: string | number | undefined, which: string) => {
+      if (v === undefined) return null;
+      if (!date) {
+        const n = typeof v === "number" ? (c.type === "money" ? Math.round(v * 100) : v) : c.type === "money" ? readAmount(v) : Number(v);
+        if (n === null || !Number.isFinite(n)) throw new KernelError(`${c.name}'s ${which} must be a number.`);
+        return n;
+      }
+      const d = String(v).trim().toLowerCase() === "today" ? call.setup.today : readDate(String(v));
+      if (!d) throw new KernelError(`${c.name}'s ${which} must be a date, like 2026-12-31, or "today".`);
+      return d;
+    };
+    out.push({ column: c.id, op: "between", from: end(w.from, "from"), to: end(w.to, "to") });
+  }
+  return out;
+}
+
 const people = (call: Call) => [...call.setup.people].map(([id, p]) => ({ id, name: p.name, email: p.email }));
 
 async function rowsOut(call: Call, app: LoadedApp, sheet: Sheet, given: Row[], raw = false) {
@@ -127,6 +161,14 @@ const app = z.string().describe("The app's name, as list_apps gives it");
 const sheet = z.string().optional().describe("The sheet's name; the app's first sheet when left out");
 const values = z.record(z.string(), z.unknown()).describe('Answers by question name, e.g. {"Customer": "Northwind", "Value a year": 41000, "Owner": "Priya Nair"}. Amounts in the company\'s currency, dates as YYYY-MM-DD, people by name or work email, choices by name, links by the linked row\'s title or id.');
 const requestId = z.string().min(1).max(100).optional().describe("Any id of your own for this change: sent again with the same id, Bike gives the first answer again and changes nothing");
+// list_rows' where (Dec 11: the GTM agent paged through 882 activities to find today's): a date, number or amount
+// from and to (either may be left out; "today" for a date), or one of these choices, steps or people by name.
+const where = z.object({
+  question: z.string(),
+  from: z.union([z.string(), z.number()]).optional(),
+  to: z.union([z.string(), z.number()]).optional(),
+  is: z.array(z.string()).optional().describe("Choices, steps or people, by name"),
+});
 const raw = z.boolean().optional().describe("true: dates as YYYY-MM-DD and numbers and amounts as numbers; left out, as Bike shows them");
 
 const BIGGER = "A bigger change (any delete, or more rows than this agent's limit) isn't made at once: it waits on the agent's person in Bike, who approves or declines it.";
@@ -179,6 +221,8 @@ export const TOOLS: Tool<z.ZodType>[] = [
       app,
       sheet,
       search: z.string().optional().describe("Only rows with this text, a person's name, a choice or a step"),
+      where: z.array(where).optional().describe('Only rows whose answers fit every one of these, e.g. [{"question": "Next action date", "to": "today"}]'),
+      sort: z.object({ question: z.string(), desc: z.boolean().optional() }).optional().describe("Rows in the order of this question's answers"),
       limit: z.number().int().min(1).max(MAX_ROWS).optional(),
       offset: z.number().int().min(0).optional(),
       raw,
@@ -188,7 +232,9 @@ export const TOOLS: Tool<z.ZodType>[] = [
       reading(s, async (call) => {
         const a = await appNamed(call, s, args.app);
         const sh = await sheetNamed(call, a, args.sheet);
-        const list = await listRows(call, a.id, sh.id, { search: args.search?.trim() || undefined, limit: args.limit ?? 50, offset: args.offset ?? 0 });
+        const filters = args.where ? await filtersFrom(call, a, sh, args.where) : undefined;
+        const sort = args.sort ? { column: questionOf(sh, args.sort.question).id, dir: args.sort.desc ? ("desc" as const) : ("asc" as const) } : undefined;
+        const list = await listRows(call, a.id, sh.id, { search: args.search?.trim() || undefined, filters, sort, limit: args.limit ?? 50, offset: args.offset ?? 0 });
         list.forEach((r) => FINISHED.add(r));
         return data({ app: a.file.name, sheet: sh.name, rows: await rowsOut(call, a, sh, list, args.raw) });
       }),

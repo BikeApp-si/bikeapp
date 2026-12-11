@@ -21,7 +21,7 @@ import type { Email } from "./send.ts";
 import { digestEmail } from "./templates/digest.ts";
 import { markUrl } from "./templates/frame.ts";
 import { morningEmail } from "./templates/morning.ts";
-import { notifyEmail, readyEmail, type NotifyPayload, type ReadyPayload } from "./templates/notify.ts";
+import { notifyEmail, notifyManyEmail, readyEmail, type NotifyManyPayload, type NotifyPayload, type ReadyPayload } from "./templates/notify.ts";
 import { replyEmail } from "./templates/reply.ts";
 import { reportEmail, reportRefusedEmail } from "./templates/report.ts";
 import { weeklyEmail } from "./templates/weekly.ts";
@@ -47,6 +47,8 @@ export async function renderMail(sql: postgres.Sql, m: Mail, env: Record<string,
         return weeklyEmail({ ...base, firstName, company, replies, week: m.payload as Weekly });
       case "notify":
         return notifyEmail({ ...base, payload: m.payload as NotifyPayload });
+      case "notify_many":
+        return notifyManyEmail({ ...base, payload: m.payload as NotifyManyPayload });
       case "ready":
         return readyEmail({ ...base, payload: m.payload as ReadyPayload });
       case "reply":

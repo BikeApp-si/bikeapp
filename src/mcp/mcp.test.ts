@@ -202,6 +202,17 @@ describe("the tools, as the agent's person", () => {
     expect(one["Days left"]).toBe(listed["Days left"]);
   });
 
+  it("list_rows keeps only the rows whose answers fit where (Dec 11: 882 activities paged through for today's)", async () => {
+    const rows = async (where: unknown) => json((await call("list_rows", { app: "Customer contracts", where })).text).rows.map((r: { id: string }) => r.id);
+    expect(await rows([{ question: "Start", from: "2026-11-01", to: "2026-11-01" }])).toEqual([rowId]);
+    expect(await rows([{ question: "Start", from: "2026-11-02" }])).toEqual([]);
+    expect(await rows([{ question: "Value a year", from: 45000, to: "45,500" }])).toEqual([rowId]);
+    expect(await rows([{ question: "Status", is: ["Signed"] }, { question: "Owner", is: ["Priya Nair"] }])).toEqual([rowId]);
+    expect(await rows([{ question: "Status", is: ["Draft"] }])).toEqual([]);
+    expect((await call("list_rows", { app: "Customer contracts", where: [{ question: "Colour", is: ["red"] }] })).text).toMatch(/no question called "Colour"/);
+    expect((await call("list_rows", { app: "Customer contracts", where: [{ question: "Start", to: "soon" }] })).text).toMatch(/"today"/);
+  });
+
   it("writes money in the company's currency, not dollars (Dec 10: rupees read as $0)", async () => {
     await sql.unsafe(`update ${S}.company set currency = 'INR', number_grouping = 'indian'`);
     try {
