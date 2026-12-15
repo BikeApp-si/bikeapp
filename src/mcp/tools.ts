@@ -261,7 +261,7 @@ export const TOOLS: Tool<z.ZodType>[] = [
       const op = await reading(s, async (call) => {
         const a = await appNamed(call, s, args.app);
         const sh = await sheetNamed(call, a, args.sheet);
-        const v = await valuesFrom(sh, args.values, people(call), linkFinder(call, a));
+        const v = await valuesFrom(sh, args.values, people(call), linkFinder(call, a), { adding: true });
         return { o: { kind: "add", app: a.id, sheet: sh.id, values: v, ...(args.parent_row_id ? { parent: args.parent_row_id } : {}) } as Op, where: `${a.file.name} › ${sh.name}` };
       });
       const answer = await agentWrite(s.sql, await agentCall(s, args.request_id), [op.o]);

@@ -1,6 +1,6 @@
 import { createServer, type AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EmailError, emailProvider, mailRelay, NO_RELAY, orUnsent, send } from "./send.ts";
+import { EmailError, emailProvider, mailRelay, NO_RELAY, orUnsent, send, undeliverable } from "./send.ts";
 
 // From Bike 1's email/send.test.ts: Postmark in production, with a stand-in for its API: what is sent, and a refusal
 // as an EmailError that a code-sending action turns into plain words. Postmark when its key is set; the company's own
@@ -20,6 +20,30 @@ const postmark = () => {
 };
 
 describe("sending email through Postmark", () => {
+  it("never sends to an example address (sample teams), and says it's permanent", async () => {
+    postmark();
+    const fetch = ok();
+    vi.stubGlobal("fetch", fetch);
+    const refused = await send({ ...EMAIL, to: "krishna@fernwood.example" }).catch((e: EmailError) => e);
+    expect(refused).toBeInstanceOf(EmailError);
+    expect((refused as EmailError).permanent).toBe(true);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("knows the addresses set aside for examples and tests, and no others", () => {
+    for (const a of ["a@fernwood.example", "a@x.test", "a@x.invalid", "a@localhost", "a@x.localhost", "a@example.com", "a@mail.example.org", " A@EXAMPLE.NET "])
+      expect(undeliverable(a), a).toBe(true);
+    for (const a of ["maya@fernwood.dev", "a@kestrel.sg", "a@myexample.com", "a@example.co", "a@testing.io"]) expect(undeliverable(a), a).toBe(false);
+  });
+
+  it("an inactive recipient (406, after a hard bounce) is a permanent refusal; a pending account (412) isn't", async () => {
+    postmark();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ErrorCode: 406, Message: "You tried to send to recipient(s) that have been marked as inactive." }), { status: 422 })));
+    expect(((await send(EMAIL).catch((e: EmailError) => e)) as EmailError).permanent).toBe(true);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ErrorCode: 412, Message: "Your account is pending approval." }), { status: 422 })));
+    expect(((await send(EMAIL).catch((e: EmailError) => e)) as EmailError).permanent).toBe(false);
+  });
+
   it("posts the email to Postmark's API on the outbound stream, with the server token", async () => {
     postmark();
     const fetch = ok();

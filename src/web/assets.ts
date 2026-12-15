@@ -16,6 +16,7 @@ const FILES: Record<string, { path: () => string; type: string }> = {
   "code-boxes.js": { path: () => here("./scripts/code-boxes.js"), type: "text/javascript" },
   "live.js": { path: () => here("./scripts/live.js"), type: "text/javascript" },
   "commands.js": { path: () => here("./scripts/commands.js"), type: "text/javascript" },
+  "sidebar.js": { path: () => here("./scripts/sidebar.js"), type: "text/javascript" },
   "table-keys.js": { path: () => here("./scripts/table-keys.js"), type: "text/javascript" },
   "board.js": { path: () => here("./scripts/board.js"), type: "text/javascript" },
   "table-pages.js": { path: () => here("./scripts/table-pages.js"), type: "text/javascript" },

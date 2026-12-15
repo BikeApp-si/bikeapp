@@ -5,6 +5,7 @@ import { installApp, setupCompany } from "../kernel/company.ts";
 import type { MorningItem } from "../kernel/morning.ts";
 import { write } from "../kernel/write.ts";
 import { schemaFor } from "../tables/apply.ts";
+import { EmailError } from "../mail/send.ts";
 import { sendOutbox, tick, type Mail } from "./tick.ts";
 
 // Ported from Bike 1's server/jobs/tick.test.ts and outbox-retry.test.ts: the hourly tick in the company's time zone,
@@ -50,8 +51,10 @@ const file = (): CapabilityFile => ({
 const at = (local: string) => new Date(`${local}-05:00`);
 const sent: Mail[] = [];
 const refused = new Set<string>();
+const gone = new Set<string>();
 const send = async (m: Mail) => {
   if (refused.has(m.to)) throw new Error("Postmark refused the email (422, 412)");
+  if (gone.has(m.to)) throw new EmailError("Postmark refused the email (422, 406)", true);
   sent.push(m);
 };
 const only = { company: C };
@@ -122,6 +125,21 @@ describe("the outbox with a refused email", () => {
     await sendOutbox(sql, send, only);
     expect(sent.map((m) => m.to)).toEqual([EMAIL("omar"), EMAIL("maya")]);
     expect(await waiting()).toBe(0);
+  });
+});
+
+describe("the outbox with an address that can never receive email", () => {
+  it("lets the email go instead of trying it every minute", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await sendOutbox(sql, send, only);
+    sent.length = 0;
+    gone.add(EMAIL("maya"));
+    await write(sql, { company: C, person: ID.maya, way: "screen", today: "2026-10-28", now: at("2026-10-28T11:00:00") }, [{ kind: "add", app: "time_off", sheet: "requests", values: {} }]);
+    await sendOutbox(sql, send, only);
+    gone.clear();
+    await sendOutbox(sql, send, only);
+    expect(sent).toEqual([]);
+    expect((await sql.unsafe(`select id from ${S}.outbox where sent_at is null`)).length).toBe(0);
   });
 });
 
