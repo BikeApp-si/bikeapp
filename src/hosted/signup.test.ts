@@ -6,7 +6,7 @@ import { outbox } from "../mail/send.ts";
 import { schemaFor } from "../tables/apply.ts";
 import { NOT_INVITED, TRIAL_ENDED } from "./pilot.ts";
 import { personForSession, redeemHandoff } from "../auth/session.ts";
-import { checkSignupCode, checkSignupInput, finishSignup, signupForToken, startSignup } from "./signup.ts";
+import { botLike, checkCompanyName, checkName, checkSignupCode, checkSignupInput, finishSignup, signupForToken, startSignup } from "./signup.ts";
 import { freshCompany, lastCode, meta, resetAuth } from "../auth/test-helpers.ts";
 
 // Sign-up on the root address (F8), from Bike 1's hosted/auth/signup.test.ts.
@@ -21,7 +21,7 @@ describe("sign up on the root host", () => {
     const email = "founder@newco.dev";
     const started = await startSignup(sql, { name: "Nia Founder", email, company: "Newco Labs", timeZone: "Europe/Ljubljana" }, meta("10.9.0.1"));
     if (!started.ok) throw new Error("limited");
-    expect(outbox().at(-1)!.text).toContain("Hi Nia, here is your code to sign in to Newco Labs:");
+    expect(outbox().at(-1)!.text).toContain("Hi, here is your code to sign in to Bike:"); // nothing the visitor typed (sign-up form spam, below)
 
     // Not verified yet: no address can be picked.
     await expect(finishSignup(sql, started.token, { address: addr("x"), timeZone: "Europe/Ljubljana" })).rejects.toThrow();
@@ -118,5 +118,43 @@ describe("sign up through a trial link", () => {
     for (let i = 0; i < 3; i++) await finishSignup(sql, await through("demo-q4w8z1", ip), { address: addr("day"), timeZone: "UTC" }, meta(ip));
     const fourth = await through("demo-q4w8z1", ip);
     await expect(finishSignup(sql, fourth, { address: addr("day"), timeZone: "UTC" }, meta(ip))).rejects.toThrow("Too many new companies from this network today");
+  });
+});
+
+// Sign-up form spam (owlrnd, Dec 9): an ad in the name, a stranger's address in the email. The name and company name
+// refuse links and symbols, the code email to the unconfirmed address names neither, and a bot check guards the form.
+describe("sign-up form spam", () => {
+  it("refuses a name with a link, a web address, an @, emoji or symbols, or a long one; keeps real names", () => {
+    for (const bad of ["🚀100k TL bonusunu almak icin simdi giris yap! https://t.ly/AsSs6 🚀", "Win at t.ly/AsSs6", "Visit www.win.tr", "spam.example.com", "me@x.dev", "Nia 🚀", "Nia <b>", "x".repeat(61)])
+      expect(checkName(bad), bad).not.toBeNull();
+    for (const good of ["Nia Founder", "Seán O’Brien-Kelly", "J. R. Smith", "Zoë Müller", "Đặng Thị Hà", "李小龙", "Anne-Marie d'Arc"]) expect(checkName(good), good).toBeNull();
+  });
+
+  it("a company name may be a web address but holds no link or symbols", () => {
+    for (const good of ["Booking.com", "Smith & Sons", "Acme, Inc.", "Fernwood Labs (EU)"]) expect(checkCompanyName(good), good).toBeNull();
+    for (const bad of ["Bonus https://t.ly/x", "Free at t.ly/x", "win.tr/bonus", "Acme 🚀", "x".repeat(81)]) expect(checkCompanyName(bad), bad).not.toBeNull();
+    expect(checkSignupInput({ name: "Nia", email: "nia@newco.dev", company: "Win at t.ly/AsSs6", timeZone: "UTC" })).toBe("Please enter just your company name, without links or symbols.");
+  });
+
+  it("the code email to a new sign-up carries neither the name nor the company name", async () => {
+    outbox().splice(0);
+    const email = "spamcheck@newco.dev";
+    await startSignup(sql, { name: "Nia Founder", email, company: "Spamcheck Labs", timeZone: "UTC" }, meta("10.9.0.40"));
+    const sent = outbox().find((m) => m.to === email)!;
+    expect(sent.text).toMatch(/^Hi, here is your code to sign in to Bike:/);
+    expect(sent.text + sent.html).not.toContain("Nia");
+    expect(sent.text + sent.html).not.toContain("Spamcheck Labs");
+  });
+
+  it("the bot check: the hidden field empty, the form drawn at least 3 seconds and at most a day ago", () => {
+    const now = new Date("2026-12-15T10:00:00Z");
+    const ago = (s: number) => String(now.getTime() - s * 1000);
+    expect(botLike({ trap: "", started: ago(5) }, now, {})).toBe(false);
+    expect(botLike({ trap: "", started: ago(1) }, now, {})).toBe(true);
+    expect(botLike({ trap: "", started: ago(25 * 3600) }, now, {})).toBe(true);
+    expect(botLike({ trap: "", started: "" }, now, {})).toBe(true);
+    expect(botLike({ trap: "", started: "soon" }, now, {})).toBe(true);
+    expect(botLike({ trap: "x", started: ago(5) }, now, {})).toBe(true);
+    expect(botLike({ trap: "", started: ago(0) }, now, { SIGNUP_MIN_SECONDS: "0" })).toBe(false);
   });
 });

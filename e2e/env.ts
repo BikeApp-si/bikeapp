@@ -37,6 +37,8 @@ export const E2E_SERVER_ENV: Record<string, string> = {
   // The flows sign up many companies; one trial link is listed for the trial flow.
   SIGNUP_ALLOWLIST: "*",
   SIGNUP_INVITES: "e2e-k7p2qx9m",
+  // The flows fill the sign-up form faster than a person; the bot check's time is tested in signup.test.ts.
+  SIGNUP_MIN_SECONDS: "0",
   GALLERY_DIR: "test/gallery",
   // Uploaded files on disk, in a folder of the run's own.
   FILES_DIR: path.join(os.tmpdir(), `freewheel-e2e-files-${SLOT}`),
