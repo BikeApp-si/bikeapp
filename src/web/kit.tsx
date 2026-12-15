@@ -357,7 +357,7 @@ export function TopBar({ title, icon, parent, children }: { title: string; icon:
 // (server-sent events) and asks the page's parts to refresh (scripts/live.js).
 export function Shell({ shell, title, children, live = true, scripts = [] }: { shell: ShellProps; title: string; children?: Child; live?: boolean; scripts?: string[] }) {
   return (
-    <Document title={`${title} · ${shell.company}`} scripts={[...(live ? ["live.js"] : []), "commands.js", ...scripts]}>
+    <Document title={`${title} · ${shell.company}`} scripts={[...(live ? ["live.js"] : []), "commands.js", "sidebar.js", ...scripts]}>
       <div class="flex h-screen overflow-hidden bg-white" {...(live ? { "data-live": "/events" } : {})}>
         <Sidebar {...shell} />
         {/* The straight line beside the sidebar runs the window's full height (ui.md). */}

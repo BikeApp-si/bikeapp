@@ -35,6 +35,23 @@ test("on a short window the sidebar keeps the name and Log out in view, and stay
 
 // Freewheel adds a row in the table (plan §9j F9, decided default 5): Start is a date of the record's Edit (7b), left
 // unsaved (Cancel).
+test("the sidebar stays where it was scrolled to when another app opens, and when it draws itself again (Dec 11)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 500 });
+  await signIn(page, "fernwood", "wade@fernwood.dev");
+  const list = page.getByRole("complementary").locator("nav");
+  await list.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  const at = await list.evaluate((el) => el.scrollTop);
+  expect(at).toBeGreaterThan(0);
+  const app = list.getByRole("link", { name: "Customer contracts" });
+  await app.click();
+  await expect(page.getByRole("heading", { level: 1 }).filter({ hasText: "Customer contracts" })).toBeVisible();
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBe(at);
+  // A change elsewhere redraws the list; it stays put.
+  await page.evaluate(() => document.body.dispatchEvent(new CustomEvent("bike:table")));
+  await page.waitForResponse((r) => r.url().includes("/sidebar?"));
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBe(at);
+});
+
 test("a date field's calendar fills the date, and typing still works", async ({ page }) => {
   await signIn(page, "fernwood", "wade@fernwood.dev");
   await page.getByRole("link", { name: "Customer contracts" }).first().click();

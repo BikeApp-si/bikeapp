@@ -1,4 +1,5 @@
 import type postgres from "postgres";
+import { EmailError } from "../mail/send.ts";
 import { ensureKernel } from "../kernel/company.ts";
 import { runDateRules } from "../kernel/dates.ts";
 import { queueMorningEmails } from "../kernel/morning.ts";
@@ -109,11 +110,16 @@ export async function sendOutbox(sql: postgres.Sql, send: Send, only: Only = {})
         if (!m) return;
         const many = ms.length > 1;
         const payload = many ? { ...(m.payload as { app: string; appName: string }), items: ms.map((x) => x.payload) } : m.payload;
-        const sent = await send({ company: c.address, to: m.email, name: m.name, kind: many ? "notify_many" : m.kind, payload, seq: m.seq }).then(
+        // A permanent refusal (an example address, one Postmark marked inactive) is let go, not tried every minute.
+        const done = await send({ company: c.address, to: m.email, name: m.name, kind: many ? "notify_many" : m.kind, payload, seq: m.seq }).then(
           () => true,
-          (e: Error) => (console.error(`Email ${m.id} to ${m.email} not sent: ${e.message}`), false),
+          (e: Error) => {
+            const permanent = e instanceof EmailError && e.permanent;
+            console.error(`Email ${m.id} to ${m.email} not sent${permanent ? " and won't be tried again" : ""}: ${e.message}`);
+            return permanent;
+          },
         );
-        if (sent) await tx.unsafe(`update ${s}.outbox set sent_at = now() where id = any($1::uuid[])`, [ms.map((x) => x.id)]);
+        if (done) await tx.unsafe(`update ${s}.outbox set sent_at = now() where id = any($1::uuid[])`, [ms.map((x) => x.id)]);
       });
   });
 }

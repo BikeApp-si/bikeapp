@@ -63,7 +63,8 @@ class Problem {
 }
 
 // steps: an import's rows may say their step (by name), as they were in the old system.
-export async function valuesFrom(sheet: Sheet, given: Record<string, unknown>, people: Person[], findLinked: FindLinked, opts: { steps?: boolean } = {}): Promise<Record<string, unknown>> {
+// adding: a new row (add_row) may name the step it starts at, which changes nothing; any other step is reached by moving it.
+export async function valuesFrom(sheet: Sheet, given: Record<string, unknown>, people: Person[], findLinked: FindLinked, opts: { steps?: boolean; adding?: boolean } = {}): Promise<Record<string, unknown>> {
   const keys = peopleKeys(people);
   const out: Record<string, unknown> = {};
   const problems: string[] = [];
@@ -71,6 +72,11 @@ export async function valuesFrom(sheet: Sheet, given: Record<string, unknown>, p
     const c = columnFor(sheet, key);
     if (!c) {
       problems.push(`${sheet.name} has no question called "${key}". Its questions: ${sheet.columns.filter((x) => x.type !== "computed").map((x) => x.name).join(", ")}.`);
+      continue;
+    }
+    if (opts.adding && !opts.steps && c.type === "step") {
+      const start = startingStep(c, sheet, v);
+      if (start instanceof Problem) problems.push(start.text);
       continue;
     }
     const read = opts.steps && c.type === "step" ? stepFor(c, sheet, v) : await valueFor(c, sheet, v, keys, findLinked);
@@ -86,6 +92,15 @@ function stepFor(c: Column, sheet: Sheet, v: unknown): unknown {
   const s = String(v).trim();
   const step = sheet.steps?.find((x) => x.id === s) ?? byName(sheet.steps, s);
   return step ? step.id : new Problem(`${c.name} must be one of ${sheet.steps?.map((x) => x.name).join(", ")}.`);
+}
+
+// A new row starts at the sheet's first step: naming it is fine, naming another says how to get there.
+function startingStep(c: Column, sheet: Sheet, v: unknown): Problem | null {
+  const start = sheet.steps?.find((x) => x.start);
+  const given = stepFor(c, sheet, v);
+  if (given === null || given === start?.id) return null;
+  if (given instanceof Problem) return given;
+  return new Problem(`A new row starts at ${start?.name ?? "the first step"}. Add it without ${c.name}, then move it on with move_to_step.`);
 }
 
 async function valueFor(c: Column, sheet: Sheet, v: unknown, keys: People, findLinked: FindLinked): Promise<unknown> {

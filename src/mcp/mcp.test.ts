@@ -182,7 +182,17 @@ describe("the tools, as the agent's person", () => {
     expect(r.text).toContain('No one matches "Nobody Atall"');
     expect((await call("add_row", { app: "Customer contracts", values: { Customer: "Acme" } })).text).toMatch(/Value a year/);
     expect((await call("get_row", { row_id: "not-an-id" })).text).toMatch(/isn't a row id/);
+    // Dec 14 (GTM agent): a step on add_row was refused outright. The starting step is fine; another says how.
+    expect((await call("add_row", { app: "Customer contracts", values: { Customer: "Acme", "Value a year": 1, Status: "Signed" } })).text).toBe(
+      "A new row starts at Draft. Add it without Status, then move it on with move_to_step.",
+    );
     expect(await countOf("contracts__contracts")).toBe(1);
+  });
+
+  it("add_row takes the step a new row starts at (Dec 14)", async () => {
+    const out = json((await call("add_row", { app: "Customer contracts", values: { Customer: "Acme", "Value a year": 1, Status: "Draft" } })).text);
+    expect(out.step).toBe("Draft");
+    await sql.unsafe(`delete from ${S}.contracts__contracts where __id = $1`, [out.id]);
   });
 
   it("reads, changes and moves the row; the kernel's rules hold", async () => {
