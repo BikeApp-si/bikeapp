@@ -18,6 +18,8 @@ beforeEach(() => void outbox().splice(0));
 const ROOT = "localhost:3200";
 const app = createApp({ ...asApp(sql), rootHost: ROOT, hosted: { routes: hostedRoutes } });
 const hostOf = (address: string) => `${address}.${ROOT}`;
+// The sign-up form's bot check: drawn a minute ago, its hidden field empty.
+const drawn = () => ({ started: String(Date.now() - 60_000), website: "" });
 
 class Browser {
   jar = new Map<string, Map<string, string>>();
@@ -63,12 +65,26 @@ describe("the hosted pages are declared with their access", () => {
 });
 
 describe("sign up on the root address", () => {
+  it("refuses a form sent faster than a person fills it, or with the hidden field filled, and sends no email", async () => {
+    const b = new Browser("10.21.0.9");
+    expect((await b.go(ROOT, "/signup")).html).toContain('name="started"');
+    for (const bot of [{ started: String(Date.now()) }, { started: "" }, { ...drawn(), website: "https://t.ly/x" }]) {
+      const r = await b.go(ROOT, "/signup", { name: "Bo Bot", email: "bo@bot.dev", company: "Bots", timeZone: "UTC", ...bot });
+      expect(r.status).toBe(400);
+      expect(r.html).toContain("Please check your details and press Create company again.");
+    }
+    const spam = await b.go(ROOT, "/signup", { name: "🚀100k TL bonus https://t.ly/AsSs6 🚀", email: "bo@bot.dev", company: "Bots", timeZone: "UTC", ...drawn() });
+    expect(spam.status).toBe(400);
+    expect(spam.html).toContain("Please enter just your name, without links or symbols.");
+    expect(outbox()).toEqual([]);
+  });
+
   it("1b → 1c → 2a → the new address, signed in as its admin", async () => {
     const b = new Browser("10.20.1.1");
     const signup = await b.go(ROOT, "/signup");
     expect(signup.html).toContain("Create your company");
     const email = "nia@newco.dev";
-    expect((await b.go(ROOT, "/signup", { name: "Nia Founder", email, company: "Tweb Newco Labs", timeZone: "Europe/Ljubljana" })).location).toBe("/signup/code");
+    expect((await b.go(ROOT, "/signup", { name: "Nia Founder", email, company: "Tweb Newco Labs", timeZone: "Europe/Ljubljana", ...drawn() })).location).toBe("/signup/code");
     expect((await b.go(ROOT, "/signup/code")).html).toContain("Check your email");
     expect((await b.go(ROOT, "/signup/code", { intent: "verify", code: lastCode(email) })).location).toBe("/signup/address");
     const pick = await b.go(ROOT, "/signup/address");
@@ -96,7 +112,7 @@ describe("sign up on the root address", () => {
     await b.go(ROOT, "/?utm_source=x");
     expect(b.jar.get(ROOT)?.get("bike_source")).toBe("linkedin");
     const email = "rafa@newco.dev";
-    await b.go(ROOT, "/signup", { name: "Rafa Founder", email, company: "Tweb Newco Ref", timeZone: "UTC" });
+    await b.go(ROOT, "/signup", { name: "Rafa Founder", email, company: "Tweb Newco Ref", timeZone: "UTC", ...drawn() });
     await b.go(ROOT, "/signup/code", { intent: "verify", code: lastCode(email) });
     await b.go(ROOT, "/signup/address", { address: "twebnewcoref", timeZone: "UTC" });
     const [co] = await sql.unsafe<{ source: string | null }[]>(`select source from bike.companies where address = 'twebnewcoref'`);

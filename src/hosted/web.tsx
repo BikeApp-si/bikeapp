@@ -15,7 +15,7 @@ import { NOT_INVITED, TRIAL_ENDED, trialCode } from "./pilot.ts";
 import { siteRoutes } from "./site/routes.tsx";
 import { creditsRoutes } from "./credits-pages.tsx";
 import { rememberSource, sourceOf } from "./source.ts";
-import { checkSignupCode, checkSignupInput, finishSignup, resendSignupCode, signupForToken, startSignup } from "./signup.ts";
+import { botLike, checkSignupCode, checkSignupInput, COMPANY_MAX, finishSignup, NAME_MAX, resendSignupCode, signupForToken, startSignup, TRAP_FIELD, TRY_AGAIN } from "./signup.ts";
 
 const SIGNUP_COOKIE = "bike_signup";
 type Pending = { token: string; timeZone: string; sentAt: number };
@@ -70,7 +70,7 @@ function RootLogin({ error }: { error?: string }) {
 type SignupValues = { name: string; email: string; company: string };
 
 // 1b Create your company. From a trial link (?invite=), anyone may sign up while the link is listed.
-function SignupPage({ invite, values = { name: "", email: "", company: "" }, error }: { invite: string | null; values?: SignupValues; error?: string }) {
+function SignupPage({ invite, startedAt, values = { name: "", email: "", company: "" }, error }: { invite: string | null; startedAt: number; values?: SignupValues; error?: string }) {
   if (invite && !trialCode(invite))
     return (
       <Document title="Create your company · Bike">
@@ -88,14 +88,17 @@ function SignupPage({ invite, values = { name: "", email: "", company: "" }, err
           {/* The browser's time zone goes along, for the code email and 2a. */}
           <input type="hidden" name="timeZone" value="" x-data x-init="$el.value = Intl.DateTimeFormat().resolvedOptions().timeZone" />
           {invite ? <input type="hidden" name="invite" value={invite} /> : null}
+          {/* The bot check (signup.ts): when the form was drawn, and a field no person sees or fills. */}
+          <input type="hidden" name="started" value={String(startedAt)} />
+          <input type="text" name={TRAP_FIELD} value="" tabindex={-1} autocomplete="off" aria-hidden="true" class="absolute -left-[9999px] h-px w-px opacity-0" />
           <Field label="Your name">
-            <input name="name" type="text" autocomplete="name" required autofocus value={values.name} class={inputClass} />
+            <input name="name" type="text" autocomplete="name" required autofocus maxlength={NAME_MAX} value={values.name} class={inputClass} />
           </Field>
           <Field label="Work email">
             <input name="email" type="email" autocomplete="email" required value={values.email} class={inputClass} />
           </Field>
           <Field label="Company name" hint="Next, you’ll pick your company’s Bike address.">
-            <input name="company" type="text" autocomplete="organization" required value={values.company} class={inputClass} />
+            <input name="company" type="text" autocomplete="organization" required maxlength={COMPANY_MAX} value={values.company} class={inputClass} />
           </Field>
           {error === NOT_INVITED ? (
             <ErrorText>
@@ -209,7 +212,7 @@ export const hostedRoutes: RouteDef[] = [
     access: "root",
     handle: (c, d) => {
       rememberSource(c, d);
-      return c.html(<SignupPage invite={c.req.query("invite") ?? null} values={{ name: "", email: (c.req.query("email") ?? "").trim().slice(0, 200), company: "" }} />);
+      return c.html(<SignupPage invite={c.req.query("invite") ?? null} startedAt={d.now().getTime()} values={{ name: "", email: (c.req.query("email") ?? "").trim().slice(0, 200), company: "" }} />);
     },
   },
   {
@@ -221,17 +224,19 @@ export const hostedRoutes: RouteDef[] = [
       const values = { name: String(form.get("name") ?? ""), email: String(form.get("email") ?? "").trim().toLowerCase(), company: String(form.get("company") ?? "") };
       const invite = form.get("invite") ? String(form.get("invite")) : null;
       const timeZone = zoneOf(form);
-      const refused = checkSignupInput({ ...values, timeZone, invite });
-      if (refused) return c.html(<SignupPage invite={invite} values={values} error={refused} />, 400);
       const now = d.now();
+      const page = (error: string, status: 400 | 429 | 503) => c.html(<SignupPage invite={invite} startedAt={now.getTime()} values={values} error={error} />, status);
+      if (botLike({ trap: String(form.get(TRAP_FIELD) ?? ""), started: String(form.get("started") ?? "") }, now)) return page(TRY_AGAIN, 400);
+      const refused = checkSignupInput({ ...values, timeZone, invite });
+      if (refused) return page(refused, 400);
       try {
         const started = await orUnsent(() => startSignup(d.sql, { ...values, timeZone, invite, source: sourceOf(c) }, requestMeta(c), now), () => null);
-        if (!started) return c.html(<SignupPage invite={invite} values={values} error={UNSENT} />, 503);
-        if (!started.ok) return c.html(<SignupPage invite={invite} values={values} error={`Too many codes. Try again in ${minutes(started.retryInMinutes)}.`} />, 429);
+        if (!started) return page(UNSENT, 503);
+        if (!started.ok) return page(`Too many codes. Try again in ${minutes(started.retryInMinutes)}.`, 429);
         setPending(c, d, { token: started.token, timeZone, sentAt: now.getTime() });
         return c.redirect("/signup/code", 303);
       } catch (e) {
-        if (e instanceof AddressError) return c.html(<SignupPage invite={invite} values={values} error={e.message} />, 400);
+        if (e instanceof AddressError) return page(e.message, 400);
         throw e;
       }
     },

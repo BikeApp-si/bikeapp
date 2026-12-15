@@ -5,8 +5,9 @@ import type { Email } from "./send.ts";
 
 export type CodeEmail = {
   to: string;
-  firstName: string;
-  company: string;
+  // Both null in a sign-up's email, to an address not yet confirmed: nothing the visitor typed goes in it.
+  firstName: string | null;
+  company: string | null;
   code: string;
   browser: string | null;
   os: string | null;
@@ -32,8 +33,10 @@ export function signInFrom(e: Pick<CodeEmail, "browser" | "os" | "city" | "at" |
 export function codeEmail(e: CodeEmail): Email {
   const code = formatCode(e.code);
   const from = signInFrom(e);
+  const hi = e.firstName ? `Hi ${e.firstName}` : "Hi";
+  const to = e.company ?? "Bike";
   const text = [
-    `Hi ${e.firstName}, here is your code to sign in to ${e.company}:`,
+    `${hi}, here is your code to sign in to ${to}:`,
     "",
     code,
     "",
@@ -45,7 +48,7 @@ export function codeEmail(e: CodeEmail): Email {
 <div style="max-width:520px;margin:0 auto;padding:32px 16px">
 <div style="background:#FFFFFF;border:1px solid #E3E6EA;border-radius:12px;padding:32px">
 <img src="${esc(mark)}" alt="" height="40" style="display:block;height:40px;width:auto;max-width:160px;border:0;border-radius:10px">
-<p style="margin:24px 0 0;font-size:16px;line-height:1.5">Hi ${esc(e.firstName)}, here is your code to sign in to <b style="font-weight:500">${esc(e.company)}</b>:</p>
+<p style="margin:24px 0 0;font-size:16px;line-height:1.5">${esc(hi)}, here is your code to sign in to <b style="font-weight:500">${esc(to)}</b>:</p>
 <div style="display:inline-block;margin:20px 0 0;padding:14px 20px;border-radius:8px;background:#F1F5F9;font-family:'Geist Mono',ui-monospace,monospace;font-size:32px;font-weight:500;letter-spacing:.18em">${code}</div>
 <p style="margin:20px 0 0;font-size:15px;line-height:1.6;color:#62748E">It expires in 10 minutes and works once. ${esc(from)}<br>Not you? You can ignore this email; nobody can sign in without the code.</p>
 </div></div></body></html>`;

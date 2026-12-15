@@ -3,7 +3,6 @@
 // makes its one company on first run (F20).
 import type postgres from "postgres";
 import { AddressError, createCompany, ensureDirectory } from "../kernel/directory.ts";
-import { firstName } from "../lib/greeting.ts";
 import { codeEmail } from "../mail/code-email.ts";
 import { send } from "../mail/send.ts";
 import { workspaceUrl } from "../web/host.ts";
@@ -24,11 +23,48 @@ export type Signup = { id: string; name: string; email: string; company: string;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Sign-up form spam: a bot puts an ad with a link in the name and a stranger's address in the email, hoping Bike's
+// code email carries the ad to them. So a name holds no link, web address, @, emoji or symbol and isn't long; a company
+// name the same, though it may be a web address (Booking.com). The code email names neither (code-email.ts).
+const LINK = /https?:|www\.|[\p{L}\p{N}-]+\.\p{L}{2,}\/|\b(t\.ly|bit\.ly|t\.me|wa\.me)\b/iu;
+const WEB_ADDRESS = /[\p{L}\p{N}-]+\.\p{L}{2,}(?=$|[\s/,;:!?)])/u;
+const SYMBOLS = /[@<>{}[\]\\|^~=_*#$%\p{Extended_Pictographic}\p{So}\p{Sk}\p{Cc}\p{Co}]/u;
+export const NAME_MAX = 60;
+export const COMPANY_MAX = 80;
+
+export function checkName(name: string): string | null {
+  const n = name.trim();
+  if (!n) return "Please enter your name.";
+  if (LINK.test(n) || WEB_ADDRESS.test(n) || SYMBOLS.test(n)) return "Please enter just your name, without links or symbols.";
+  if (n.length > NAME_MAX) return "Please enter a shorter name.";
+  return null;
+}
+
+export function checkCompanyName(company: string): string | null {
+  const c = company.trim();
+  if (!c) return "Please enter your company name.";
+  if (LINK.test(c) || SYMBOLS.test(c.replace(/&/g, ""))) return "Please enter just your company name, without links or symbols.";
+  if (c.length > COMPANY_MAX) return "Please enter a shorter company name.";
+  return null;
+}
+
+// A bot check on the form: a hidden field a person never sees ("website", left empty) and the time the form was drawn
+// ("started"), which must be at least SIGNUP_MIN_SECONDS (3) ago and today. A person who was quicker just presses
+// Create company again on the form drawn anew.
+export const TRAP_FIELD = "website";
+export function botLike(form: { trap: string; started: string }, now: Date, env: Record<string, string | undefined> = process.env): boolean {
+  if (form.trap.trim()) return true;
+  const started = Number(form.started);
+  const seconds = (now.getTime() - started) / 1000;
+  return !Number.isFinite(started) || !form.started || seconds < Number(env.SIGNUP_MIN_SECONDS ?? 3) || seconds > 24 * 60 * 60;
+}
+export const TRY_AGAIN = "Please check your details and press Create company again.";
+
 export function checkSignupInput(input: SignupInput): string | null {
-  if (!input.name.trim()) return "Please enter your name.";
+  const name = checkName(input.name);
+  if (name) return name;
   if (!EMAIL.test(input.email.trim())) return "Please enter your work email.";
-  if (!input.company.trim()) return "Please enter your company name.";
-  return refusal(input.email, input.invite);
+  return checkCompanyName(input.company) ?? refusal(input.email, input.invite);
 }
 
 // A listed founder, or anyone with a trial link still on the list.
@@ -48,14 +84,15 @@ async function issue(tx: Db, signup: Signup, meta: RequestMeta, now: Date) {
   return { limited, code };
 }
 
+// The address isn't confirmed yet, so the email carries nothing the visitor typed: no name, no company name.
 const mail = (signup: Signup, code: string, meta: RequestMeta, now: Date, timeZone: string) =>
-  send(codeEmail({ to: signup.email, firstName: firstName(signup.name), company: signup.company, code, ...describeDevice(meta.userAgent), city: meta.city, at: now, timeZone }));
+  send(codeEmail({ to: signup.email, firstName: null, company: null, code, ...describeDevice(meta.userAgent), city: meta.city, at: now, timeZone }));
 
 const SIGNUP_COLUMNS = `id, name, email, company, invite, source, verified_at as "verifiedAt", completed_at as "completedAt"`;
 
 // 1b Create company: keeps the sign-up and emails a code. Returns the token for the root address's cookie.
 export async function startSignup(sql: postgres.Sql, input: SignupInput, meta: RequestMeta, now = new Date()): Promise<{ ok: true; token: string } | { ok: false; retryInMinutes: number }> {
-  const refused = refusal(input.email, input.invite);
+  const refused = checkSignupInput(input);
   if (refused) throw new AddressError(refused);
   await ensureDirectory(sql);
   const token = newToken();
