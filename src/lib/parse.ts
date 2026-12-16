@@ -62,7 +62,11 @@ export function parseInput(type: string, text: string, name: string, f: Formats 
     case "datetime": {
       const m = /^(.+?)[,\s]+(\d{1,2}):(\d{2})$/.exec(t);
       const d = m && parseDate(m[1]!);
-      return d ? ok(fromZoned(d, `${pad(Number(m![2]))}:${m![3]}`, f.timeZone)) : bad(`${name} must be a date and time, like ${formatDate("2025-11-15", f)} 14:30.`);
+      const hour = m ? Number(m[2]) : -1;
+      const minute = m ? Number(m[3]) : -1;
+      return d && hour < 24 && minute < 60
+        ? ok(fromZoned(d, `${pad(hour)}:${m![3]}`, f.timeZone))
+        : bad(`${name} must be a date and time, like ${formatDate("2025-11-15", f)} 14:30.`);
     }
     default:
       return ok(t);
