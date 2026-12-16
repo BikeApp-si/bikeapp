@@ -63,7 +63,7 @@ export function currencySign(f: Formats = US): string {
 
 // Check the calendar date, not just its shape, before formatting it.
 function isValidDatePart(value: string): boolean {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return false;
   const [, year, month, day] = match.map(Number) as [number, number, number, number];
   const date = new Date(Date.UTC(year, month - 1, day));
@@ -118,7 +118,7 @@ export function fromZoned(day: string, time: string, timeZone = "UTC"): string {
 
 // "Oct 2026": a month and its year.
 export function formatMonth(yearMonth: string): string {
-  const month = /^(\\d{4})-(\\d{2})$/.exec(yearMonth.slice(0, 7));
+  const month = /^(\d{4})-(\d{2})$/.exec(yearMonth.slice(0, 7));
   if (!month) return yearMonth;
   const [, year, monthNumber] = month;
   const m = Number(monthNumber);
