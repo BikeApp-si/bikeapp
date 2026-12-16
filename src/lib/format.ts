@@ -61,15 +61,28 @@ export function currencySign(f: Formats = US): string {
     .find((p) => p.type === "currency")?.value ?? f.currency;
 }
 
+// Check the calendar date, not just its shape, before formatting it.
+function isValidDatePart(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const [, year, month, day] = match.map(Number) as [number, number, number, number];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
 // "Nov 14, 2026" or "14 Nov 2026".
 export function formatDate(iso: string, f: Formats = US): string {
-  const [y, m, d] = iso.slice(0, 10).split("-").map(Number) as [number, number, number];
+  const date = iso.slice(0, 10);
+  if (!isValidDatePart(date)) return iso;
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
   return f.dates === "dmy" ? `${d} ${MONTHS[m - 1]} ${y}` : `${MONTHS[m - 1]} ${d}, ${y}`;
 }
 
 // "Oct 15" or "15 Oct": a date without its year.
 export function formatDay(iso: string, f: Formats = US): string {
-  const [, m, d] = iso.slice(0, 10).split("-").map(Number) as [number, number, number];
+  const date = iso.slice(0, 10);
+  if (!isValidDatePart(date)) return iso;
+  const [, m, d] = date.split("-").map(Number) as [number, number, number];
   return f.dates === "dmy" ? `${d} ${MONTHS[m - 1]}` : `${MONTHS[m - 1]} ${d}`;
 }
 
@@ -105,8 +118,12 @@ export function fromZoned(day: string, time: string, timeZone = "UTC"): string {
 
 // "Oct 2026": a month and its year.
 export function formatMonth(yearMonth: string): string {
-  const [y, m] = yearMonth.slice(0, 7).split("-").map(Number) as [number, number];
-  return `${MONTHS[m - 1]} ${y}`;
+  const month = /^(\d{4})-(\d{2})$/.exec(yearMonth.slice(0, 7));
+  if (!month) return yearMonth;
+  const [, year, monthNumber] = month;
+  const m = Number(monthNumber);
+  if (m < 1 || m > 12) return yearMonth;
+  return `${MONTHS[m - 1]} ${Number(year)}`;
 }
 
 // Two dates as one range (8a): "Dec 28–31", "Sep 30 – Oct 2", or "Jun 2" for a single day; "28–31 Dec" day first.

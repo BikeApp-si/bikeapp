@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currencySign, dayRange, displayValue, formatDate, formatDay, formatMoney, formatNumber, formatsOf, formatUtc, fromZoned, relativeDay, tenure, zoned, type Formats } from "./format.ts";
+import { currencySign, dayRange, displayValue, formatDate, formatDay, formatMonth, formatMoney, formatNumber, formatsOf, formatUtc, fromZoned, relativeDay, tenure, zoned, type Formats } from "./format.ts";
 
 const INDIA: Formats = { currency: "INR", grouping: "indian", dates: "dmy", yearStart: 4 };
 
@@ -10,6 +10,20 @@ describe("format", () => {
     expect(formatDate("2026-11-14")).toBe("Nov 14, 2026");
     expect(formatDay("2026-10-15")).toBe("Oct 15");
     expect(formatUtc(new Date("2026-10-22T14:52:08.123Z"))).toBe("2026-10-22 14:52:08");
+  });
+
+  it("leaves invalid date text unchanged", () => {
+    expect(formatDate("")).toBe("");
+    expect(formatDate("not a date")).toBe("not a date");
+    expect(formatDate("2026-11-14")).toBe("Nov 14, 2026");
+
+    expect(formatDay("")).toBe("");
+    expect(formatDay("not a date")).toBe("not a date");
+    expect(formatDay("2026-10-15")).toBe("Oct 15");
+
+    expect(formatMonth("")).toBe("");
+    expect(formatMonth("not a date")).toBe("not a date");
+    expect(formatMonth("2026-10")).toBe("Oct 2026");
   });
 
   it("days from today", () => {
