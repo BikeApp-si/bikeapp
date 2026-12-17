@@ -99,4 +99,30 @@ describe("files in S3", () => {
     await expect(s3.put("a/b", new Uint8Array([1]), "text/plain")).rejects.toThrow("The file store refused the file (403).");
     expect(storageFrom({ FILES_DIR: "/data/files" }).place()).toBe("on this server's disk (/data/files)");
   });
+
+  it("on AWS, signs with the server's own role: short-lived keys from IMDSv2, with their session token", async () => {
+    const { seen } = stand();
+    const s3fetch = globalThis.fetch as unknown as (r: Request) => Promise<Response>;
+    const imds: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: Request | string, init?: RequestInit) => {
+      const u = typeof input === "string" ? input : input.url;
+      if (!u.startsWith("http://169.254.169.254/")) return s3fetch(input as Request);
+      imds.push(`${init?.method ?? "GET"} ${u}`);
+      const h = new Headers(init?.headers);
+      if (u.endsWith("/api/token")) return new Response("tok");
+      if (h.get("x-aws-ec2-metadata-token") !== "tok") return new Response(null, { status: 401 });
+      if (u.endsWith("/security-credentials/")) return new Response("bike-server\n");
+      const Expiration = new Date(Date.now() + 6 * 3600_000).toISOString();
+      return Response.json({ AccessKeyId: "ASIAROLE", SecretAccessKey: "s", Token: "session-token", Expiration });
+    }));
+    const s3 = storageFrom({ FILES_S3_BUCKET: "bike-files", FILES_S3_REGION: "ap-south-1", S3_CREDENTIALS: "instance" });
+    await s3.put("companies/acme/uploads/u2", new Uint8Array([1]), "text/plain");
+    await s3.get("companies/acme/uploads/u2");
+    expect(seen[0]!.auth).toMatch(/^AWS4-HMAC-SHA256 Credential=ASIAROLE\/\d{8}\/ap-south-1\/s3\/aws4_request/);
+    expect(imds).toEqual([
+      "PUT http://169.254.169.254/latest/api/token",
+      "GET http://169.254.169.254/latest/meta-data/iam/security-credentials/",
+      "GET http://169.254.169.254/latest/meta-data/iam/security-credentials/bike-server",
+    ]); // fetched once, kept until 5 minutes before they end
+  });
 });
