@@ -296,7 +296,7 @@ export function Button({ href, children, outline, dark, style = "" }: { href: st
   );
 }
 
-// "Book a 30-minute setup", beside Start free on the home page's first fold and on Pricing: the contact form, ready.
+// "Book a 30-minute setup", beside Start free on Pricing: the contact form, ready.
 export const SETUP_HREF = "/contact?topic=setup";
 
 // Every "Start free" goes straight to sign-up.

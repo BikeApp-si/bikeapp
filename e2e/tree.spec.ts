@@ -121,8 +121,9 @@ test.describe("from Customize, on fernwood-28", () => {
     await expect(apply).toBeVisible(AI);
     await page.getByRole("radio", { name: "Text" }).click();
     // Freewheel: the sentence is in the text twice (the sheet's own line and the preview's change).
-    await expect(page.getByText(/sit under each other, up to 8 levels deep; one with .* under it can't be deleted\./).first()).toBeVisible();
-    await expect(page.getByText(/includes? the .* under it\./).first()).toBeVisible();
+    // A hidden copy of each sentence comes first on the page, so look for the visible one.
+    await expect(page.getByText(/sit under each other, up to 8 levels deep; one with .* under it can't be deleted\./).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText(/includes? the .* under it\./).filter({ visible: true }).first()).toBeVisible();
     await shot(page, "built-d-customize");
     await apply.click();
     await expect(page.getByText(/Done\. Spend is at version \d+\./)).toBeVisible(AI);

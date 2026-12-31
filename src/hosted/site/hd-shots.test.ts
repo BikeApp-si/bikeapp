@@ -27,7 +27,7 @@ describe("the site's screenshots", () => {
     const low = shots.map((f) => [f, widthOf(readFileSync(DIR + f))] as const).filter(([, w]) => w < MIN_WIDTH);
     expect(low, "screenshots under 1,280 px wide").toEqual([]);
   });
-  it("and the first fold's videos have their posters: about two pixels of the file per point shown (1,120)", () => {
+  it("and the first fold's videos have their posters: sharp in the popup too (1,280 points at most)", () => {
     for (const v of HERO_SETS.flatMap((s) => [s.bike, s.claude])) expect(widthOf(readFileSync(DIR + v.poster)), v.poster).toBeGreaterThanOrEqual(2000);
   });
 });

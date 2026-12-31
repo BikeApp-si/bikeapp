@@ -2,7 +2,7 @@ import type { Email } from "../mail/send.ts";
 
 import { esc } from "../mail/templates/frame.ts";
 
-// topic "setup": from "Book a 30-minute setup" (home page and Pricing), so the email says Setup call.
+// topic "setup": from "Book a 30-minute setup" (Pricing), so the email says Setup call.
 export type ContactMessage = { name: string; email: string; company: string; message: string; topic?: "setup" };
 
 const FIELDS: [Exclude<keyof ContactMessage, "topic">, string][] = [

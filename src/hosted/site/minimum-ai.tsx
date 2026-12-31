@@ -1,5 +1,5 @@
 // bikeapp.si/minimum-ai: Bike is built to run with minimum AI every day, so a company's AI bill stays small, and it
-// works with no AI at all (Dec 9). Linked from the home page's first fold ("Works great with no AI, too.").
+// works with no AI at all (Dec 9). Linked from the home page ("How Bike uses AI").
 // Every line here is true of the product today: AI builds and changes; Bike's engine runs the day.
 import type { RouteDef } from "../../web/routes.ts";
 import { Band, Card, DIM, MoreLink, PageIntro, SECOND, SOFT, ShotGrid, SitePage, StartFreeCta } from "./chrome.tsx";
