@@ -243,19 +243,40 @@ test("the open Bike: GitHub in the header and footer, the first fold's pill, Pri
   await expect(page.getByText(`git clone --branch v2.0.0 ${REPO}.git`)).toBeVisible();
 });
 
-// "Book a 30-minute setup" beside Start free, on the home page's first fold and on Pricing's plans, at 1440 and on a
-// phone: the contact form with the message filled in.
-test("Book a 30-minute setup: beside Start free on Home and Pricing, to the contact form ready to send", async ({ page }) => {
+// Home's first fold: two buttons only, and its four videos, each opening large in a popup (Dec 31).
+test("the home page's videos: Bike on the left, any AI agent on the right, and each opens in a popup", async ({ page }) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width > 800 ? 900 : 844 });
     await page.goto(`${ROOT}/`);
-    const cta = page.locator("[data-cta]");
-    await expect(cta.getByRole("link", { name: /^Start free/ })).toBeVisible();
-    const setup = cta.getByRole("link", { name: "Book a 30-minute setup" });
-    await expect(setup).toBeVisible();
-    await expect(setup).toHaveAttribute("href", "/contact?topic=setup");
-    await page.screenshot({ path: shot(`setup-home-${width}.png`) });
+    await expect(page.locator("[data-cta]").getByRole("link")).toHaveText([/^Start free/, /Watch videos$/]);
+    const open = page.getByRole("button", { name: /^Open the video larger/ });
+    await expect(open).toHaveCount(4);
+    const paused = () => page.locator("[data-one] video").evaluateAll((all) => all.map((v) => (v as HTMLVideoElement).paused));
+    await page.getByRole("button", { name: "Pause the video" }).nth(1).click();
+    await open.nth(2).click();
+    const popup = page.getByRole("dialog", { name: "Bike · Customer contracts" });
+    await expect(popup).toBeVisible();
+    await expect.poll(() => popup.locator("video").evaluate((v) => (v as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
+    expect(await paused()).toEqual([true, true, true, true]);
+    await page.keyboard.press("Escape");
+    await expect(popup).toBeHidden();
+    // The others go on; the one the visitor paused stays paused.
+    await expect.poll(paused).toEqual([false, true, false, false]);
+    await open.nth(3).click();
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await open.nth(0).click();
+    await page.mouse.click(4, 4);
+    await expect(page.getByRole("dialog")).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
 
+// "Book a 30-minute setup" beside Start free on Pricing's plans, at 1440 and on a phone: the contact form with the
+// message filled in.
+test("Book a 30-minute setup: beside Start free on Pricing, to the contact form ready to send", async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width > 800 ? 900 : 844 });
     await page.goto(`${ROOT}/pricing`);
     const plans = page.getByRole("region", { name: "Plans" });
     const links = plans.getByRole("link", { name: "Book a 30-minute setup" });

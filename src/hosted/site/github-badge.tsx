@@ -34,15 +34,15 @@ export function GitHubBadge({ stars: given = starsNow() }: { stars?: number | nu
   );
 }
 
-// Home version b's "Open source" tag over the hero: a link to the open Bike on GitHub, in the hero's gradient ring, with
-// the stars when there are some.
+// Home version b's "Open source" tag over the hero: a link to the open Bike on GitHub, in plain white and grey (Dec 31),
+// with the stars when there are some.
 export function GitHubOpen({ stars: given = starsNow(), tag = false }: { stars?: number | null; tag?: boolean }) {
   const stars = given ? given : null;
   return (
     <a href={REPO_URL} class={tag ? "osbtn ostag" : "osbtn"} aria-label={stars === null ? "Open source: Bike on GitHub" : `Open source: Bike on GitHub, ${stars} ${stars === 1 ? "star" : "stars"}`}>
       <span class="osin">
         <GitHubMark size={tag ? 15 : 26} />
-        <span class="bold">Open source</span>
+        <span>Open source</span>
         <span class="osgh">on GitHub</span>
         {stars === null ? null : <span class="osstars">★ {starsText(stars)}</span>}
       </span>

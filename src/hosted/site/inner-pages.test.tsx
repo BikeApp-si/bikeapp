@@ -69,9 +69,9 @@ describe("the site's inner pages", () => {
     expect(visibleText(html)).toContain("How we measured.");
   });
 
-  it("Minimum AI: linked from the home page's first fold, with where AI is used and where it isn't (Dec 9)", async () => {
+  it("Minimum AI: linked from the home page, with where AI is used and where it isn't (Dec 9)", async () => {
     const home = await (await get("/")).text();
-    expect(home).toMatch(/Works great with no AI, too\. <a href="\/minimum-ai"[^>]*>Know how →<\/a>/);
+    expect(home).toMatch(/<a [^>]*href="\/minimum-ai"[^>]*>How Bike uses AI →<\/a>/);
     const text = visibleText(await (await get("/minimum-ai")).text());
     expect(text).toContain("Where AI is used, and where it isn’t");
     expect(text).toContain("Fill in a form, approve, move a step No Never");
